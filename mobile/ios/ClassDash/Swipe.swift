@@ -64,29 +64,41 @@ struct SwipeRow<Content: View>: View {
     }
 
     /// The side's buttons. The outermost one grows to fill whatever the drag
-    /// opens past the others, and over everything once it's a full swipe.
+    /// opens past the others. At a full swipe it slides over them, and its
+    /// icon moves in to stay beside the card, like the system's own rows.
     private func buttons(_ actions: [SwipeAction], outer: Int) -> some View {
         let natural = CGFloat(actions.count) * (Self.button + Self.gap) - Self.gap
-        return HStack(spacing: full ? 0 : Self.gap) {
-            ForEach(Array(actions.enumerated()), id: \.element.id) { i, a in
-                let isOuter = i == outer
-                if !full || isOuter {
-                    Button { close(); a.run() } label: {
-                        VStack(spacing: 4) {
-                            PixelGlyph(kind: a.glyph)
-                            Text(a.title).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .foregroundStyle(a.ink)
-                        .frame(minWidth: Self.button, maxWidth: isOuter ? .infinity : Self.button)
-                        .frame(maxHeight: .infinity)
-                        .pixelFrame(Corner.large, fill: a.color)
-                    }
-                    .buttonStyle(.plain)
-                    .transition(.opacity)
+        // The side of the outer button that faces the card.
+        let inward: Alignment = outer == 0 ? .trailing : .leading
+        return ZStack(alignment: outer == 0 ? .leading : .trailing) {
+            HStack(spacing: Self.gap) {
+                ForEach(Array(actions.enumerated()), id: \.element.id) { i, a in
+                    if i == outer { Color.clear.frame(minWidth: Self.button, maxWidth: .infinity) }
+                    else { button(a).frame(width: Self.button) }
                 }
+            }
+            GeometryReader { box in
+                button(actions[outer], align: full ? inward : .center)
+                    // Its own room until the full swipe, then the whole side.
+                    .frame(width: full ? box.size.width : max(Self.button, box.size.width - (natural - Self.button)))
+                    .frame(maxWidth: .infinity, alignment: outer == 0 ? .leading : .trailing)
             }
         }
         .frame(width: max(abs(offset) - Self.gap, natural))
+    }
+
+    private func button(_ a: SwipeAction, align: Alignment = .center) -> some View {
+        Button { close(); a.run() } label: {
+            VStack(spacing: 4) {
+                PixelGlyph(kind: a.glyph)
+                Text(a.title).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(a.ink)
+            .frame(width: Self.button)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: align)
+            .pixelFrame(Corner.large, fill: a.color)
+        }
+        .buttonStyle(.plain)
     }
 
     private func dragged(_ dx: CGFloat) {
@@ -98,7 +110,7 @@ struct SwipeRow<Content: View>: View {
         if trailing.isEmpty && x < 0 { x /= 5 }
         offset = x
         let now = (!leading.isEmpty && x > fullPoint(leadWidth)) || (!trailing.isEmpty && x < -fullPoint(trailWidth))
-        if now != full { withAnimation(.snappy(duration: 0.2)) { full = now } }
+        if now != full { withAnimation(.smooth(duration: 0.4)) { full = now } }
     }
 
     private func let_go(_ predicted: CGFloat) {

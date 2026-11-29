@@ -132,11 +132,6 @@ struct TodayView: View {
         }
         .sheet(item: $editing) { e in ReminderSheet(existing: e.reminder, classes: knownClasses).environment(store) }
         .sheet(item: $linking) { a in LinkSheet(item: a, candidates: linkable(a)).environment(store) }
-        .confirmationDialog("Delete this reminder for good?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let d = deleting { Task { await store.act("/api/virtual/delete", ["id": d.id]) } }
-            }
-        } message: { Text("It can't be brought back, unlike Hide.") }
         .alert("That didn't work", isPresented: Binding(get: { store.actionError != nil }, set: { if !$0 { store.actionError = nil } })) {
             Button("OK") {}
         } message: { Text(store.actionError ?? "") }
@@ -158,6 +153,11 @@ struct TodayView: View {
                  ]) {
             AssignmentRow(item: Assignment(r))
         }
+        // On the row, so the question pops up next to the reminder rather
+        // than at the bottom of the page.
+        .confirmationDialog("Delete this reminder for good?", isPresented: Binding(get: { deleting?.id == r.id }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await store.act("/api/virtual/delete", ["id": r.id]) } }
+        } message: { Text("It can't be brought back, unlike Hide.") }
     }
 
     /// A real assignment: Link (or Unlink) to the right, and Hide for missing work.
