@@ -17,7 +17,7 @@ body {
 }
 a { color: inherit; }
 img.px { image-rendering: pixelated; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
 
 /* Pixel icons are masks, so they take the theme's colours like the app's. */
 .icon { display: inline-block; width: 32px; height: 32px; flex: none; background: currentColor;
@@ -59,8 +59,8 @@ nav.links a:hover { color: var(--text); }
    smaller and tilted outwards, like cards fanned out on a table. */
 .flow { margin: 40px auto 36px; overflow-x: clip; }
 .flow-caption { font-weight: 700; font-size: 17px; margin: 0 0 16px; min-height: 1.5em; }
-.flow-stage { position: relative; height: clamp(240px, 34vw, 430px); touch-action: pan-y; user-select: none; }
-.flow-slide { position: absolute; top: 50%; left: 50%; margin: 0; width: min(48%, 640px); aspect-ratio: 16 / 10;
+.flow-stage { position: relative; height: clamp(240px, 34vw, 500px); touch-action: pan-y; user-select: none; }
+.flow-slide { position: absolute; top: 50%; left: 50%; margin: 0; width: min(48%, 760px); aspect-ratio: 16 / 10;
   display: flex; align-items: center; justify-content: center; border-width: 10px; padding: 6px;
   transition: transform .45s cubic-bezier(.2,.7,.2,1), opacity .45s, filter .45s; cursor: default; }
 .flow-slide img { max-width: 100%; max-height: 100%; display: block; object-fit: contain; pointer-events: none; }
