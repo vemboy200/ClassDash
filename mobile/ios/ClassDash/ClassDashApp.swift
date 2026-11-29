@@ -20,7 +20,7 @@ struct ClassDashApp: App {
                 .tint(Theme.new)
         }
         .onChange(of: phase) {
-            if phase == .active { Task { await store.sync() }; store.listen() }
+            if phase == .active { store.forgetRoute(); Task { await store.sync() }; store.listen() }
             else if phase == .background { store.stopListening() }
         }
     }

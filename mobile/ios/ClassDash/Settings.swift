@@ -107,7 +107,10 @@ struct ConnectionPage: View {
             } else if let p = store.pairing {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.system(size: 17, weight: .bold))
-                    Text(p.url.absoluteString).font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.dim)
+                    if p.remote != nil {
+                        Text(store.route == nil ? "Looking for it…" : store.usingRemote ? "Away: through your tunnel" : "At home: straight to the computer")
+                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    }
                     if let s = store.snapshot { Text("Last synced \(s.at.formatted(.relative(presentation: .named)))").font(.system(size: 13)).foregroundStyle(Theme.dim) }
                     Text(store.listening ? "Live: changes show as they happen" : "Not live: syncs when you open the app or pull down").font(.system(size: 13)).foregroundStyle(store.listening ? Theme.new : Theme.dim)
                     Text("Certificate \(p.fingerprint.prefix(23))…").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.dim)
@@ -118,6 +121,14 @@ struct ConnectionPage: View {
                     if store.syncing { PixelSpinner(size: 20) } else { Text("Sync now") }
                 }
                 .buttonStyle(PixelButtonStyle(primary: true))
+
+                AddressSection(title: "At home", current: p.url,
+                               hint: "The computer's address on your Wi-Fi, like 192.168.1.20. Change it here if the computer gets a new one, instead of pairing again.",
+                               placeholder: "192.168.1.20") { try await store.setHome($0!) }
+                AddressSection(title: "Away from home", current: p.remote,
+                               hint: "Your tunnel's address, like classdash.example.com. The phone uses it when the home address doesn't answer.",
+                               placeholder: "classdash.example.com", removable: true) { try await store.setRemote($0) }
+
                 Button("Forget this computer") { store.forget() }.buttonStyle(PixelButtonStyle())
                 Text("Forgetting removes the key from this phone. To cut it off on the computer too, remove it under Settings → API → Devices there.")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
@@ -125,5 +136,73 @@ struct ConnectionPage: View {
         }
         .navigationTitle("Connection")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One of the computer's addresses: shown, then changed (or for the
+/// optional one, added and removed). A new address is saved only once it
+/// answers as this same computer (Store.hello).
+struct AddressSection: View {
+    let title: String
+    let current: URL?
+    let hint: String
+    let placeholder: String
+    var removable = false
+    let save: (URL?) async throws -> Void
+
+    @State private var editing = false
+    @State private var typed = ""
+    @State private var saving = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        PixelHeading(title).frame(maxWidth: .infinity, alignment: .leading)
+        if let current, !editing {
+            HStack(spacing: 12) {
+                Text(current.absoluteString).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("Change") { typed = ""; error = nil; editing = true; focused = true }
+                    .font(.system(size: 14, weight: .semibold))
+                if removable {
+                    Button("Remove") { Task { try? await save(nil) } }
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.hot)
+                }
+            }
+            .pixelCard()
+        } else {
+            Text(hint).font(.system(size: 12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading)
+            TextField(placeholder, text: $typed)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($focused)
+                .onSubmit { Task { await submit() } }
+                .pixelField(focused: focused)
+            if let error {
+                Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.hot)
+            }
+            HStack(spacing: 10) {
+                if current != nil { Button("Cancel") { editing = false; error = nil }.buttonStyle(PixelButtonStyle()) }
+                Button { Task { await submit() } } label: {
+                    if saving { PixelSpinner(size: 20) } else { Text("Save") }
+                }
+                .buttonStyle(PixelButtonStyle(primary: current != nil))
+                .disabled(saving || typed.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private func submit() async {
+        focused = false
+        error = nil
+        guard let url = ConnectView.address(typed) else { error = "That doesn't look like an address."; return }
+        saving = true
+        defer { saving = false }
+        do {
+            try await save(url)
+            typed = ""
+            editing = false
+        } catch {
+            self.error = "Not saved: \(error.localizedDescription)"
+        }
     }
 }

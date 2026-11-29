@@ -166,8 +166,15 @@ struct Snapshot: Codable {
 /// Where the phone is paired to. The key itself is in the keychain.
 struct Pairing: Codable {
     var name: String
+    /// The address it was paired at: usually the one at home, or a tunnel's
+    /// when it was paired from away.
     var url: URL
+    /// A second address for away from home (a tunnel), set in Settings →
+    /// Connection. Missing in pairings saved before it existed.
+    var remote: URL?
     var fingerprint: String
+
+    var addresses: [URL] { [url] + (remote.map { [$0] } ?? []) }
 }
 
 // MARK: - Trust
@@ -187,7 +194,11 @@ final class Pinner: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let pinned: String?
     private let lock = NSLock()
     private var _seen: String?
+    private var _seenTrusted = false
     var seen: String? { lock.withLock { _seen } }
+    /// Whether the certificate seen is one the system trusts: a tunnel's
+    /// public one, not ClassDash's own.
+    var seenTrusted: Bool { lock.withLock { _seenTrusted } }
 
     init(pinned: String?) { self.pinned = pinned }
 
@@ -204,10 +215,12 @@ final class Pinner: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               let trust = challenge.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
         let fp = fingerprint(of: trust)
-        lock.withLock { _seen = fp }
+        let trusted = fp != pinned && SecTrustEvaluateWithError(trust, nil)
+        lock.withLock { _seen = fp; _seenTrusted = trusted }
         if pinned == nil || fp == pinned { return (.useCredential, URLCredential(trust: trust)) }
         // Not ClassDash's own: only a certificate the system trusts (a tunnel's).
-        return SecTrustEvaluateWithError(trust, nil) ? (.useCredential, URLCredential(trust: trust)) : (.cancelAuthenticationChallenge, nil)
+        // Whose tunnel it is gets checked by what answers (Store.hello).
+        return trusted ? (.useCredential, URLCredential(trust: trust)) : (.cancelAuthenticationChallenge, nil)
     }
 }
 
@@ -215,12 +228,14 @@ enum LinkError: LocalizedError {
     case http(Int, String)
     case notClassDash(String)
     case changedCertificate
+    case otherComputer
 
     var errorDescription: String? {
         switch self {
         case .http(_, let why): why
         case .notClassDash(let why): "That address doesn't answer like ClassDash (\(why))."
         case .changedCertificate: "The certificate changed while pairing. Try again, and check you're on your own Wi-Fi."
+        case .otherComputer: "A different ClassDash answers at that address."
         }
     }
 }
@@ -231,12 +246,12 @@ struct Client {
     let pinner: Pinner
     private let session: URLSession
 
-    init(base: URL, key: String?, pinned: String?) {
+    init(base: URL, key: String?, pinned: String?, timeout: TimeInterval = 15) {
         self.base = base
         self.key = key
         pinner = Pinner(pinned: pinned)
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForRequest = timeout
         session = URLSession(configuration: config, delegate: pinner, delegateQueue: nil)
     }
 
@@ -419,7 +434,7 @@ final class Store {
         struct Answer: Decodable {}
         do {
             let json = try JSONSerialization.data(withJSONObject: body)
-            _ = try await client(p, key).post(path, json: json, as: Answer.self)
+            _ = try await client(p, key, try await findRoute()).post(path, json: json, as: Answer.self)
             // While listening, the computer's `changed` brings the sync a moment
             // later; syncing here too would fetch everything twice.
             if !listening { await sync() }
@@ -470,20 +485,55 @@ final class Store {
         let answer = try await client.post("/api/pair", json: JSONEncoder().encode(["code": code, "name": deviceName()]), as: Answer.self)
         // The certificate this connection was shown has to be the one the
         // server says it has (and the one it announced, when it was found).
-        guard let shown = client.pinner.seen, let fp = answer.fingerprint, fp == shown, announced == nil || announced == fp else {
+        // Through a tunnel it's the tunnel's public one instead, which the
+        // system has checked: then the pairing code is what proves it's yours,
+        // as with computer-to-computer sync (src/58-sync.js).
+        guard let shown = client.pinner.seen, let fp = answer.fingerprint,
+              fp == shown || (announced == nil && client.pinner.seenTrusted),
+              announced == nil || announced == fp else {
             throw LinkError.changedCertificate
         }
         KeyStore.save(answer.key)
         pairing = Pairing(name: name, url: url, fingerprint: fp)
-        UserDefaults.standard.set(try JSONEncoder().encode(pairing), forKey: Self.pairingKey)
+        route = url
+        savePairing()
         setMode(.live)
         await sync()
         listen()
     }
 
+    /// Saves (or with nil, removes) the address for away from home, once it
+    /// answers as this same computer. Through a tunnel that's checked by the
+    /// certificate fingerprint it reports, since its own certificate is the tunnel's.
+    func setRemote(_ url: URL?) async throws {
+        guard var p = pairing, let key = KeyStore.load() else { return }
+        if let url { try await Self.hello(url, key: key, fingerprint: p.fingerprint) }
+        p.remote = url
+        pairing = p
+        savePairing()
+        if route != p.url { route = nil }
+    }
+
+    /// Changes the home address (the computer got a new one on the Wi-Fi),
+    /// once it answers as this same computer. No pairing again: the key and
+    /// the certificate stay the same.
+    func setHome(_ url: URL) async throws {
+        guard var p = pairing, let key = KeyStore.load() else { return }
+        try await Self.hello(url, key: key, fingerprint: p.fingerprint)
+        p.url = url
+        pairing = p
+        savePairing()
+        route = nil
+    }
+
+    private func savePairing() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(pairing), forKey: Self.pairingKey)
+    }
+
     func forget() {
         stopListening()
         cachedClient = nil
+        route = nil
         KeyStore.remove()
         pairing = nil
         snapshot = nil
@@ -493,12 +543,91 @@ final class Store {
         setMode(.none)
     }
 
+    // MARK: Home or away
+
+    /// The address in use: whichever answered last. nil means look again,
+    /// which happens on opening the app and whenever it stops answering.
+    private(set) var route: URL?
+    var usingRemote: Bool { route != nil && route == pairing?.remote }
+
+    /// Whether this address is this computer, by the certificate fingerprint
+    /// it reports. At home the pinned certificate has already said so by the
+    /// time it answers; through a tunnel this is the check.
+    static func hello(_ url: URL, key: String, fingerprint: String, timeout: TimeInterval = 8) async throws {
+        struct Hello: Decodable { var fingerprint: String? }
+        let hello: Hello
+        do {
+            hello = try await Client(base: url, key: key, pinned: fingerprint, timeout: timeout).get("/api/sync/hello", as: Hello.self)
+        } catch LinkError.http(let code, _) where code != 401 {
+            // Something answers there, but not ClassDash (a website, a tunnel
+            // pointing somewhere else).
+            throw LinkError.notClassDash("answered \(code)")
+        }
+        if hello.fingerprint != fingerprint { throw LinkError.otherComputer }
+    }
+
+    /// The address that answers right now, trying them all at once with the
+    /// first (home) a moment ahead, since it's faster when it works. Like the
+    /// desktop's follower (src/59-sync-follow.js). Removed-on-the-computer
+    /// wins over not answering.
+    func findRoute() async throws -> URL {
+        guard let p = pairing, let key = KeyStore.load() else { throw LinkError.http(401, "Not paired.") }
+        if let route { return route }
+        let candidates = p.addresses
+        if candidates.count == 1 { route = p.url; return p.url }
+        let found: URL = try await withThrowingTaskGroup(of: URL.self) { group in
+            for (i, url) in candidates.enumerated() {
+                group.addTask {
+                    if i > 0 { try await Task.sleep(for: .milliseconds(300)) }
+                    try await Self.hello(url, key: key, fingerprint: p.fingerprint)
+                    return url
+                }
+            }
+            var errors: [Error] = []
+            while let result = await group.nextResult() {
+                switch result {
+                case .success(let url): group.cancelAll(); return url
+                case .failure(let e): errors.append(e)
+                }
+            }
+            throw errors.first { if case LinkError.http(401, _) = $0 { true } else { false } } ?? errors.first ?? URLError(.cannotConnectToHost)
+        }
+        route = found
+        return found
+    }
+
+    /// Look again next time: called when the app comes back to the front,
+    /// since the phone may have left home or come back meanwhile.
+    func forgetRoute() { if pairing?.remote != nil { route = nil } }
+
     /// Reads everything the screens show. On failure the last copy stays.
     func sync() async {
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return }
         syncing = true
         defer { syncing = false }
-        let c = client(p, key)
+        do {
+            try await read(p, key)
+        } catch LinkError.http(401, _) {
+            lastError = "This phone was removed on the computer. Pair it again."
+        } catch where p.remote != nil && !(error is LinkError) {
+            // Didn't answer at all: the phone may have left home or come back.
+            // Look for the address that answers now, and read from there.
+            route = nil
+            do {
+                _ = try await findRoute()
+                try await read(p, key)
+            } catch LinkError.http(401, _) {
+                lastError = "This phone was removed on the computer. Pair it again."
+            } catch {
+                lastError = error.localizedDescription
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func read(_ p: Pairing, _ key: String) async throws {
+        let c = client(p, key, try await findRoute())
         do {
             async let status = c.get("/api/status", as: APIStatus.self)
             async let due = c.get("/api/due-soon", as: [APIAssignment].self)
@@ -515,10 +644,6 @@ final class Store {
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
             try? JSONEncoder().encode(s).write(to: Self.copyURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        } catch LinkError.http(401, _) {
-            lastError = "This phone was removed on the computer. Pair it again."
-        } catch {
-            lastError = error.localizedDescription
         }
     }
 
@@ -527,9 +652,9 @@ final class Store {
     /// One client for as long as the pairing lasts, so its connection to the
     /// computer stays open between syncs instead of shaking hands every time.
     private var cachedClient: Client?
-    private func client(_ p: Pairing, _ key: String) -> Client {
-        if let c = cachedClient, c.base == p.url, c.key == key, c.pinner.pinned == p.fingerprint { return c }
-        let c = Client(base: p.url, key: key, pinned: p.fingerprint)
+    private func client(_ p: Pairing, _ key: String, _ base: URL) -> Client {
+        if let c = cachedClient, c.base == base, c.key == key, c.pinner.pinned == p.fingerprint { return c }
+        let c = Client(base: base, key: key, pinned: p.fingerprint)
         cachedClient = c
         return c
     }
@@ -555,10 +680,12 @@ final class Store {
                 guard let self, self.mode == .live, let p = self.pairing, let key = KeyStore.load() else { break }
                 let opened = Date.now
                 do {
-                    try await self.readStream(p, key, reconnected: failures > 0)
+                    try await self.readStream(p, key, try await self.findRoute(), reconnected: failures > 0)
                 } catch LinkError.http(401, _) {
                     break // removed on the computer; sync says so
-                } catch {}
+                } catch {
+                    self.forgetRoute() // may answer somewhere else now
+                }
                 self.listening = false
                 if Task.isCancelled { break }
                 if Date.now.timeIntervalSince(opened) > 60 { failures = 0 }
@@ -576,14 +703,14 @@ final class Store {
         listening = false
     }
 
-    private func readStream(_ p: Pairing, _ key: String, reconnected: Bool) async throws {
+    private func readStream(_ p: Pairing, _ key: String, _ base: URL, reconnected: Bool) async throws {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 50 // the computer pings every 20 seconds
         config.timeoutIntervalForResource = 24 * 60 * 60
         let pinner = Pinner(pinned: p.fingerprint)
         let session = URLSession(configuration: config, delegate: pinner, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        var req = URLRequest(url: p.url.appending(path: "/api/stream").appending(queryItems: [URLQueryItem(name: "view", value: "changes")]))
+        var req = URLRequest(url: base.appending(path: "/api/stream").appending(queryItems: [URLQueryItem(name: "view", value: "changes")]))
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         let (bytes, response) = try await session.bytes(for: req, delegate: pinner)
