@@ -600,6 +600,27 @@ final class Store {
     /// since the phone may have left home or come back meanwhile.
     func forgetRoute() { if pairing?.remote != nil { route = nil } }
 
+    /// The computer found again on the Wi-Fi after its address changed, by the
+    /// certificate fingerprint it announces (src/36-api-discovery.js), like the
+    /// desktop's follower. Saved as the new home address once it answers as
+    /// this computer. Answers whether home moved. Only works while the
+    /// computer announces itself (Settings → API → Allow LAN access).
+    func refindHome(within seconds: Double = 3) async -> Bool {
+        guard let p = pairing else { return false }
+        let finder = Finder()
+        finder.start()
+        defer { finder.stop() }
+        let deadline = Date.now.addingTimeInterval(seconds)
+        while Date.now < deadline {
+            if let f = finder.found.first(where: { $0.fingerprint == p.fingerprint }) {
+                guard let url = try? await Finder.resolve(f.endpoint), url != p.url else { return false }
+                do { try await setHome(url); return true } catch { return false }
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return false
+    }
+
     /// Reads everything the screens show. On failure the last copy stays.
     func sync() async {
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return }
@@ -609,13 +630,16 @@ final class Store {
             try await read(p, key)
         } catch LinkError.http(401, _) {
             lastError = "This phone was removed on the computer. Pair it again."
-        } catch where p.remote != nil && !(error is LinkError) {
-            // Didn't answer at all: the phone may have left home or come back.
-            // Look for the address that answers now, and read from there.
+        } catch where !(error is LinkError) {
+            // Didn't answer at all: the phone may have left home or come back,
+            // or the computer got a new address on the Wi-Fi. Look for both at
+            // once, and read from whatever answers.
             route = nil
+            async let moved = refindHome()
+            _ = try? await findRoute()
+            if await moved { route = nil }
             do {
-                _ = try await findRoute()
-                try await read(p, key)
+                try await read(pairing ?? p, key)
             } catch LinkError.http(401, _) {
                 lastError = "This phone was removed on the computer. Pair it again."
             } catch {
@@ -674,6 +698,7 @@ final class Store {
     /// computer asleep, a Wi-Fi switch) is tried again, waiting longer each time.
     func listen() {
         guard listener == nil, mode == .live else { return }
+        watchForHome()
         listener = Task { [weak self] in
             var failures = 0
             while !Task.isCancelled {
@@ -683,9 +708,10 @@ final class Store {
                     try await self.readStream(p, key, try await self.findRoute(), reconnected: failures > 0)
                 } catch LinkError.http(401, _) {
                     break // removed on the computer; sync says so
-                } catch {
-                    self.forgetRoute() // may answer somewhere else now
-                }
+                } catch {}
+                // Dropped (not stopped on purpose): it may answer somewhere
+                // else now, so the next try looks again.
+                if !Task.isCancelled { self.forgetRoute() }
                 self.listening = false
                 if Task.isCancelled { break }
                 if Date.now.timeIntervalSince(opened) > 60 { failures = 0 }
@@ -700,7 +726,37 @@ final class Store {
     func stopListening() {
         listener?.cancel()
         listener = nil
+        homeWatch?.cancel()
+        homeWatch = nil
         listening = false
+    }
+
+    private var homeWatch: Task<Void, Never>?
+
+    /// While on the tunnel with the app open, home is tried again every
+    /// minute (at its last address, then by its announcement on the Wi-Fi in
+    /// case it moved), like the desktop's follower. Found, the stream moves
+    /// over to it: straight to the computer is faster and doesn't depend on
+    /// the tunnel.
+    private func watchForHome() {
+        guard homeWatch == nil else { return }
+        homeWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, !Task.isCancelled, self.mode == .live, self.usingRemote,
+                      let p = self.pairing, let key = KeyStore.load() else { continue }
+                var home = (try? await Self.hello(p.url, key: key, fingerprint: p.fingerprint, timeout: 4)) != nil
+                if !home { home = await self.refindHome() }
+                guard home, !Task.isCancelled, let p = self.pairing else { continue }
+                self.route = p.url
+                // A new stream, now straight to the computer. This task ends
+                // with the old one, and listen() starts a new one.
+                self.stopListening()
+                self.listen()
+                self.syncSoon()
+                return
+            }
+        }
     }
 
     private func readStream(_ p: Pairing, _ key: String, _ base: URL, reconnected: Bool) async throws {
