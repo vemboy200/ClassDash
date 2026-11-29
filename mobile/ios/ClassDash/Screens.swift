@@ -10,17 +10,31 @@ import SwiftUI
 struct Page<Content: View>: View {
     @Environment(Store.self) private var store
     @ViewBuilder var content: Content
+    @State private var pull = PullToSync()
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) { content }
-                .frame(maxWidth: 640)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                // Zero high until a sync holds it open; the ring hangs above it in the pulled-down gap.
+                Color.clear
+                    .frame(height: pull.holding ? PullToSync.room : 0)
+                    .overlay(alignment: .bottom) {
+                        PullToSyncMark(state: pull).frame(height: PullToSync.room)
+                    }
+                VStack(alignment: .leading, spacing: 8) { content }
+                    .frame(maxWidth: 640)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .background(Theme.bg)
-        .refreshable { await store.sync() }
+        .pullToSync(pull) {
+            // Sample data has nothing to fetch; take long enough to watch the spinner.
+            if store.isDemo { try? await Task.sleep(for: .seconds(10)) }
+            await store.sync()
+            return store.lastError == nil
+        }
     }
 }
 
@@ -97,15 +111,6 @@ struct TodayView: View {
             }
             .navigationTitle("Today")
             .navigationSubtitle(subtitle)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { Task { await store.sync() } } label: {
-                        if store.syncing { PixelSpinner(size: 22) } else { PixelIcon("refresh", size: 22) }
-                    }
-                    .accessibilityLabel("Sync now")
-                    .disabled(store.isDemo)
-                }
-            }
         }
     }
 
@@ -180,41 +185,26 @@ struct TodayView: View {
 
 struct GradesView: View {
     @Environment(Store.self) private var store
+    @State private var open: Set<String> = []
 
     var body: some View {
         NavigationStack {
             Page {
                 SyncLine()
-                if store.isDemo {
-                    ForEach(Demo.grades) { g in row(name: g.name, percent: g.percent, letter: g.letter, weeks: g.weeks) }
-                } else if let g = store.snapshot?.grades {
-                    let classes = (g.classes ?? []).filter { $0.superseded != true }
-                    if classes.isEmpty { EmptyCard(text: "No grades yet. Turn on a grade source in ClassDash on your computer.") }
-                    ForEach(classes.indices, id: \.self) { i in
-                        let c = classes[i]
-                        row(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", weeks: nil)
-                    }
+                let cards = store.isDemo ? Demo.grades.map(GradeCardData.demo)
+                    : store.snapshot.map { GradeCardData.live($0.grades, $0.gradeDetail) } ?? []
+                if !store.isDemo && store.snapshot != nil && cards.isEmpty {
+                    EmptyCard(text: "No grades yet. Turn on a grade source in ClassDash on your computer.")
+                }
+                ForEach(cards) { c in
+                    GradeCard(data: c, open: Binding(
+                        get: { open.contains(c.name) },
+                        set: { if $0 { open.insert(c.name) } else { open.remove(c.name) } }))
                 }
             }
             .navigationTitle("Grades")
             .navigationSubtitle(store.isDemo ? "Semester 1 · from Q" : "")
         }
-    }
-
-    private func row(name: String, percent: Double?, letter: String, weeks: [Int]?) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.system(size: 15, weight: .semibold))
-                if let percent { Text(String(format: "%.1f%%", percent)).font(.system(size: 12)).foregroundStyle(Theme.dim) }
-            }
-            Spacer()
-            if let weeks { GradeBars(weeks: weeks) }
-            Text(letter)
-                .font(.system(size: 17, weight: .heavy, design: .monospaced))
-                .foregroundStyle(letter.hasPrefix("D") || letter.hasPrefix("F") || letter.hasPrefix("C") ? Theme.hot : Theme.text)
-                .frame(minWidth: 34, alignment: .trailing)
-        }
-        .pixelCard()
     }
 }
 

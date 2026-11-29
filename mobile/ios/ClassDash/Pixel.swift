@@ -154,14 +154,14 @@ struct PixelHeading: View {
 struct PixelSpinner: View {
     var size: CGFloat = 32
 
-    private static let grid = 16
+    static let grid = 16
     private static let loopSeconds = 2.5
-    private static let loop = Int((loopSeconds * 16).rounded())
+    static let loop = Int((loopSeconds * 16).rounded())
     private static let frames = loop * 4
 
-    private struct RingCell { let x: Int; let y: Int; let angle: Double }
+    struct RingCell { let x: Int; let y: Int; let angle: Double }
 
-    private static let ring: [RingCell] = {
+    static let ring: [RingCell] = {
         var cells: [RingCell] = []
         let g = Double(grid)
         for y in 0..<grid {
@@ -181,7 +181,7 @@ struct PixelSpinner: View {
     private static func ease(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
 
     /// Where the arc starts and how long it is, in degrees, in frame `i`.
-    private static func arc(_ i: Int) -> (start: Double, length: Double) {
+    static func arc(_ i: Int) -> (start: Double, length: Double) {
         let steady = 360 * ((300 * loopSeconds - 90) / 360).rounded() + 90
         let t = Double(i % loop) / Double(loop)
         let reach = t < 0.5 ? ease(2 * t) : ease(2 - 2 * t)

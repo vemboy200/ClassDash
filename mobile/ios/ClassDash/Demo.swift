@@ -34,6 +34,8 @@ struct ClassGrade: Identifiable {
     let letter: String
     /// The last six weeks, oldest first, as bar heights out of 12.
     let weeks: [Int]
+    /// Graded work, shown when the card is open.
+    var work: [GradeWork] = []
 }
 
 struct Period: Identifiable {
@@ -66,13 +68,35 @@ enum Demo {
         Assignment(title: "Read pages 112–130", className: "English 11", service: .canvas, due: "11:59 PM"),
     ]
 
+    private static func ago(_ days: Int) -> Date { .now.addingTimeInterval(-Double(days) * 86400) }
+    private static func w(_ title: String, _ days: Int, _ score: Double?, _ possible: Double, _ category: String? = nil, missing: Bool = false, late: Bool = false) -> GradeWork {
+        GradeWork(title: title, due: ago(days), score: score, possible: possible, scoreText: nil, category: category, missing: missing, late: late)
+    }
+
     static let grades = [
-        ClassGrade(name: "Spanish II", percent: 96.1, letter: "A", weeks: [9, 10, 10, 11, 11, 12]),
-        ClassGrade(name: "English 11", percent: 94.2, letter: "A", weeks: [11, 10, 11, 11, 12, 11]),
-        ClassGrade(name: "Chemistry", percent: 91.4, letter: "A-", weeks: [8, 9, 11, 10, 10, 11]),
-        ClassGrade(name: "US History", percent: 88.0, letter: "B+", weeks: [10, 9, 9, 8, 9, 9]),
-        ClassGrade(name: "Algebra II", percent: 79.5, letter: "C+", weeks: [10, 9, 8, 7, 8, 7]),
-        ClassGrade(name: "PE", percent: 100, letter: "A+", weeks: [12, 12, 12, 12, 12, 12]),
+        ClassGrade(name: "Spanish II", percent: 96.1, letter: "A", weeks: [9, 10, 10, 11, 11, 12], work: [
+            w("Vocabulario: la comida", 2, 19, 20, "Homework"), w("Quiz: el pretérito", 6, 47, 50, "Quizzes"),
+            w("Presentación oral", 12, 25, 25, "Projects"), w("Cuaderno p. 42", 15, 10, 10, "Homework"),
+        ]),
+        ClassGrade(name: "English 11", percent: 94.2, letter: "A", weeks: [11, 10, 11, 11, 12, 11], work: [
+            w("Reading journal: Of Mice and Men ch. 3", 3, 9, 10, "Classwork"), w("Essay draft", 9, 46, 50, "Writing"),
+            w("Vocabulary set 7", 10, 18, 20, "Homework", late: true), w("Socratic seminar", 16, 20, 20, "Participation"),
+        ]),
+        ClassGrade(name: "Chemistry", percent: 91.4, letter: "A-", weeks: [8, 9, 11, 10, 10, 11], work: [
+            w("Lab: Reaction rates", 4, 27, 30, "Labs"), w("Unit 3 test", 8, 88, 100, "Tests"),
+            w("Stoichiometry practice", 11, 15, 15, "Homework"), w("Lab: Titration", 18, 26, 30, "Labs"),
+        ]),
+        ClassGrade(name: "US History", percent: 88.0, letter: "B+", weeks: [10, 9, 9, 8, 9, 9], work: [
+            w("Primary source analysis", 2, 17, 20, "Classwork"), w("Chapter 9 quiz", 7, 21, 25, "Quizzes"),
+            w("Reconstruction DBQ", 13, 41, 50, "Writing"),
+        ]),
+        ClassGrade(name: "Algebra II", percent: 79.5, letter: "C+", weeks: [10, 9, 8, 7, 8, 7], work: [
+            w("Problem Set 4.2", 1, nil, 20, "Homework", missing: true), w("Quiz 4A", 5, 14, 20, "Quizzes"),
+            w("Problem Set 4.1", 8, 17, 20, "Homework"), w("Unit 3 test", 14, 71, 100, "Tests"),
+        ]),
+        ClassGrade(name: "PE", percent: 100, letter: "A+", weeks: [12, 12, 12, 12, 12, 12], work: [
+            w("Mile run", 3, 10, 10, "Activity"), w("Dress out: week 12", 5, 5, 5, "Participation"),
+        ]),
     ]
 
     static let periods = [

@@ -72,20 +72,6 @@ struct CountBadge: View {
     }
 }
 
-/// The last six weeks as stepped bars, 2 points per step.
-struct GradeBars: View {
-    let weeks: [Int]
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(weeks.indices, id: \.self) { i in
-                Rectangle().fill(Theme.new).frame(width: 4, height: CGFloat(weeks[i]) * 2)
-            }
-        }
-        .frame(height: 24, alignment: .bottom)
-        .accessibilityHidden(true)
-    }
-}
 
 /// A pixel progress bar: a stepped track with the accent filled to `value`.
 struct PixelProgress: View {

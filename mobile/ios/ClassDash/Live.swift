@@ -64,6 +64,19 @@ struct APIGrades: Codable {
     var classes: [Class]?
 }
 
+/// /api/grades/detail: each class's grade over time (a point per change)
+/// and its graded work. Older computers don't have it; the cards then just
+/// show the grade.
+struct APIGradeDetail: Codable {
+    struct Point: Codable { var at: String?; var percent: Double?; var grade: Loose?; var est: Bool? }
+    struct Work: Codable {
+        var title: String?; var due: String?; var score: Double?; var possible: Double?; var percent: Double?
+        var scoreText: String?; var category: String?; var missing: Bool?; var late: Bool?; var excused: Bool?
+    }
+    struct Class: Codable { var `class`: String?; var source: String?; var history: [Point]?; var assignments: [Work]? }
+    var classes: [Class]?
+}
+
 struct APISchedule: Codable {
     struct Day: Codable {
         struct Entry: Codable { var `class`: String?; var period: Loose? }
@@ -94,6 +107,7 @@ struct Snapshot: Codable {
     var grades: APIGrades
     var schedule: APISchedule
     var calendar: APICalendar
+    var gradeDetail: APIGradeDetail? = nil
 }
 
 /// Where the phone is paired to. The key itself is in the keychain.
@@ -353,6 +367,7 @@ final class Store {
         KeyStore.remove()
         pairing = nil
         snapshot = nil
+        lastError = nil
         UserDefaults.standard.removeObject(forKey: Self.pairingKey)
         try? FileManager.default.removeItem(at: Self.copyURL)
         setMode(.none)
@@ -372,7 +387,9 @@ final class Store {
             async let grades = c.get("/api/grades", as: APIGrades.self)
             async let schedule = c.get("/api/schedule", as: APISchedule.self)
             async let calendar = c.get("/api/calendar", as: APICalendar.self)
-            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar)
+            // Newer than the rest: a computer without it still syncs.
+            async let detail = try? c.get("/api/grades/detail", as: APIGradeDetail.self)
+            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail)
             snapshot = s
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
