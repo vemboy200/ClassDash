@@ -78,7 +78,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const page = stream('/api/stream?view=dashboard');
   const program = stream('/api/stream');
-  for (let i = 0; i < 40 && (!page.events.length || !program.events.length); i++) await sleep(100);
+  const phone = stream('/api/stream?view=changes');
+  for (let i = 0; i < 40 && (!page.events.length || !program.events.length || !phone.events.length); i++) await sleep(100);
+  ok('the phone\'s stream starts with hello, no data', phone.events[0] && phone.events[0].name === 'hello' && !Object.keys(phone.events[0].data).length);
   ok('a page\'s stream starts by saying where things are', page.events[0] && page.events[0].name === 'dash' && page.events[0].data.rev === rev && !page.events[0].data.lists);
   ok('a program\'s stream starts with the whole snapshot, as ever', program.events[0] && program.events[0].name === 'update' && !!program.events[0].data.status);
 
@@ -95,6 +97,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const program2 = program.events.slice(programBefore).find(e => e.name === 'update');
   ok('a program still gets the whole snapshot', !!program2 && !!program2.data.status);
   ok('a page never gets the snapshot', !page.events.some(e => e.name === 'update'));
+  ok('the phone hears that something changed', phone.events.some(e => e.name === 'changed'));
+  ok('...and never gets the snapshot', !phone.events.some(e => e.name === 'update' || e.name === 'heartbeat'));
   ok('...and what it gets is far smaller', change && program2 && change.size * 3 < program2.size, `${change && change.size} vs ${program2 && program2.size}`);
 
   // A click: the server answers at once, the page hears right after, and the
@@ -103,6 +107,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = https.request({ host: '127.0.0.1', port, path: urlPath, method: 'POST', rejectUnauthorized: false, headers: { ...auth, 'Content-Type': 'application/json' } }, (res) => { res.resume(); res.on('end', resolve); });
     r.end(JSON.stringify(body));
   });
+  const phoneBefore = phone.events.length;
   const heardBefore = page.events.length, diskBefore = fs.statSync('summary.html').mtimeMs;
   const clicked = Date.now();
   await post('/api/action', { action: 'hide', arg: 'o1' });
@@ -111,6 +116,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 100 && page.events.length === heardBefore; i++) await sleep(10);
   const heard = Date.now() - clicked;
   ok('...and the page hears quickly', page.events.length > heardBefore && heard < 400, `${heard} ms`);
+  for (let i = 0; i < 100 && !phone.events.slice(phoneBefore).some(e => e.name === 'changed'); i++) await sleep(10);
+  const phoneHeard = Date.now() - clicked;
+  ok('...and so does the phone', phone.events.slice(phoneBefore).some(e => e.name === 'changed') && phoneHeard < 400, `${phoneHeard} ms`);
   // Something else can reach the page first on a slow machine (CI's macOS),
   // so wait a little longer for the card's own change.
   const findMoved = () => page.events.slice(heardBefore).find(e => e.data && e.data.lists && e.data.lists.overdue);
@@ -126,7 +134,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // Signing out still counts.
   ok('the data needs signing in', (await request('/api/dashboard')).status === 401);
-  page.close(); program.close();
+  page.close(); program.close(); phone.close();
   srv.kill('SIGKILL');
   process.exit(process.exitCode || 0);
 })();

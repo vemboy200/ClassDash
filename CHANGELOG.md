@@ -4,6 +4,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Fewer false updates to Home Assistant:** a reminder or assignment with no due date (shown as "by tomorrow") had its stand-in date worked out to the millisecond on every read, so any file being saved looked like a change and the stream sent an update anyway. It's now to the minute.
+- **Home API: `/api/stream?view=changes`:** a light stream that only says `changed` (no data) when the plain stream would send the whole snapshot, so the phone app hears about changes right away without downloading everything each time.
 - **Google's logo in Settings → Sign-ins:** the Google row now shows the G like the other sign-ins show their service's logo (taken from Home Assistant's brands repo).
 - **Home API: reminders' `rawDue`:** `/api/virtual` gives each reminder's due date as it was set (`null` for none), since `due` can be the stand-in "tomorrow" for one without a date. Apps that edit reminders need it so they don't save that stand-in back.
 - **Home API: `/api/grades/detail`:** each class's grade over time and its graded work (scores, missing, late), for apps that draw them. `/api/grades` stays one line per class. Teachers' comments aren't included.

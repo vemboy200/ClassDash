@@ -1002,18 +1002,19 @@ function tellFollowers() {
 }
 
 function pushDash() {
+  tellChanged();
   if (!sseClients.some(c => c.dashboard)) return;
   try { syncDash(); } catch (e) { console.error('dashboard failed, not sending it:', e.message); }
 }
 
-function broadcastIfChanged() {
-  if (!sseClients.some(c => !c.dashboard)) { lastBroadcast = null; return; }
+/** The snapshot, and the same with what drifts on its own taken out (see below). */
+function comparableSnapshot() {
   let data;
   try {
     data = snapshot();
   } catch (e) {
     console.error('snapshot failed, not broadcasting:', e.message);
-    return;
+    return null;
   }
   // collectedAt/minutesAgo drift on their own, every single collection
   // pass, even one that fetched nothing new — the file still gets
@@ -1031,10 +1032,28 @@ function broadcastIfChanged() {
     status: { ...data.status, collectedAt: null, minutesAgo: null },
     collection: { ...data.collection, updatedAt: null },
   });
-  if (comparable === lastBroadcast) return;
-  lastBroadcast = comparable;
-  const payload = JSON.stringify(data);
-  for (const client of sseClients) if (!client.dashboard) client.write(`event: update\ndata: ${payload}\n\n`);
+  return { data, comparable };
+}
+
+/** Programs get the whole snapshot, a moment after the files settle. */
+function broadcastIfChanged() {
+  if (!sseClients.some(c => !c.dashboard && !c.changes)) { lastBroadcast = null; return; }
+  const now = comparableSnapshot();
+  if (!now || now.comparable === lastBroadcast) return;
+  lastBroadcast = now.comparable;
+  const payload = JSON.stringify(now.data);
+  for (const client of sseClients) if (!client.dashboard && !client.changes) client.write(`event: update\ndata: ${payload}\n\n`);
+}
+
+/** The phone is only told that something changed, so it hears as soon as a page
+ *  does (pushDash's timing) and fetches what it shows. */
+let lastChanged = null;
+function tellChanged() {
+  if (!sseClients.some(c => c.changes)) { lastChanged = null; return; }
+  const now = comparableSnapshot();
+  if (!now || now.comparable === lastChanged) return;
+  lastChanged = now.comparable;
+  for (const client of sseClients) if (client.changes) client.write('event: changed\ndata: {}\n\n');
 }
 
 function watchForChanges() {
@@ -1153,7 +1172,7 @@ function sendHeartbeat() {
     return;
   }
   const payload = JSON.stringify(status);
-  for (const client of sseClients) if (!client.dashboard) client.write(`event: heartbeat\ndata: ${payload}\n\n`);
+  for (const client of sseClients) if (!client.dashboard && !client.changes) client.write(`event: heartbeat\ndata: ${payload}\n\n`);
 }
 
 // ── The page itself ──
@@ -1738,6 +1757,9 @@ function start() {
     if (urlPath === '/api/stream') {
       const client = streamWriter(req, res);
       client.dashboard = /[?&]view=dashboard(&|$)/.test(req.url || '');
+      // The phone app: told only that something changed, then it reads what it
+      // shows. The whole snapshot on every change is a lot to pay for on mobile.
+      client.changes = /[?&]view=changes(&|$)/.test(req.url || '');
       client.isApp = clientKind(req) === 'app';
       client.clientInfo = clientInfo(req, client.dashboard);
       res.writeHead(200, {
@@ -1752,6 +1774,10 @@ function start() {
         if (client.dashboard) {
           const { rev, shell } = syncDash();
           client.write(`event: dash\ndata: ${JSON.stringify({ rev, shell })}\n\n`);
+        } else if (client.changes) {
+          // Where things stand now, so the first `changed` means a real change.
+          if (lastChanged === null) { const now = comparableSnapshot(); if (now) lastChanged = now.comparable; }
+          client.write('event: hello\ndata: {}\n\n');
         } else {
           client.write(`event: update\ndata: ${JSON.stringify(snapshot())}\n\n`);
         }
@@ -1790,6 +1816,10 @@ function start() {
       respond(500, { error: e.message });
     }
   });
+  // An idle connection stays open a minute (Node's default is 5 seconds), so
+  // the phone's next sync after a change reuses it instead of a fresh TLS
+  // handshake, which is most of the wait through a tunnel.
+  server.keepAliveTimeout = 60000;
 
   // ── http:// typed by mistake ──
   //

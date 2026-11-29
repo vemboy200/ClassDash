@@ -412,12 +412,17 @@ function nextSchoolDay(from, cal = readCalendar()) {
 /**
  * Where an assignment with no due date goes when it's treated as "by
  * tomorrow": the next school day, at the same time of day. With no calendar
- * saved, exactly 24 hours ahead, as it always was.
+ * saved, 24 hours ahead, as it always was.
+ *
+ * To the minute, not the millisecond: it's worked out again on every read, and
+ * a date that moved every time made each read look like a change, so the
+ * stream told the phone and Home Assistant about "changes" that weren't.
  */
 function placeholderDue(now = new Date(), cal = readCalendar()) {
-  if (!hasCalendar(cal)) return new Date(now.getTime() + 864e5);
+  const minute = new Date(Math.floor(now.getTime() / 60000) * 60000);
+  if (!hasCalendar(cal)) return new Date(minute.getTime() + 864e5);
   const d = nextSchoolDay(now, cal);
-  d.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+  d.setHours(minute.getHours(), minute.getMinutes(), 0, 0);
   return d;
 }
 

@@ -22,7 +22,7 @@ Each page has its own address: `/dashboard`, `/workspace`, `/grades`, `/settings
 
 Other devices also get the page's styling and main script as separate files a browser can keep, named after what's in them. Adding `?whole=1` to the address gets the whole page as one file instead.
 
-The page itself no longer carries your schoolwork: the server sends it without its cards, and it gets them from `/api/dashboard` (`{rev, shell, view}`). A browser asks whether the page has changed before downloading it again, and it usually hasn't. After that, `/api/stream?view=dashboard` sends only what changed, as `dash` events, and only the cards that changed are redrawn, so nothing has to reload after a check. Programs like Home Assistant keep the plain `/api/stream` as it was. The file on disk that the apps fall back on when the server can't be reached still has everything in it.
+The page itself no longer carries your schoolwork: the server sends it without its cards, and it gets them from `/api/dashboard` (`{rev, shell, view}`). A browser asks whether the page has changed before downloading it again, and it usually hasn't. After that, `/api/stream?view=dashboard` sends only what changed, as `dash` events, and only the cards that changed are redrawn, so nothing has to reload after a check. Programs like Home Assistant keep the plain `/api/stream` as it was. The phone app opens `/api/stream?view=changes`, which sends `hello` when it connects, then only `changed` (no data) whenever the snapshot would have, plus the 20-second `ping`; the phone then reads the handles it shows. The file on disk that the apps fall back on when the server can't be reached still has everything in it.
 
 ## Pairing a device
 
