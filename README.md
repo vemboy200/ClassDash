@@ -36,7 +36,7 @@ Four different sites, each with its own idea of what "your assignments" means. C
 
 Download the latest build from the [Releases page](https://github.com/vemboy200/ClassDash/releases): the `.dmg` for macOS, the `.exe` for Windows. Open it, and the first run walks you through the rest: a browser, your school email, signing in.
 
-The builds aren't code-signed (that needs a paid certificate), so macOS and Windows warn you the first time: on a Mac, right-click the app → **Open**; on Windows, **More info** → **Run anyway**. [Getting started](docs/getting-started.md) has every step, the macOS permissions, keeping it running, and setting it up by hand on Linux.
+The Mac app is signed and notarized by Apple, so it opens normally. The Windows one isn't code-signed (that needs a paid certificate), so Windows warns you the first time: **More info** → **Run anyway**. [Getting started](docs/getting-started.md) has every step, the macOS permissions, keeping it running, and setting it up by hand on Linux.
 
 ## Docs
 

@@ -8,13 +8,12 @@ Go to the [Releases page](https://github.com/vemboy200/ClassDash/releases) and g
 
 **macOS** — download the `.dmg`, open it, and drag **ClassDash** into your **Applications** folder, same as installing any other Mac app.
 
-> [!WARNING]
-> **macOS builds are not code-signed or notarized by Apple.** Gatekeeper will block the app by default and may say it's "damaged" or from an "unidentified developer" — that's expected, not a sign anything's actually wrong with it, it's just what happens without a paid Apple Developer account to sign builds with. To run it anyway: right-click (Control-click) the app → **Open** → **Open** again to confirm. If that doesn't work, go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** after your first blocked attempt. You only need to do this once; after that it opens normally.
+The Mac app is signed and notarized by Apple (from v3), so it opens like any other downloaded app: macOS only asks once whether you want to open something downloaded from the internet. Versions before v3 weren't, and macOS blocks those at first: right-click (Control-click) the app → **Open** → **Open** again, or **System Settings → Privacy & Security** → **Open Anyway**.
 
 **Windows** — download the `.exe` and run it. It's a real installer (not one-click). It asks whether to install **only for you** (the default, no admin rights needed, goes in your own `AppData\Local\Programs`) or **for all users** (goes in `Program Files` and asks for admin rights), then where to install. The last page has a **Delete this installer** checkbox, on by default, that removes the downloaded `.exe` once the installer closes.
 
 > [!WARNING]
-> **Windows builds aren't code-signed either** (same reason as macOS — no paid certificate). SmartScreen will say "Windows protected your PC." Click **More info**, then **Run anyway**. Same one-time thing as Gatekeeper above, not a sign anything's actually wrong.
+> **Windows builds aren't code-signed** (that needs a separate paid certificate). SmartScreen will say "Windows protected your PC." Click **More info**, then **Run anyway**. It's a one-time thing, not a sign anything's actually wrong.
 
 **Building either one yourself** is the other option, if you'd rather not run a downloaded binary or want to modify the code — see [CONTRIBUTING.md](../CONTRIBUTING.md#building-from-source).
 
@@ -70,6 +69,18 @@ npm run login
 
 ## Staying up to date
 
-ClassDash checks for a new release once a day and shows a banner when there is one; **Check for Updates…** in the menu bar checks now, shows a progress bar while the update downloads, and asks to install it as soon as it's done. Updating also refreshes your project folder's scripts, never your settings or data.
+ClassDash checks for a new release once a day and, when there is one, lists it at the top of **Settings** (the sidebar's Settings shows a count), with the release notes and **Install**; **Check for Updates…** in the menu bar checks now, shows a progress bar while the update downloads, and asks to install it as soon as it's done. Updating also refreshes your project folder's scripts, never your settings or data.
+
+### Upgrading from v2.8.0 or older
+
+From v3, the Mac app is signed and notarized by Apple. Earlier versions weren't, so macOS sees v3 as signed differently from the copy you had, and a few things need doing once:
+
+- **macOS may ask for its permissions again.** It ties Privacy & Security permissions to how an app is signed, so App Management / Data Access, which you gave the older version, may be asked for again. Allow it as before. If notifications stop arriving, check **System Settings → Notifications → ClassDash**.
+- **Sign in to your school sites once more (Mac).** ClassDash's browser now keeps its sign-ins encrypted with your own keychain, and the ones saved before can't be read that way. **Settings → Sign-ins** has a **Sign In…** for each.
+- **If Claude (Claude Code) read your announcements,** pick another AI under **Read by** in **Settings → AI** → **Announcements**. Claude through Claude Code is now for chats only (the Anthropic API with a key still works).
+
+Things that move over by themselves, with nothing to do: your Canvas token, AI keys, the API access key and (on Windows) the Q password go into the keychain or Windows' own encryption; Home Assistant and anything else using the API keep working (if the Home API was on the network, **Allow LAN access** is already on); your project folder and settings stay as they are.
+
+And two things that work differently: closing the window leaves ClassDash running in the menu bar (Mac) or tray (Windows), so use **Quit ClassDash** there to stop it; and Cmd/Ctrl + R in the app is now **Quick check**. The [changelog](../CHANGELOG.md) has everything that's new.
 
 Next: [Using the dashboard](dashboard.md).

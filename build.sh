@@ -16,6 +16,11 @@
 # ── Running it ──
 #     ./build.sh
 #
+# RELEASE=1 ./build.sh is the build release.sh makes for downloading: no
+# project path baked in (it would be the builder's own folder, meaningless
+# on anyone else's Mac; resolveProjectDir() in 16-summary.swift asks
+# instead), and nothing installed into this Mac's /Applications.
+#
 # Needs rerunning after every edit to a .applescript or .swift file:
 # editing the source alone changes nothing until the app is rebuilt.
 # This has already caused confusion twice.
@@ -210,6 +215,10 @@ if command -v swiftc >/dev/null; then
   find "$PDFJS/legacy/build" -type f ! -name pdf.min.mjs ! -name pdf.worker.min.mjs -delete
   echo "  project template bundled ($(du -sh "$TEMPLATE_DIR" | cut -f1))"
 
+  # A release build leaves the key out (see RELEASE at the top).
+  PROJECT_PATH_KEY="    <key>ProjectPath</key><string>$PROJ</string>"
+  [ -n "$RELEASE" ] && PROJECT_PATH_KEY="    <!-- No ProjectPath: a release build (RELEASE=1), see build.sh -->"
+
   cat > "$APP_NAME.app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -222,7 +231,7 @@ if command -v swiftc >/dev/null; then
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>ProjectPath</key><string>$PROJ</string>
+$PROJECT_PATH_KEY
     <!-- Claims napominalka:// -- the fallback path for when the page is
          opened as a plain browser tab instead of in this window (see
          handleGetURL in 16-summary.swift). The formerly-separate
@@ -264,7 +273,7 @@ PLIST
   find "$APP_NAME.app/Contents/Resources" -type f \( -name '*.node' -o -name '*.dylib' \) -print0 |
     while IFS= read -r -d '' native; do codesign "${SIGN_FLAGS[@]}" -s "$CODESIGN_ID" "$native"; done
   codesign "${SIGN_FLAGS[@]}" -s "$CODESIGN_ID" "$APP_NAME.app"
-  echo "  built, path baked into Info.plist"
+  if [ -n "$RELEASE" ]; then echo "  built (release: no project path)"; else echo "  built, path baked into Info.plist"; fi
 
   # ── Notarizing (NOTARIZE=1 ./build.sh) ──
   #
@@ -295,17 +304,22 @@ PLIST
   # so that's the only way to bind a keyboard shortcut to the window —
   # and it's where a real installed app is expected to live anyway.
   # Always installed/updated here, not just when a copy already exists.
-  rm -rf "/Applications/$APP_NAME.app"
-  cp -R "$APP_NAME.app" /Applications/
-  echo "  installed to /Applications/$APP_NAME.app"
+  # Not for a release build: that's for other people's Macs, and replacing
+  # this one's working copy with a pathless one would only make it ask
+  # where the project is.
+  if [ -z "$RELEASE" ]; then
+    rm -rf "/Applications/$APP_NAME.app"
+    cp -R "$APP_NAME.app" /Applications/
+    echo "  installed to /Applications/$APP_NAME.app"
 
-  # macOS needs to be told this app claims napominalka:// -- that
-  # doesn't happen on its own until something (Finder, Spotlight)
-  # happens to notice it. lsregister forces it immediately, so a
-  # napominalka:// link works right after this build finishes instead
-  # of only after the app happens to get noticed some other way.
-  /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister \
-    -f "/Applications/$APP_NAME.app" 2>/dev/null
+    # macOS needs to be told this app claims napominalka:// -- that
+    # doesn't happen on its own until something (Finder, Spotlight)
+    # happens to notice it. lsregister forces it immediately, so a
+    # napominalka:// link works right after this build finishes instead
+    # of only after the app happens to get noticed some other way.
+    /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister \
+      -f "/Applications/$APP_NAME.app" 2>/dev/null
+  fi
 else
   echo "→ swiftc not found, skipping $APP_NAME (needs developer tools)"
 fi

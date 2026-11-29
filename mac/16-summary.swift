@@ -46,9 +46,9 @@ import FoundationModels
 //
 // A build done locally (`npm run build`) bakes in the machine's own real
 // path, and that's still the fast path for anyone building from source.
-// But a build done on a GitHub Actions runner (see
-// .github/workflows/release.yml) bakes in THAT runner's throwaway path --
-// meaningless on the machine that eventually downloads it -- and "next to
+// But a release build (release.sh, RELEASE=1 in build.sh) bakes in no
+// path at all, since the builder's own folder would be meaningless on the
+// machine that eventually downloads it -- and "next to
 // the app" only helps if the app was never moved into /Applications,
 // which is exactly where every downloader is expected to put it. Neither
 // passive check can work for that case; there's nothing on disk yet that

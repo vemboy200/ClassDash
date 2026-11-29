@@ -1,5 +1,6 @@
-# Builds ClassDash.app, packages it into a .dmg, and attaches it to a
-# GitHub Release — triggered by pushing a tag, not by every commit.
+# Builds the Windows installer and attaches it to a draft GitHub Release,
+# triggered by pushing a tag, not by every commit. The Mac .dmg comes from
+# release.sh, run on the Mac, which attaches it to the same release.
 #
 # ── Why a tag, not every push to main ──
 #
@@ -8,34 +9,32 @@
 # most commits aren't meant to be installable milestones. Tagging is the
 # existing, standard way to mark that moment; nothing new to learn here.
 #
-#   git tag v1.0.0
-#   git push fork v1.0.0
+#   git tag v3.0.0
+#   git push fork v3.0.0
+#   ./release.sh v3.0.0        # on the Mac: the notarized .dmg
 #
-# ── Why ad-hoc signing, no notarization ──
+# ── Why the Mac build isn't here ──
 #
-# Notarization needs a paid Apple Developer Program membership and its
-# credentials stored as repository secrets — not something this project
-# has. Ad-hoc (build.sh's own fallback when it doesn't find the
-# "SHREK School Software Local" certificate, which a fresh CI runner
-# obviously never will) is what ships instead. That means Gatekeeper
-# shows the "unidentified developer" warning on first launch — expected,
-# not a bug, and the README documents the right-click-to-open workaround.
+# It's signed with the Developer ID and notarized by Apple, which needs
+# the certificate's private key and the notary login. Those stay in the
+# Mac's keychain instead of GitHub secrets, so release.sh builds it there
+# (see its header). This used to build an ad-hoc signed .dmg here.
 #
-# ── Why hdiutil, not a third-party dmg tool ──
+# ── A draft until you publish it ──
 #
-# hdiutil is already part of macOS (20-browser.js already shells out to
-# it, extracting Brave's own .dmg) — no new dependency to install or trust
-# just to build one.
+# Whichever gets there first, this workflow or release.sh, makes the
+# release as a draft and the other adds its file. Drafts aren't in the
+# apps' update check, so nobody is offered a release with only one of its
+# two downloads. Publish it on GitHub once both are attached.
 #
-# ── The Windows build, alongside this one ──
+# ── The Windows build ──
 #
 # electron/ is a separate wrapper around the exact same 08-page.js /
-# 21-notifier-actions.js this app already uses — see electron/main.js's
-# own header comment. Packaged here with electron-builder into an NSIS
-# installer (the standard choice for a Windows Electron app), same
-# ad-hoc/unsigned posture as the macOS build above: no code-signing
-# certificate for Windows either, so expect a SmartScreen warning on
-# first run, same story as Gatekeeper's above.
+# 21-notifier-actions.js the Mac app uses — see electron/main.js's own
+# header comment. Packaged here with electron-builder into an NSIS
+# installer (the standard choice for a Windows Electron app). There's no
+# Windows code-signing certificate, so expect a SmartScreen warning on
+# first run.
 name: Release
 
 on:
@@ -46,73 +45,14 @@ on:
 permissions:
   contents: write
 
-# THREE JOBS, NOT ONE, SINCE THE WINDOWS WRAPPER (electron/) SHIPPED —
-# the two builds run on different runner OSes and can't share a job. Each
-# build job only uploads its artifact as a workflow artifact rather than
-# publishing anything itself; a final `publish` job that needs both does
-# the one real `gh release create`, so nothing races to create the same
-# release twice or attaches an incomplete pair of assets if one
-# platform's build is slower than the other's.
+# TWO JOBS: the build runs on Windows, and publishing on a small Linux
+# runner that only needs gh.
 jobs:
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      # node_modules HAS to exist before build.sh runs, confirmed live —
-      # build.sh's own ProjectTemplate-bundling step (added 2026-09-08,
-      # for the new-project setup wizard) does `cp -R node_modules
-      # "$TEMPLATE_DIR/node_modules"`, and a fresh CI checkout has no
-      # node_modules at all until something installs it. This is the
-      # exact same gap already fixed for both Windows build jobs — just
-      # never caught here too until the first real release after that
-      # step existed actually tried to run.
-      - name: Install dependencies
-        run: npm ci
-
-      # Builds ClassDash.app (ad-hoc signed, see above), installs a copy
-      # to /Applications, and registers the napominalka:// scheme — all
-      # harmless on a throwaway CI runner.
-      # VERSION is passed explicitly here, not left to build.sh's own
-      # `git describe` fallback: a shallow checkout (actions/checkout's
-      # default) doesn't fetch tag history, so describe would only ever
-      # see the short hash, not the real tag. GITHUB_REF_NAME IS the
-      # tag on this trigger (see the `on: push: tags:` above) — the
-      # authoritative version for this exact release build, no guessing.
-      - name: Build the app
-        run: VERSION="${GITHUB_REF_NAME#v}" ./build.sh
-
-      # Staged in its own folder, not zipped straight from the repo
-      # checkout: a .dmg with just the .app floating in it means dragging
-      # the .app to /Applications by hand, easy to get wrong. The symlink
-      # makes it the standard drag-app-onto-Applications-icon install
-      # every other macOS .dmg uses.
-      - name: Stage the disk image contents
-        run: |
-          mkdir -p dmg-staging
-          cp -R "ClassDash.app" dmg-staging/
-          ln -s /Applications dmg-staging/Applications
-
-      - name: Build the .dmg
-        run: |
-          hdiutil create -volname "ClassDash" -srcfolder dmg-staging \
-            -ov -format UDZO "ClassDash-${GITHUB_REF_NAME}.dmg"
-
-      - name: Upload the .dmg
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos-dmg
-          path: ClassDash-${{ github.ref_name }}.dmg
-
   build-windows:
     runs-on: windows-latest
     defaults:
-      # Matches the macOS job's bash syntax (${GITHUB_REF_NAME#v})
-      # instead of the runner's own default of PowerShell — one shell
-      # dialect to maintain across both jobs, not two.
+      # bash, for ${GITHUB_REF_NAME#v}, instead of the runner's own
+      # default of PowerShell.
       run:
         shell: bash
         working-directory: electron
@@ -142,9 +82,8 @@ jobs:
 
       # electron-builder reads the version to embed from package.json by
       # default; -c.extraMetadata.version overrides that with the actual
-      # release tag instead — the same authoritative source build.sh's
-      # own VERSION uses above, not electron/package.json's placeholder
-      # "1.0.0".
+      # release tag instead — the same authoritative source release.sh
+      # gives build.sh, not electron/package.json's placeholder "1.0.0".
       - name: Build the installer
         run: npx electron-builder --win nsis -c.extraMetadata.version="${GITHUB_REF_NAME#v}"
 
@@ -155,28 +94,31 @@ jobs:
           path: electron/dist/*.exe
 
   publish:
-    needs: [build-macos, build-windows]
+    needs: [build-windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: macos-dmg
-          path: artifacts
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer
           path: artifacts
 
-      # --generate-notes: auto-built from commits since the last tag —
-      # good enough by default, no changelog file to hand-maintain here.
+      # --generate-notes: auto-built from commits since the last tag, a
+      # starting point to edit before publishing. A tag with a hyphen
+      # (v3.1.0-beta.1) is a pre-release, offered only to people who
+      # turned on betas. If release.sh made the release first (or makes
+      # it at the same moment), create fails and this just uploads.
       # No actions/checkout here — gh infers which repo from GH_REPO
       # below instead, since nothing else in this job needs a working
       # tree.
-      - name: Publish the release
+      - name: Attach to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
-            --title "ClassDash ${GITHUB_REF_NAME}" \
-            --generate-notes
+          PRE=""
+          case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease" ;; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft $PRE \
+              --title "ClassDash ${GITHUB_REF_NAME}" --generate-notes ||
+            gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber

@@ -1,8 +1,8 @@
 # Troubleshooting
 
-**macOS says the app is "damaged" or from an "unidentified developer."** Expected — see [Download and install](getting-started.md#1-download-and-install) above for the right-click → Open workaround.
+**macOS says the app is "damaged" or from an "unidentified developer."** That's a version from before v3, which wasn't notarized by Apple: see [Download and install](getting-started.md#1-download-and-install) for the right-click → Open workaround, or download the latest version, which opens normally. Coming from v2.8.0 or older, see [Upgrading](getting-started.md#upgrading-from-v280-or-older) for the few things to do once.
 
-**Windows says "Windows protected your PC."** Also expected, same underlying reason (no paid signing certificate) — click **More info** → **Run anyway**.
+**Windows says "Windows protected your PC."** Expected: the Windows build isn't code-signed (no paid signing certificate). Click **More info** → **Run anyway**.
 
 **Notifications never show up.** On macOS, this almost always means the manual System Settings grant hasn't been done — macOS doesn't prompt for it on its own. **On Windows, this is currently expected, not a bug to chase**: desktop notifications (new assignments, a "you got signed out, sign in again" alert) haven't been built for Windows yet — the app still works and collects normally, there's just nothing that pops up to tell you about it. Check the page itself, or the status cloud at the bottom of the sidebar, instead.
 
