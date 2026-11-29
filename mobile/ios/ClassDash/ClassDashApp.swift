@@ -19,7 +19,10 @@ struct ClassDashApp: App {
                 .environment(store)
                 .tint(Theme.new)
         }
-        .onChange(of: phase) { if phase == .active { Task { await store.sync() } } }
+        .onChange(of: phase) {
+            if phase == .active { Task { await store.sync() }; store.listen() }
+            else if phase == .background { store.stopListening() }
+        }
     }
 }
 

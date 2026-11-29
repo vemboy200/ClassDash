@@ -183,7 +183,7 @@ func fingerprint(of trust: SecTrust) -> String? {
 /// Decides each connection's certificate. `pinned` nil means "pairing":
 /// anything is let through but its fingerprint is noted, and the pairing
 /// answer has to name the same one.
-final class Pinner: NSObject, URLSessionDelegate, @unchecked Sendable {
+final class Pinner: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let pinned: String?
     private let lock = NSLock()
     private var _seen: String?
@@ -192,6 +192,15 @@ final class Pinner: NSObject, URLSessionDelegate, @unchecked Sendable {
     init(pinned: String?) { self.pinned = pinned }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        decide(challenge)
+    }
+
+    /// A streamed request (bytes(for:)) asks here instead of the session.
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        decide(challenge)
+    }
+
+    private func decide(_ challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               let trust = challenge.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
         let fp = fingerprint(of: trust)
@@ -410,8 +419,10 @@ final class Store {
         struct Answer: Decodable {}
         do {
             let json = try JSONSerialization.data(withJSONObject: body)
-            _ = try await Client(base: p.url, key: key, pinned: p.fingerprint).post(path, json: json, as: Answer.self)
-            await sync()
+            _ = try await client(p, key).post(path, json: json, as: Answer.self)
+            // While listening, the computer's `changed` brings the sync a moment
+            // later; syncing here too would fetch everything twice.
+            if !listening { await sync() }
             return true
         } catch {
             actionError = error.localizedDescription
@@ -467,9 +478,12 @@ final class Store {
         UserDefaults.standard.set(try JSONEncoder().encode(pairing), forKey: Self.pairingKey)
         setMode(.live)
         await sync()
+        listen()
     }
 
     func forget() {
+        stopListening()
+        cachedClient = nil
         KeyStore.remove()
         pairing = nil
         snapshot = nil
@@ -484,7 +498,7 @@ final class Store {
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return }
         syncing = true
         defer { syncing = false }
-        let c = Client(base: p.url, key: key, pinned: p.fingerprint)
+        let c = client(p, key)
         do {
             async let status = c.get("/api/status", as: APIStatus.self)
             async let due = c.get("/api/due-soon", as: [APIAssignment].self)
@@ -509,4 +523,96 @@ final class Store {
     }
 
     private func deviceName() -> String { "ClassDash on iPhone" }
+
+    /// One client for as long as the pairing lasts, so its connection to the
+    /// computer stays open between syncs instead of shaking hands every time.
+    private var cachedClient: Client?
+    private func client(_ p: Pairing, _ key: String) -> Client {
+        if let c = cachedClient, c.base == p.url, c.key == key, c.pinner.pinned == p.fingerprint { return c }
+        let c = Client(base: p.url, key: key, pinned: p.fingerprint)
+        cachedClient = c
+        return c
+    }
+
+    // MARK: Hearing about changes while open
+
+    /// Whether the computer's change stream is open right now.
+    var listening = false
+    private var listener: Task<Void, Never>?
+    private var pendingSync: Task<Void, Never>?
+    private var syncAgain = false
+
+    /// While the app is open, the computer says the moment something changes
+    /// (/api/stream?view=changes, no data in it) and the phone syncs then.
+    /// iOS doesn't let an app keep this open in the background, so it stops
+    /// there; coming back syncs and listens again. A dropped stream (the
+    /// computer asleep, a Wi-Fi switch) is tried again, waiting longer each time.
+    func listen() {
+        guard listener == nil, mode == .live else { return }
+        listener = Task { [weak self] in
+            var failures = 0
+            while !Task.isCancelled {
+                guard let self, self.mode == .live, let p = self.pairing, let key = KeyStore.load() else { break }
+                let opened = Date.now
+                do {
+                    try await self.readStream(p, key, reconnected: failures > 0)
+                } catch LinkError.http(401, _) {
+                    break // removed on the computer; sync says so
+                } catch {}
+                self.listening = false
+                if Task.isCancelled { break }
+                if Date.now.timeIntervalSince(opened) > 60 { failures = 0 }
+                failures += 1
+                try? await Task.sleep(for: .seconds([2, 5, 15, 30][min(failures - 1, 3)]))
+            }
+            self?.listening = false
+            self?.listener = nil
+        }
+    }
+
+    func stopListening() {
+        listener?.cancel()
+        listener = nil
+        listening = false
+    }
+
+    private func readStream(_ p: Pairing, _ key: String, reconnected: Bool) async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 50 // the computer pings every 20 seconds
+        config.timeoutIntervalForResource = 24 * 60 * 60
+        let pinner = Pinner(pinned: p.fingerprint)
+        let session = URLSession(configuration: config, delegate: pinner, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var req = URLRequest(url: p.url.appending(path: "/api/stream").appending(queryItems: [URLQueryItem(name: "view", value: "changes")]))
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await session.bytes(for: req, delegate: pinner)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw LinkError.http(code, "The computer answered \(code).") }
+        listening = true
+        // The first event says it's open: hello, or from a computer older than
+        // view=changes, the whole snapshot. Only after a dropped stream could
+        // something have been missed.
+        var first = true
+        for try await line in bytes.lines {
+            guard line.hasPrefix("event: ") else { continue }
+            let name = line.dropFirst(7)
+            if name == "ping" { continue }
+            if first { first = false; if reconnected { syncSoon() }; continue }
+            if name == "changed" || name == "update" { syncSoon() }
+        }
+    }
+
+    /// Syncs straight away. Changes that arrive meanwhile (a check reports as
+    /// it goes) become one more sync after it, not one each.
+    private func syncSoon() {
+        if pendingSync != nil { syncAgain = true; return }
+        pendingSync = Task { [weak self] in
+            repeat {
+                self?.syncAgain = false
+                await self?.sync()
+            } while self?.syncAgain == true
+            self?.pendingSync = nil
+        }
+    }
 }

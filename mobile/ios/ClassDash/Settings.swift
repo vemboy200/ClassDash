@@ -109,6 +109,7 @@ struct ConnectionPage: View {
                     Text(p.name).font(.system(size: 17, weight: .bold))
                     Text(p.url.absoluteString).font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.dim)
                     if let s = store.snapshot { Text("Last synced \(s.at.formatted(.relative(presentation: .named)))").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+                    Text(store.listening ? "Live: changes show as they happen" : "Not live: syncs when you open the app or pull down").font(.system(size: 13)).foregroundStyle(store.listening ? Theme.new : Theme.dim)
                     Text("Certificate \(p.fingerprint.prefix(23))…").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.dim)
                 }
                 .pixelCard()
