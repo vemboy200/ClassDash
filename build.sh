@@ -94,8 +94,27 @@ echo
 # something this script creates on its own, since it means asking macOS
 # to trust a new identity, and that's a call for a person to make, not
 # a build script.
+#
+# A Developer ID Application certificate, when there is one, comes first:
+# it's the only kind Apple notarizes, and using it for local builds too
+# keeps one identity everywhere, so permissions granted to a local build
+# carry over to a release. --timestamp (Apple's signing-time server) is
+# needed for notarization and only works with an Apple-issued certificate.
+#
+# Every kind is signed with the hardened runtime (--options runtime),
+# which notarization requires. Tested 2026-11-29 on a copy of the app:
+# the window, the page's bridge, starting Node and the Home API, and
+# Apple Intelligence (--ai-respond) all work under it with no
+# entitlements, since the app uses nothing the hardened runtime blocks
+# (JIT, unsigned plug-ins, the camera or microphone).
 LOCAL_CERT_NAME="SHREK School Software Local"
-if security find-identity -v -p codesigning 2>/dev/null | grep -q "$LOCAL_CERT_NAME"; then
+DEVID="$(security find-identity -v -p codesigning 2>/dev/null | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
+SIGN_FLAGS=(--force --options runtime)
+if [ -n "$DEVID" ]; then
+  CODESIGN_ID="$DEVID"
+  SIGN_FLAGS+=(--timestamp)
+  echo "Signing with Developer ID (can be notarized)"
+elif security find-identity -v -p codesigning 2>/dev/null | grep -q "$LOCAL_CERT_NAME"; then
   CODESIGN_ID="$LOCAL_CERT_NAME"
   echo "Signing with local certificate: $LOCAL_CERT_NAME"
 else
@@ -234,8 +253,39 @@ PLIST
     WEAK_FM=(-Xlinker -weak_framework -Xlinker FoundationModels)
   fi
   swiftc -O -target "$(uname -m)-apple-macos11" "${WEAK_FM[@]}" -o "$APP_NAME.app/Contents/MacOS/$APP_NAME" mac/16-summary.swift
-  codesign --force -s "$CODESIGN_ID" "$APP_NAME.app" 2>/dev/null
+  # Inside out: native code in the bundled project template first (today
+  # only Playwright's optional fsevents.node), since Apple checks every
+  # piece of native code in the app, then the app itself, which seals
+  # the rest. No 2>/dev/null: a failed signature should stop the build.
+  find "$APP_NAME.app/Contents/Resources" -type f \( -name '*.node' -o -name '*.dylib' \) -print0 |
+    while IFS= read -r -d '' native; do codesign "${SIGN_FLAGS[@]}" -s "$CODESIGN_ID" "$native"; done
+  codesign "${SIGN_FLAGS[@]}" -s "$CODESIGN_ID" "$APP_NAME.app"
   echo "  built, path baked into Info.plist"
+
+  # ── Notarizing (NOTARIZE=1 ./build.sh) ──
+  #
+  # Off by default: it uploads the app to Apple and waits a few minutes,
+  # which an everyday rebuild doesn't need. Needs the Developer ID above
+  # and the notary login saved once with
+  #   xcrun notarytool store-credentials classdash-notary --apple-id … --team-id …
+  # which keeps the password in the keychain, never here. Stapling then
+  # puts Apple's ticket inside the app, so Gatekeeper accepts it without
+  # asking Apple again (offline, or on a school network that blocks it).
+  # First accepted 2026-11-29, with no issues reported.
+  if [ -n "$NOTARIZE" ]; then
+    if [ -z "$DEVID" ]; then echo "  NOTARIZE needs a Developer ID Application certificate" >&2; exit 1; fi
+    echo "  notarizing (uploading to Apple, takes a few minutes)…"
+    ditto -c -k --keepParent "$APP_NAME.app" "$TMPDIR_/$APP_NAME.zip"
+    NOTARY_OUT="$(xcrun notarytool submit "$TMPDIR_/$APP_NAME.zip" --keychain-profile classdash-notary --wait 2>&1)"
+    # Judged by the status Apple reports, not notarytool's exit code.
+    if ! grep -q "status: Accepted" <<<"$NOTARY_OUT"; then
+      echo "$NOTARY_OUT" >&2
+      echo "  Apple didn't accept it. Why: xcrun notarytool log <id above> --keychain-profile classdash-notary" >&2
+      exit 1
+    fi
+    xcrun stapler staple -q "$APP_NAME.app"
+    echo "  notarized and stapled"
+  fi
 
   # A copy in /Applications: Quick Actions only list programs from there,
   # so that's the only way to bind a keyboard shortcut to the window —
