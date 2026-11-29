@@ -144,12 +144,13 @@ struct TodayView: View {
 
     // MARK: Swipe actions, as on the computer's page
 
-    /// A reminder: Edit and Done to the left, Hide and Delete to the right.
+    /// A reminder: Done and Edit to the left, Hide and Delete to the right.
+    /// A full swipe right marks it done, a full swipe left asks to delete it.
     private func reminderRow(_ r: APIAssignment) -> some View {
         SwipeRow(id: r.id, open: $openRow,
                  leading: [
-                    SwipeAction(title: "Edit", glyph: .edit) { editing = Editing(reminder: r) },
                     SwipeAction(title: "Done", glyph: .check, color: Theme.new, ink: Theme.onnew) { Task { await store.act("/api/virtual/done", ["id": r.id]) } },
+                    SwipeAction(title: "Edit", glyph: .edit) { editing = Editing(reminder: r) },
                  ],
                  trailing: [
                     SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/virtual/hide", ["id": r.id]) } },
@@ -160,11 +161,13 @@ struct TodayView: View {
     }
 
     /// A real assignment: Link (or Unlink) to the right, and Hide for missing work.
+    /// A full swipe left opens Link.
     private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
-        var trailing = [a.linked != nil
+        let link = a.linked != nil
             ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
-            : SwipeAction(title: "Link", glyph: .link, color: Theme.new, ink: Theme.onnew) { linking = a }]
-        if late { trailing.append(SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }) }
+            : SwipeAction(title: "Link", glyph: .link, color: Theme.new, ink: Theme.onnew) { linking = a }
+        // Link stays on the outside, so a full swipe left is always Link (or Unlink).
+        let trailing = late ? [SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, link] : [link]
         return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
             AssignmentRow(item: Assignment(a, late: late))
         }

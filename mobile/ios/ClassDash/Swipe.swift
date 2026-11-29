@@ -2,6 +2,10 @@
 // to an assignment or reminder, here behind the card. Swipe right for the
 // leading ones, left for the trailing ones. One row is open at a time.
 //
+// The outermost button on each side (the first leading one, the last
+// trailing one) is also the full swipe: drag far enough and it stretches
+// over the whole side, with a bump; let go there and it runs.
+//
 // Not the system's .swipeActions: that only works in a List, and these cards
 // sit in the same ScrollView as the rest of the page.
 
@@ -25,64 +29,89 @@ struct SwipeRow<Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat?
+    @State private var width: CGFloat = 0
+    /// Past the full-swipe point: the outermost button has taken the whole side.
+    @State private var full = false
 
     private static var button: CGFloat { 66 }
     private static var gap: CGFloat { 6 }
     private var leadWidth: CGFloat { CGFloat(leading.count) * (Self.button + Self.gap) }
     private var trailWidth: CGFloat { CGFloat(trailing.count) * (Self.button + Self.gap) }
+    /// How far to drag for a full swipe: over half the card, and well past the buttons.
+    private func fullPoint(_ side: CGFloat) -> CGFloat { max(width * 0.6, side + 50) }
 
     var body: some View {
         content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .offset(x: offset)
             .overlay {
                 // While open, a tap on the card closes it instead of opening the card.
                 if offset != 0 { Color.clear.contentShape(Rectangle()).offset(x: offset).onTapGesture { close() } }
             }
             .background(alignment: .leading) {
-                if offset > 0 { buttons(leading).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
+                if offset > 0 { buttons(leading, outer: 0).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
             }
             .background(alignment: .trailing) {
-                if offset < 0 { buttons(trailing).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
+                if offset < 0 { buttons(trailing, outer: trailing.count - 1).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
             }
             .gesture(SidewaysPan(changed: dragged, ended: let_go))
             .onChange(of: open) { if open != id && offset != 0 { close() } }
             .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: offset == 0) { was, now in was && !now }
+            .sensoryFeedback(.impact(weight: .medium), trigger: full)
             .accessibilityActions {
                 ForEach(leading + trailing) { a in Button(a.title) { a.run() } }
             }
     }
 
-    private func buttons(_ actions: [SwipeAction]) -> some View {
-        HStack(spacing: Self.gap) {
-            ForEach(actions) { a in
-                Button { close(); a.run() } label: {
-                    VStack(spacing: 4) {
-                        PixelGlyph(kind: a.glyph)
-                        Text(a.title).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+    /// The side's buttons. The outermost one grows to fill whatever the drag
+    /// opens past the others, and over everything once it's a full swipe.
+    private func buttons(_ actions: [SwipeAction], outer: Int) -> some View {
+        let natural = CGFloat(actions.count) * (Self.button + Self.gap) - Self.gap
+        return HStack(spacing: full ? 0 : Self.gap) {
+            ForEach(Array(actions.enumerated()), id: \.element.id) { i, a in
+                let isOuter = i == outer
+                if !full || isOuter {
+                    Button { close(); a.run() } label: {
+                        VStack(spacing: 4) {
+                            PixelGlyph(kind: a.glyph)
+                            Text(a.title).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(a.ink)
+                        .frame(minWidth: Self.button, maxWidth: isOuter ? .infinity : Self.button)
+                        .frame(maxHeight: .infinity)
+                        .pixelFrame(Corner.large, fill: a.color)
                     }
-                    .foregroundStyle(a.ink)
-                    .frame(width: Self.button)
-                    .frame(maxHeight: .infinity)
-                    .pixelFrame(Corner.large, fill: a.color)
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
                 }
-                .buttonStyle(.plain)
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .frame(width: max(abs(offset) - Self.gap, natural))
     }
 
     private func dragged(_ dx: CGFloat) {
         if start == nil { start = offset; open = id }
         var x = (start ?? 0) + dx
-        // Past the buttons (or with none on that side) it only stretches a little.
-        if x > leadWidth { x = leadWidth + (x - leadWidth) / 5 }
-        if x < -trailWidth { x = -trailWidth + (x + trailWidth) / 5 }
+        // A side with no buttons only stretches a little; one with buttons
+        // follows the finger, out to the full swipe.
+        if leading.isEmpty && x > 0 { x /= 5 }
+        if trailing.isEmpty && x < 0 { x /= 5 }
         offset = x
+        let now = (!leading.isEmpty && x > fullPoint(leadWidth)) || (!trailing.isEmpty && x < -fullPoint(trailWidth))
+        if now != full { withAnimation(.snappy(duration: 0.2)) { full = now } }
     }
 
     private func let_go(_ predicted: CGFloat) {
         let end = (start ?? 0) + predicted
         start = nil
+        if full {
+            // Where the finger is decides it, not where it was flung: a full
+            // swipe is never an accident of speed.
+            let action = offset > 0 ? leading.first : trailing.last
+            close()
+            action?.run()
+            return
+        }
         withAnimation(.snappy) {
             if !leading.isEmpty && end > leadWidth / 2 { offset = leadWidth }
             else if !trailing.isEmpty && end < -trailWidth / 2 { offset = -trailWidth }
@@ -90,7 +119,9 @@ struct SwipeRow<Content: View>: View {
         }
     }
 
-    private func close() { withAnimation(.snappy) { offset = 0 } }
+    private func close() {
+        withAnimation(.snappy) { offset = 0; full = false }
+    }
 }
 
 /// A pan that only starts when the finger moves sideways, so an up-or-down
