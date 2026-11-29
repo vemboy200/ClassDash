@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The page's background, so opening it at night doesn't flash white. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<!-- Finding ClassDash on the Wi-Fi: it announces _classdash._tcp (src/36-api-discovery.js). -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_classdash._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>ClassDash finds the ClassDash app on your computer on this Wi-Fi and reads your schoolwork from it.</string>
+</dict>
+</plist>

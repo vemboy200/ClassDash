@@ -84,3 +84,6 @@ ai-defaults.json
 custom_services/
 discovered.json
 sign-in-alerts.json
+
+# The iPhone app's signing team, per Mac (mobile/ios/Signing.example.xcconfig)
+mobile/ios/Signing.xcconfig

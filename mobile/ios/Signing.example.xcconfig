@@ -1,0 +1,4 @@
+// Copy to Signing.xcconfig (ignored by git) and set your Apple developer
+// team ID: developer.apple.com/account → Membership details → Team ID.
+// Leave it empty to build only for the simulator.
+DEVELOPMENT_TEAM =

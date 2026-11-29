@@ -1,0 +1,169 @@
+// ClassDash for iPhone and iPad. A client of the ClassDash on your computer:
+// the computer does the checking, the phone reads its home API (Live.swift)
+// and keeps a copy for when there's no signal. Or, without a computer, the
+// made-up sample data in Demo.swift.
+//
+// One app for every screen size: a tab bar on an iPhone, a sidebar on an
+// iPad or an unfolded iPhone Duo (.sidebarAdaptable).
+
+import SwiftUI
+
+@main
+struct ClassDashApp: App {
+    @State private var store = Store()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+                .tint(Theme.new)
+        }
+        .onChange(of: phase) { if phase == .active { Task { await store.sync() } } }
+    }
+}
+
+struct RootView: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        if store.mode == .none {
+            ConnectView()
+        } else {
+            TabView {
+                Tab { TodayView() } label: { Label { Text("Today") } icon: { Image("tab-dashboard") } }
+                Tab { GradesView() } label: { Label { Text("Grades") } icon: { Image("tab-grades") } }
+                Tab { ScheduleView() } label: { Label { Text("Schedule") } icon: { Image("tab-schedule") } }
+                Tab { SettingsView() } label: { Label { Text("Settings") } icon: { Image("tab-settings") } }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+        }
+    }
+}
+
+/// First launch: pick the computer found on this Wi-Fi (or type its
+/// address), then the pairing code from its Settings → API → Pair a Device.
+struct ConnectView: View {
+    @Environment(Store.self) private var store
+    @State private var finder = Finder()
+    @State private var chosen: Found?
+    @State private var typedAddress = ""
+    @State private var code = ""
+    @State private var working = false
+    @State private var error: String?
+    @FocusState private var focus: Field?
+    enum Field { case address, code }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Image("app-icon-pixel").interpolation(.none).resizable().frame(width: 96, height: 96).padding(.top, 48)
+                Text("Connect to ClassDash").font(.system(size: 24, weight: .bold))
+                Text("The app on your computer does the checking. Your phone keeps a copy, so it still opens with no signal.")
+                    .font(.system(size: 14)).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
+
+                PixelHeading("On this Wi-Fi").frame(maxWidth: .infinity, alignment: .leading)
+                if finder.found.isEmpty {
+                    HStack(spacing: 10) {
+                        PixelSpinner(size: 24)
+                        Text("Looking… In ClassDash on your computer, turn on Settings → API → Allow LAN access.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    }
+                    .pixelCard()
+                }
+                ForEach(finder.found) { f in
+                    Button { chosen = f; typedAddress = ""; focus = .code } label: {
+                        HStack(spacing: 12) {
+                            PixelIcon("server")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(f.name.replacingOccurrences(of: "ClassDash on ", with: "")).font(.system(size: 15, weight: .semibold))
+                                Text(f.role == "follower" ? "Follows another computer" : "Found on this Wi-Fi").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            }
+                            Spacer()
+                            if chosen == f { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.new) }
+                        }
+                        .foregroundStyle(Theme.text)
+                        .pixelCard(edge: chosen == f ? Theme.new : Theme.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                PixelHeading("Or type its address").frame(maxWidth: .infinity, alignment: .leading)
+                TextField("192.168.1.20:8734 or your tunnel's address", text: $typedAddress)
+                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focus, equals: .address)
+                    .onChange(of: typedAddress) { if !typedAddress.isEmpty { chosen = nil } }
+                    .pixelField(focused: focus == .address)
+
+                PixelHeading("Pairing code").frame(maxWidth: .infinity, alignment: .leading)
+                Text("On your computer: ClassDash → Settings → API → Pair a Device.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading)
+                TextField("K7M-4QX", text: $code)
+                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .font(.system(size: 22, weight: .bold, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .focused($focus, equals: .code)
+                    .pixelField(focused: focus == .code)
+
+                if let error {
+                    Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.hot).multilineTextAlignment(.center)
+                }
+
+                Button { Task { await pair() } } label: {
+                    if working { PixelSpinner(size: 20) } else { Text("Connect") }
+                }
+                .buttonStyle(PixelButtonStyle(primary: true))
+                .disabled(working || code.filter { $0.isLetter || $0.isNumber }.count < 6 || (chosen == nil && typedAddress.isEmpty))
+
+                Button("Try it with sample data") { store.useDemo() }
+                    .font(.system(size: 14, weight: .semibold)).padding(.top, 8)
+            }
+            .frame(maxWidth: 420)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 40)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Theme.bg)
+        .onAppear { finder.start() }
+        .onDisappear { finder.stop() }
+    }
+
+    private func pair() async {
+        focus = nil
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            let url: URL, name: String, announced: String?
+            if let chosen {
+                url = try await Finder.resolve(chosen.endpoint)
+                name = chosen.name.replacingOccurrences(of: "ClassDash on ", with: "")
+                announced = chosen.fingerprint
+            } else {
+                guard let u = Self.address(typedAddress) else { error = "That doesn't look like an address."; return }
+                url = u
+                name = u.host() ?? "your computer"
+                announced = nil
+            }
+            try await store.pair(url: url, name: name, code: code, announced: announced)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// An address as typed: a bare name or IP gets ClassDash's port, anything
+    /// with a dot and no port that isn't an IP is a site (a tunnel) on 443,
+    /// the same rule sync uses (src/58-sync.js).
+    static func address(_ typed: String) -> URL? {
+        var t = typed.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { return nil }
+        if !t.contains("://") { t = "https://" + t }
+        guard var c = URLComponents(string: t), let host = c.host, !host.isEmpty else { return nil }
+        c.scheme = "https"
+        let isIP = host.allSatisfy { $0.isNumber || $0 == "." } || host.contains(":")
+        let isSite = host.contains(".") && !isIP && !host.hasSuffix(".local")
+        if c.port == nil && !isSite { c.port = 8734 }
+        c.path = ""
+        return c.url
+    }
+}
