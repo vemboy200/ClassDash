@@ -26,7 +26,7 @@ struct SettingsView: View {
                         ("New grades", $notifyGrades), ("Due soon", $notifyDue),
                         ("Missing work", $notifyMissing), ("Announcements", $notifyAnnouncements),
                     ])
-                } label: { row("warning", "Notifications", "Not built yet") }
+                } label: { row("bell", "Notifications", "Not built yet") }
                 NavigationLink {
                     TogglePage(title: "Widgets", toggles: [("Next class on the Lock Screen", $liveActivity)])
                 } label: { row("dashboard", "Widgets & Live Activity", "Not built yet") }
