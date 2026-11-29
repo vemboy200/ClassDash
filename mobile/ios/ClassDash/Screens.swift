@@ -188,7 +188,7 @@ struct GradesView: View {
                 if store.isDemo {
                     ForEach(Demo.grades) { g in row(name: g.name, percent: g.percent, letter: g.letter, weeks: g.weeks) }
                 } else if let g = store.snapshot?.grades {
-                    let classes = g.classes ?? []
+                    let classes = (g.classes ?? []).filter { $0.superseded != true }
                     if classes.isEmpty { EmptyCard(text: "No grades yet. Turn on a grade source in ClassDash on your computer.") }
                     ForEach(classes.indices, id: \.self) { i in
                         let c = classes[i]

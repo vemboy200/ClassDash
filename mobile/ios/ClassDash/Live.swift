@@ -56,7 +56,10 @@ struct APIAssignment: Codable, Identifiable {
 }
 
 struct APIGrades: Codable {
-    struct Class: Codable { var source: String?; var period: Loose?; var `class`: String?; var grade: Loose?; var percent: Double?; var term: Loose? }
+    struct Class: Codable { var source: String?; var period: Loose?; var `class`: String?; var grade: Loose?; var percent: Double?; var term: Loose?
+        /// Another source's grade for the same class, one this class doesn't go by
+        /// (Q first, then Canvas, then Classroom: ranked in 40-grades.js).
+        var superseded: Bool? }
     var provider: String?
     var classes: [Class]?
 }
