@@ -357,8 +357,11 @@ ${rows.map(r => {
   }).join('\n')}`)}${account}`;
 }
 
-/** The logo of a service by its domain (none for Google's sign-in row). */
+/** The logo of a service by its domain. Google's sign-in row isn't a
+ *  service: its G is icons/google-logo.png (Home Assistant's brands repo,
+ *  core_brands/google). */
 function logoOf(domain) {
+  if (domain === 'google') { try { return readIcon('google-logo.png'); } catch { return null; } }
   const bridge = require('./61-services.js');
   const m = bridge.list().find(x => x.domain === domain);
   return m ? bridge.iconOf(m) : null;

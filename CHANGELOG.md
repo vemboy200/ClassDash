@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Google's logo in Settings → Sign-ins:** the Google row now shows the G like the other sign-ins show their service's logo (taken from Home Assistant's brands repo).
 - **Home API: reminders' `rawDue`:** `/api/virtual` gives each reminder's due date as it was set (`null` for none), since `due` can be the stand-in "tomorrow" for one without a date. Apps that edit reminders need it so they don't save that stand-in back.
 - **Home API: `/api/grades/detail`:** each class's grade over time and its graded work (scores, missing, late), for apps that draw them. `/api/grades` stays one line per class. Teachers' comments aren't included.
 - **Fixed ClassDash disappearing from the network after the Wi-Fi changes:** when the computer's address changed, announcing it again could fail with "Service name is already in use", and it then stayed unannounced until ClassDash restarted, so Home Assistant and other devices couldn't find it. It now notices and tries again a minute later.
