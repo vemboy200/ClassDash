@@ -48,11 +48,12 @@ struct SwipeRow<Content: View>: View {
                 // While open, a tap on the card closes it instead of opening the card.
                 if offset != 0 { Color.clear.contentShape(Rectangle()).offset(x: offset).onTapGesture { close() } }
             }
+            // A side with no buttons still stretches a little (see dragged), with nothing behind it.
             .background(alignment: .leading) {
-                if offset > 0 { buttons(leading, outer: 0, left: true).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
+                if offset > 0 && !leading.isEmpty { buttons(leading, outer: 0, left: true).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
             }
             .background(alignment: .trailing) {
-                if offset < 0 { buttons(trailing, outer: trailing.count - 1, left: false).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
+                if offset < 0 && !trailing.isEmpty { buttons(trailing, outer: trailing.count - 1, left: false).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
             }
             .gesture(SidewaysPan(changed: dragged, ended: let_go))
             .onChange(of: open) { if open != id && offset != 0 { close() } }
