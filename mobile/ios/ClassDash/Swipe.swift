@@ -49,10 +49,10 @@ struct SwipeRow<Content: View>: View {
                 if offset != 0 { Color.clear.contentShape(Rectangle()).offset(x: offset).onTapGesture { close() } }
             }
             .background(alignment: .leading) {
-                if offset > 0 { buttons(leading, outer: 0).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
+                if offset > 0 { buttons(leading, outer: 0, left: true).padding(.trailing, Self.gap).frame(width: offset, alignment: .leading).clipped() }
             }
             .background(alignment: .trailing) {
-                if offset < 0 { buttons(trailing, outer: trailing.count - 1).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
+                if offset < 0 { buttons(trailing, outer: trailing.count - 1, left: false).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
             }
             .gesture(SidewaysPan(changed: dragged, ended: let_go))
             .onChange(of: open) { if open != id && offset != 0 { close() } }
@@ -66,11 +66,12 @@ struct SwipeRow<Content: View>: View {
     /// The side's buttons. The outermost one grows to fill whatever the drag
     /// opens past the others. At a full swipe it slides over them, and its
     /// icon moves in to stay beside the card, like the system's own rows.
-    private func buttons(_ actions: [SwipeAction], outer: Int) -> some View {
+    private func buttons(_ actions: [SwipeAction], outer: Int, left: Bool) -> some View {
         let natural = CGFloat(actions.count) * (Self.button + Self.gap) - Self.gap
-        // The side of the outer button that faces the card.
-        let inward: Alignment = outer == 0 ? .trailing : .leading
-        return ZStack(alignment: outer == 0 ? .leading : .trailing) {
+        // The side of the outer button that faces the card. Which side these
+        // are on is passed in: with one button, outer is 0 on either side.
+        let inward: Alignment = left ? .trailing : .leading
+        return ZStack(alignment: left ? .leading : .trailing) {
             HStack(spacing: Self.gap) {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { i, a in
                     if i == outer { Color.clear.frame(minWidth: Self.button, maxWidth: .infinity) }
@@ -81,7 +82,7 @@ struct SwipeRow<Content: View>: View {
                 button(actions[outer], align: full ? inward : .center)
                     // Its own room until the full swipe, then the whole side.
                     .frame(width: full ? box.size.width : max(Self.button, box.size.width - (natural - Self.button)))
-                    .frame(maxWidth: .infinity, alignment: outer == 0 ? .leading : .trailing)
+                    .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing)
             }
         }
         .frame(width: max(abs(offset) - Self.gap, natural))
