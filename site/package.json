@@ -1,0 +1,9 @@
+{
+  "name": "classdash-site",
+  "private": true,
+  "description": "Builds the docs pages for the ClassDash website from ../docs. Run: npm install --prefix site && node site/make-docs.js",
+  "license": "AGPL-3.0-or-later",
+  "devDependencies": {
+    "marked": "18.3.0"
+  }
+}

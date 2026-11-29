@@ -1,0 +1,70 @@
+/* The docs pages (built by make-docs.js): a sidebar of every page and the
+   page itself, in the landing page's colours and pixel frames. */
+.docs { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; padding-top: 32px; padding-bottom: 64px; }
+nav.links a[aria-current] { color: var(--text); font-weight: 700; }
+
+.docs-side { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 104px); overflow-y: auto; padding-bottom: 16px; }
+.docs-nav { font-size: 14px; }
+.docs-nav ul { list-style: none; padding: 0; margin: 0 0 8px; }
+.docs-nav li.sub { padding-left: 14px; }
+.docs-nav a { display: block; padding: 3px 8px; color: var(--dim); text-decoration: none; }
+.docs-nav a:hover { color: var(--text); }
+.docs-nav a[aria-current] { color: var(--text); font-weight: 700; box-shadow: inset 4px 0 0 var(--new); }
+.docs-nav .nav-home { font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.nav-group { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 800; color: var(--dim); margin: 16px 0 4px 8px; }
+.docs-nav-toggle { display: none; }
+
+/* The page */
+.doc { min-width: 0; max-width: 760px; }
+.doc h1 { font-family: "Press Start 2P", monospace; font-weight: 400; font-size: clamp(18px, 3vw, 26px); line-height: 1.4; margin: 0 0 24px; }
+.doc h2 { font-size: 24px; margin: 40px 0 10px; padding-top: 8px; border-top: 2px solid var(--line); }
+.doc h3 { font-size: 19px; margin: 28px 0 8px; }
+.doc h4 { font-size: 16px; margin: 22px 0 6px; }
+.doc h1, .doc h2, .doc h3, .doc h4 { position: relative; scroll-margin-top: 80px; }
+.doc .anchor { position: absolute; left: -22px; padding-right: 6px; color: var(--dim); text-decoration: none; opacity: 0; font-family: inherit; }
+.doc h1 .anchor { display: none; }
+.doc :is(h2, h3, h4):hover .anchor, .doc .anchor:focus { opacity: 1; }
+.doc a { color: var(--new); }
+.doc p, .doc li { overflow-wrap: anywhere; }
+.doc ul, .doc ol { padding-left: 24px; }
+.doc li { margin: 4px 0; }
+.doc hr { border: 0; border-top: 2px solid var(--line); margin: 32px 0; }
+.doc img { max-width: 100%; }
+
+.doc code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--card); border: 1px solid var(--line); padding: 1px 5px; }
+.doc pre { background: var(--card); border: 2px solid var(--line); padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+.doc pre code { background: none; border: 0; padding: 0; font-size: 13px; }
+
+.doc blockquote { margin: 16px 0; padding: 2px 16px; border-left: 4px solid var(--line); color: var(--dim); }
+.doc .alert { border-width: 12px; padding: 6px 12px; margin: 16px 0; }
+.doc .alert p { margin: 6px 0; font-size: 15px; }
+.doc .alert .alert-title { font-weight: 800; margin-bottom: 2px; }
+.doc .alert.warn .alert-title { color: var(--warn); }
+
+.doc .table-wrap { overflow-x: auto; margin: 16px 0; }
+.doc table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--card); }
+
+.doc .source { margin-top: 48px; font-size: 13px; }
+.doc .source a { color: var(--dim); }
+
+/* Docs home */
+.lede-sm { color: var(--dim); font-size: 17px; }
+.doc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.doc .doc-card { display: block; border-width: 12px; padding: 6px 10px 10px; text-decoration: none; color: var(--text); }
+.doc-card b { display: block; margin-bottom: 4px; }
+.doc-card span { display: block; color: var(--dim); font-size: 14px; }
+.doc-subs { font-size: 14px; margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .docs { grid-template-columns: 1fr; gap: 0; padding-top: 16px; }
+  .docs-side { display: none; }
+  .docs-nav-toggle { display: block; margin-bottom: 24px; }
+  .docs-nav-toggle summary { border-width: 12px; padding: 2px 10px; font-weight: 700; cursor: pointer; list-style: none; }
+  .docs-nav-toggle summary::-webkit-details-marker { display: none; }
+  .docs-nav-toggle summary::after { content: " ▾"; color: var(--dim); }
+  .docs-nav-toggle[open] summary::after { content: " ▴"; }
+  .docs-nav-toggle .docs-nav { padding: 8px 0; }
+  .doc .anchor { display: none; }
+}
