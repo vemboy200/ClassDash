@@ -47,6 +47,9 @@ extension Assignment {
         var due = ""
         if late, let d = a.daysUntilDue, d < 0 {
             due = d == -1 ? "1 day late" : "\(-d) days late"
+        } else if a.isReminder && a.reminderDue == nil {
+            // Its `due` is the computer's stand-in "tomorrow", not a date anyone set.
+            due = "No due date"
         } else if let s = a.due, let date = ISO.date(s) {
             due = Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened)
                 : Calendar.current.isDateInTomorrow(date) ? "Tomorrow " + date.formatted(date: .omitted, time: .shortened)
@@ -102,8 +105,17 @@ struct EmptyCard: View {
 
 struct TodayView: View {
     @Environment(Store.self) private var store
+    /// The row whose swipe actions are showing.
+    @State private var openRow: String?
+    @State private var editing: Editing?
+    @State private var linking: APIAssignment?
+    @State private var deleting: APIAssignment?
+
+    /// The reminder sheet: a new reminder, or one to edit.
+    struct Editing: Identifiable { let id = UUID(); let reminder: APIAssignment? }
 
     var body: some View {
+        @Bindable var store = store
         NavigationStack {
             Page {
                 SyncLine()
@@ -111,7 +123,82 @@ struct TodayView: View {
             }
             .navigationTitle("Today")
             .navigationSubtitle(subtitle)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editing = Editing(reminder: nil) } label: { PixelGlyph(kind: .plus, size: 20) }
+                        .accessibilityLabel("New reminder")
+                }
+            }
         }
+        .sheet(item: $editing) { e in ReminderSheet(existing: e.reminder, classes: knownClasses).environment(store) }
+        .sheet(item: $linking) { a in LinkSheet(item: a, candidates: linkable(a)).environment(store) }
+        .confirmationDialog("Delete this reminder for good?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let d = deleting { Task { await store.act("/api/virtual/delete", ["id": d.id]) } }
+            }
+        } message: { Text("It can't be brought back, unlike Hide.") }
+        .alert("That didn't work", isPresented: Binding(get: { store.actionError != nil }, set: { if !$0 { store.actionError = nil } })) {
+            Button("OK") {}
+        } message: { Text(store.actionError ?? "") }
+    }
+
+    // MARK: Swipe actions, as on the computer's page
+
+    /// A reminder: Edit and Done to the left, Hide and Delete to the right.
+    private func reminderRow(_ r: APIAssignment) -> some View {
+        SwipeRow(id: r.id, open: $openRow,
+                 leading: [
+                    SwipeAction(title: "Edit", glyph: .edit) { editing = Editing(reminder: r) },
+                    SwipeAction(title: "Done", glyph: .check, color: Theme.new, ink: Theme.onnew) { Task { await store.act("/api/virtual/done", ["id": r.id]) } },
+                 ],
+                 trailing: [
+                    SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/virtual/hide", ["id": r.id]) } },
+                    SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deleting = r },
+                 ]) {
+            AssignmentRow(item: Assignment(r))
+        }
+    }
+
+    /// A real assignment: Link (or Unlink) to the right, and Hide for missing work.
+    private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
+        var trailing = [a.linked != nil
+            ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
+            : SwipeAction(title: "Link", glyph: .link, color: Theme.new, ink: Theme.onnew) { linking = a }]
+        if late { trailing.append(SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }) }
+        return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
+            AssignmentRow(item: Assignment(a, late: late))
+        }
+    }
+
+    /// Reminders that are neither done nor hidden, soonest first, ones without a date last.
+    private var activeReminders: [APIAssignment] {
+        store.reminders.filter { !$0.tagged("done") && !$0.tagged("hidden") }
+            .sorted { ($0.reminderDue.flatMap(ISO.date) ?? .distantFuture) < ($1.reminderDue.flatMap(ISO.date) ?? .distantFuture) }
+    }
+
+    @ViewBuilder private var remindersSection: some View {
+        let list = activeReminders
+        SectionTitle(text: "Reminders", count: list.count)
+        if list.isEmpty { EmptyCard(text: "None. Tap + to write one down.") }
+        ForEach(list) { reminderRow($0) }
+    }
+
+    private var everything: [APIAssignment] {
+        guard let s = store.snapshot else { return [] }
+        return s.dueSoon + s.overdue + s.ahead
+    }
+
+    /// What an assignment can be linked with: others in its class, not already linked.
+    private func linkable(_ a: APIAssignment) -> [APIAssignment] {
+        var seen = Set<String>()
+        return everything.filter { $0.id != a.id && $0.class == a.class && $0.linked == nil && !$0.isReminder && seen.insert($0.id).inserted }
+    }
+
+    private var knownClasses: [String] {
+        let fromWork = everything.compactMap(\.class)
+        let fromGrades = (store.snapshot?.grades.classes ?? []).compactMap(\.class)
+        let demo = store.isDemo ? Demo.grades.map(\.name) : []
+        return Array(Set(fromWork + fromGrades + demo)).filter { !$0.isEmpty }.sorted()
     }
 
     private var subtitle: String {
@@ -129,14 +216,15 @@ struct TodayView: View {
             todayClasses(s.schedule)
             SectionTitle(text: "Due soon", count: s.dueSoon.count)
             if s.dueSoon.isEmpty { EmptyCard(text: "Nothing due soon.") }
-            ForEach(s.dueSoon) { AssignmentRow(item: Assignment($0)) }
+            ForEach(s.dueSoon) { assignmentRow($0) }
             if !overdue.isEmpty {
                 SectionTitle(text: "Missing", count: overdue.count)
-                ForEach(overdue) { AssignmentRow(item: Assignment($0, late: true)) }
+                ForEach(overdue) { assignmentRow($0, late: true) }
             }
+            remindersSection
             if !s.ahead.isEmpty {
                 SectionTitle(text: "Coming up", count: s.ahead.count)
-                ForEach(s.ahead.prefix(10)) { AssignmentRow(item: Assignment($0)) }
+                ForEach(s.ahead.prefix(10)) { assignmentRow($0) }
             }
         }
     }
@@ -176,6 +264,7 @@ struct TodayView: View {
         ForEach(Demo.dueToday) { AssignmentRow(item: $0) }
         SectionTitle(text: "Missing", count: Demo.missing.count)
         ForEach(Demo.missing) { AssignmentRow(item: $0) }
+        remindersSection
         SectionTitle(text: "Tomorrow")
         ForEach(Demo.tomorrow) { AssignmentRow(item: $0) }
     }

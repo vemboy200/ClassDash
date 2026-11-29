@@ -53,6 +53,57 @@ struct APIAssignment: Codable, Identifiable {
     var daysUntilDue: Int?
     var tags: [String]?
     var link: String?
+    /// Linked assignments (31-assignment-links.js): null when not linked.
+    struct Linked: Codable { var done: Int?; var total: Int? }
+    var linked: Linked?
+    /// Reminders only: the due date as set, null for none (`due` can be a stand-in).
+    var rawDue: String?
+    /// Whether the computer sent rawDue at all: older ones don't, and then
+    /// `due` is the best there is (a stand-in "tomorrow" can't be told apart).
+    var rawDueSent = false
+
+    var isReminder: Bool { platform == "Virtual" }
+    /// The due date a reminder really has, nil for none.
+    var reminderDue: String? { rawDueSent ? rawDue : due }
+
+    enum CodingKeys: String, CodingKey { case id, title, `class`, platform, due, daysUntilDue, tags, link, linked, rawDue }
+
+    init(id: String, title: String? = nil, class: String? = nil, platform: String? = nil, due: String? = nil, daysUntilDue: Int? = nil,
+         tags: [String]? = nil, link: String? = nil, linked: Linked? = nil, rawDue: String? = nil) {
+        self.id = id; self.title = title; self.class = `class`; self.platform = platform; self.due = due; self.daysUntilDue = daysUntilDue
+        self.tags = tags; self.link = link; self.linked = linked; self.rawDue = rawDue; rawDueSent = true
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        self.class = try c.decodeIfPresent(String.self, forKey: .class)
+        platform = try c.decodeIfPresent(String.self, forKey: .platform)
+        due = try c.decodeIfPresent(String.self, forKey: .due)
+        daysUntilDue = try c.decodeIfPresent(Int.self, forKey: .daysUntilDue)
+        tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        link = try c.decodeIfPresent(String.self, forKey: .link)
+        linked = try c.decodeIfPresent(Linked.self, forKey: .linked)
+        rawDue = try c.decodeIfPresent(String.self, forKey: .rawDue)
+        rawDueSent = c.contains(.rawDue)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encodeIfPresent(title, forKey: .title)
+        try c.encodeIfPresent(self.class, forKey: .class)
+        try c.encodeIfPresent(platform, forKey: .platform)
+        try c.encodeIfPresent(due, forKey: .due)
+        try c.encodeIfPresent(daysUntilDue, forKey: .daysUntilDue)
+        try c.encodeIfPresent(tags, forKey: .tags)
+        try c.encodeIfPresent(link, forKey: .link)
+        try c.encodeIfPresent(linked, forKey: .linked)
+        // Kept as null in the saved copy, so "none" stays "none" offline.
+        if rawDueSent { try c.encode(rawDue, forKey: .rawDue) }
+    }
+    func tagged(_ t: String) -> Bool { (tags ?? []).contains(t) }
 }
 
 struct APIGrades: Codable {
@@ -108,6 +159,8 @@ struct Snapshot: Codable {
     var schedule: APISchedule
     var calendar: APICalendar
     var gradeDetail: APIGradeDetail? = nil
+    /// The student's own reminders (/api/virtual), done and hidden ones included.
+    var reminders: [APIAssignment]? = nil
 }
 
 /// Where the phone is paired to. The key itself is in the keychain.
@@ -182,11 +235,12 @@ struct Client {
         try await send(URLRequest(url: base.appending(path: path)), as: T.self)
     }
 
-    func post<T: Decodable>(_ path: String, body: [String: Any], as: T.Type) async throws -> T {
+    /// `json` already encoded: a [String: Any] can't cross into the request's task.
+    func post<T: Decodable>(_ path: String, json: Data, as: T.Type) async throws -> T {
         var req = URLRequest(url: base.appending(path: path))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        req.httpBody = json
         return try await send(req, as: T.self)
     }
 
@@ -338,6 +392,58 @@ final class Store {
 
     var isDemo: Bool { mode == .demo }
 
+    /// What went wrong with the last swipe action, shown once.
+    var actionError: String?
+    /// Sample data's reminders, changed by the swipe actions like real ones would be.
+    var demoReminders = Demo.reminders
+
+    /// The reminders to show: live from the computer, or the sample ones.
+    var reminders: [APIAssignment] { isDemo ? demoReminders : snapshot?.reminders ?? [] }
+
+    /// One of the API's write handles (a swipe action or the reminder editor),
+    /// then a sync so the lists show the change. With sample data, reminders
+    /// change here instead.
+    @discardableResult
+    func act(_ path: String, _ body: [String: Any]) async -> Bool {
+        if isDemo { demoAct(path, body); return true }
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { return false }
+        struct Answer: Decodable {}
+        do {
+            let json = try JSONSerialization.data(withJSONObject: body)
+            _ = try await Client(base: p.url, key: key, pinned: p.fingerprint).post(path, json: json, as: Answer.self)
+            await sync()
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func demoAct(_ path: String, _ body: [String: Any]) {
+        let id = body["id"] as? String
+        let due = (body["due"] as? String).flatMap(ISO.date)
+        switch path {
+        case "/api/virtual/create":
+            demoReminders.append(APIAssignment(id: UUID().uuidString, title: body["title"] as? String, class: body["class"] as? String,
+                                               platform: "Virtual", due: due.map { $0.ISO8601Format() }, rawDue: due.map { $0.ISO8601Format() }))
+        case "/api/virtual/edit":
+            if let i = demoReminders.firstIndex(where: { $0.id == id }) {
+                demoReminders[i].title = body["title"] as? String
+                demoReminders[i].class = body["class"] as? String
+                demoReminders[i].due = due.map { $0.ISO8601Format() }
+                demoReminders[i].rawDue = demoReminders[i].due
+            }
+        case "/api/virtual/done", "/api/virtual/hide":
+            if let i = demoReminders.firstIndex(where: { $0.id == id }) {
+                demoReminders[i].tags = (demoReminders[i].tags ?? []) + [path.hasSuffix("done") ? "done" : "hidden"]
+            }
+        case "/api/virtual/delete":
+            demoReminders.removeAll { $0.id == id }
+        default:
+            break
+        }
+    }
+
     func useDemo() { setMode(.demo) }
 
     private func setMode(_ m: Mode) {
@@ -350,7 +456,7 @@ final class Store {
     func pair(url: URL, name: String, code: String, announced: String?) async throws {
         let client = Client(base: url, key: nil, pinned: nil)
         struct Answer: Decodable { var key: String; var fingerprint: String? }
-        let answer = try await client.post("/api/pair", body: ["code": code, "name": deviceName()], as: Answer.self)
+        let answer = try await client.post("/api/pair", json: JSONEncoder().encode(["code": code, "name": deviceName()]), as: Answer.self)
         // The certificate this connection was shown has to be the one the
         // server says it has (and the one it announced, when it was found).
         guard let shown = client.pinner.seen, let fp = answer.fingerprint, fp == shown, announced == nil || announced == fp else {
@@ -389,7 +495,8 @@ final class Store {
             async let calendar = c.get("/api/calendar", as: APICalendar.self)
             // Newer than the rest: a computer without it still syncs.
             async let detail = try? c.get("/api/grades/detail", as: APIGradeDetail.self)
-            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail)
+            async let reminders = c.get("/api/virtual", as: [APIAssignment].self)
+            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders)
             snapshot = s
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)

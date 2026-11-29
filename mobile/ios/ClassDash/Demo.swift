@@ -55,6 +55,13 @@ enum Demo {
     static let synced = "4 min ago"
     static let day = "Thursday · B day"
 
+    /// The student's own reminders, shaped like /api/virtual's.
+    static let reminders = [
+        APIAssignment(id: "demo-r1", title: "Bring the permission slip", class: "Chemistry", platform: "Virtual",
+                      due: Date.now.addingTimeInterval(86400).ISO8601Format(), rawDue: Date.now.addingTimeInterval(86400).ISO8601Format()),
+        APIAssignment(id: "demo-r2", title: "Ask about the essay rubric", class: "English 11", platform: "Virtual"),
+    ]
+
     static let dueToday = [
         Assignment(title: "Lab report: reaction rates", className: "Chemistry", service: .canvas, due: "11:59 PM"),
         Assignment(title: "Chapter 7 vocab quiz", className: "Spanish II", service: .classroom, due: "3:00 PM"),

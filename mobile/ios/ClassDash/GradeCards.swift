@@ -31,6 +31,8 @@ struct GradeCardData: Identifiable {
     let letter: String
     let history: [GradePoint]
     let work: [GradeWork]
+    /// False when the computer's ClassDash is too old to send history and work.
+    var detailed = true
 }
 
 // MARK: - The graph
@@ -92,7 +94,8 @@ struct GradeCard: View {
             if open {
                 Rectangle().fill(Theme.line).frame(height: 2).padding(.vertical, 10)
                 if data.work.isEmpty {
-                    Text("No graded work from this class yet.").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(data.detailed ? "No graded work from this class yet." : "Update ClassDash on your computer to see each assignment here.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.dim)
                 } else {
                     VStack(spacing: 10) { ForEach(data.work) { workRow($0) } }
                 }
@@ -176,7 +179,7 @@ extension GradeCardData {
                 GradeWork(title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
                           scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false)
             }
-            return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work))
+            return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work), detailed: detail != nil)
         }
     }
 
