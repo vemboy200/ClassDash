@@ -142,7 +142,11 @@ const { JSDOM, VirtualConsole } = T.jsdom();
     const a = vs.find(x => x.id === open.id), b = vs.find(x => x.id === finished.id);
     ok('/api/virtual: a reminder takes the linked name, keeping its own as sourceClass', a && a.class === 'US History' && a.sourceClass === HIST_CANVAS, JSON.stringify(a));
     ok('/api/virtual: done ones too', b && b.class === 'US History' && b.sourceClass === HIST_CR, JSON.stringify(b));
-    va.remove(open.id); va.remove(finished.id);
+    const undated = va.create({ title: 'Ask about the rubric', class: HIST_CANVAS }).entry;
+    const vs2 = api.HANDLERS['/api/virtual'](api.gather());
+    const u = vs2.find(x => x.id === undated.id), a2 = vs2.find(x => x.id === open.id);
+    ok('/api/virtual: rawDue is the due date as set, null for none', u && u.rawDue === null && a2 && a2.rawDue === open.due, JSON.stringify({ u, a2 }));
+    va.remove(open.id); va.remove(finished.id); va.remove(undated.id);
   }
 
   // ── a class in a link that the automatic hiding skips (skipStaleClasses) ──

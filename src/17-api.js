@@ -549,8 +549,10 @@ const HANDLERS = {
       virtualAssignments.bucketed(d.now, treatUndatedAsUrgent);
     // Linked like every other list here, so a reminder made before its
     // class was linked comes back under the link's name too.
+    // rawDue: the due date as set, null for none. `due` can be a stand-in
+    // ("tomorrow", treatUndatedAsUrgent), which an edit mustn't save back.
     return classLinks.linkItems([...overdue, ...burning, ...later, ...undated, ...done])
-      .map(x => toPublic(x, d.now));
+      .map(x => ({ ...toPublic(x, d.now), rawDue: x.rawDue || null }));
   },
 };
 
