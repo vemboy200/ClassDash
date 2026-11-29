@@ -44,6 +44,31 @@ const published = () => events.filter(e => e.publish).map(e => e.publish);
     await new Promise(r => running.stop(r));
     events.length = 0;
   }
+  // ── an announcement that didn't go out is tried again ──
+  // The real library gives up quietly when its name check gets an answer:
+  // the service just stays unpublished.
+  {
+    class NeverOut extends FakeBonjour {
+      publish(opts) { const s = super.publish(opts); s.published = false; return s; }
+    }
+    const said = [];
+    const before = published().length;
+    const running = discovery.advertise({ port: 1, fingerprint: 'AA', log: l => said.push(l) }, { Bonjour: NeverOut, addressCheckMs: 30, publishCheckMs: 10 });
+    await sleep(80);
+    ok('an announcement that never went out is made again', published().length - before >= 2, String(published().length - before));
+    ok('...and says why in the log', said.some(l => /didn't go out/.test(l)), JSON.stringify(said));
+    await new Promise(r => running.stop(r));
+    class GoesOut extends FakeBonjour {
+      publish(opts) { const s = super.publish(opts); s.published = false; setTimeout(() => { s.published = true; }, 2); return s; }
+    }
+    const fine = published().length;
+    const ok2 = discovery.advertise({ port: 1, fingerprint: 'AA' }, { Bonjour: GoesOut, addressCheckMs: 30, publishCheckMs: 10 });
+    await sleep(80);
+    ok('one that went out isn\'t made again', published().length - fine === 1, String(published().length - fine));
+    await new Promise(r => ok2.stop(r));
+    events.length = 0;
+  }
+
   // ── names ──
   ok('the computer\'s name, short', discovery.computerName() === os.hostname().replace(/\.local\.?$/i, '').split('.')[0]);
   ok('addresses under its own .local name', discovery.hostFor('Some PC_2') === 'classdash-some-pc-2.local', discovery.hostFor('Some PC_2'));

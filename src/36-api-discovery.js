@@ -33,6 +33,8 @@ const os = require('os');
 
 const SERVICE_TYPE = 'classdash';
 const ADDRESS_CHECK_MS = 60 * 1000;
+// How long the name check before an announcement may take (it's under a second).
+const PUBLISH_CHECK_MS = 10 * 1000;
 
 /** This computer's name, short (no ".local", no domain). */
 function computerName() {
@@ -86,6 +88,8 @@ function advertise({ port, fingerprint, role = () => 'standalone', log = () => {
   let lastAddresses = null;
   let lastRole = null;
   let stopped = false;
+  // Set when an announcement didn't go out, so the next check tries again.
+  let retry = false;
 
   const publish = () => {
     lastAddresses = addressKey();
@@ -103,6 +107,18 @@ function advertise({ port, fingerprint, role = () => 'standalone', log = () => {
       service.records = () => records().filter(r => r.type !== 'A' || reachable(r.data));
       service.on('error', e => log(`network announcement error: ${e.message}`));
       log(`announced on the network as "${name}" (_${SERVICE_TYPE}._tcp, ${host}:${port})`);
+      // Before announcing, the library asks the network whether the name is
+      // taken, and if something answers it gives up for good: it prints an
+      // error but tells the caller nothing (bonjour-service 1.4,
+      // registry.js). Seen 2026-11-28 right after the addresses changed:
+      // "Service name is already in use", and no announcement for hours. So
+      // check whether it went out, and if not, try again at the next check.
+      const mine = bonjour;
+      setTimeout(() => {
+        if (stopped || bonjour !== mine || service.published !== false) return;
+        log('the network announcement didn\'t go out (the name check got an answer); trying again in a minute');
+        retry = true;
+      }, deps.publishCheckMs || PUBLISH_CHECK_MS).unref();
     } catch (e) {
       log(`not announcing on the network: ${e.message}`);
       bonjour = null;
@@ -122,8 +138,9 @@ function advertise({ port, fingerprint, role = () => 'standalone', log = () => {
 
   publish();
   const timer = setInterval(() => {
-    if (stopped || (addressKey() === lastAddresses && role() === lastRole)) return;
-    log(addressKey() === lastAddresses ? `role is now ${role()}, announcing again` : 'network addresses changed, announcing again');
+    if (stopped || (!retry && addressKey() === lastAddresses && role() === lastRole)) return;
+    if (!retry) log(addressKey() === lastAddresses ? `role is now ${role()}, announcing again` : 'network addresses changed, announcing again');
+    retry = false;
     unpublish(() => { if (!stopped) publish(); });
   }, deps.addressCheckMs || ADDRESS_CHECK_MS);
   timer.unref();
