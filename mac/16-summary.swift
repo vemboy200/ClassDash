@@ -1176,6 +1176,10 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
     // from disk because the server couldn't be reached.
     var connectingFirst = false
     var offline = false
+    // The boot screen is up (see bootThenShow()), and the sound playing with
+    // it, if chosen: kept here, or it stops as soon as it's let go of.
+    var booting = false
+    var bootSound: NSSound?
     var servedRetry: DispatchWorkItem?
     var loadingBar: NSView?
     var loadingObservation: NSKeyValueObservation?
@@ -1428,7 +1432,7 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         window.contentView!.addSubview(web)
         setupLoadingBar()
 
-        show()
+        bootThenShow()
 
         // Listens for the collector's progress and for newer pages, and pushes
         // them into the page — see LiveStatePusher above.
@@ -1655,6 +1659,34 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         }
     }
 
+    // THE BOOT SCREEN: the Clottie logo for a moment as the app opens, the
+    // way a game shows its studio's logo first, the same as tireslop's
+    // (assets/boot, copied to Resources/boot by build.sh). ensureApi was
+    // asked for just before, so the server starts underneath it. With
+    // Settings → Display → Play the Clottie sound (settings.bootSound, off
+    // unless turned on) the sound plays too, from here: NSSound starts at
+    // once, so it arrives with the logo without the page having to wait
+    // for it as the Windows app's does. Then the page, as show() always did,
+    // once the logo has been up 1.5 s and the sound has finished.
+    func bootThenShow() {
+        guard let boot = Bundle.main.resourcePath.map({ $0 + "/boot" }),
+              FileManager.default.fileExists(atPath: boot + "/boot.html") else { show(); return }
+        booting = true
+        web.loadFileURL(URL(fileURLWithPath: boot + "/boot.html"), allowingReadAccessTo: URL(fileURLWithPath: boot))
+        var length = 1.5
+        if (readSettingsFile(in: projectDir)["bootSound"] as? Bool) == true,
+           let sound = NSSound(contentsOfFile: boot + "/clottie.mp3", byReference: true), sound.play() {
+            bootSound = sound
+            length = max(length, sound.duration)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + length) { [weak self] in
+            guard let self = self else { return }
+            self.booting = false
+            self.bootSound = nil
+            self.show()
+        }
+    }
+
     private func loadServed() {
         servedAttempts += 1
         web.load(URLRequest(url: servedURL()))
@@ -1751,7 +1783,9 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
     // margin. After that this goes back to reloading normally: a real
     // "came back to the window an hour later" still gets fresh data.
     func applicationDidBecomeActive(_ notification: Notification) {
-        guard web != nil else { return }
+        // The app becomes active as it opens, under the boot screen, which
+        // puts the page in itself when it's done.
+        guard web != nil, !booting else { return }
         if let handoff = lastHandoff, Date().timeIntervalSince(handoff) < 45 {
             return
         }

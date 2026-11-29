@@ -1863,6 +1863,11 @@ ${exclusionsField(s.exclusions)}
         <span class="field-name">${escapeHtml(t('settingsKeyHints'))}</span>
         <input type="checkbox" class="toggle" data-bool-key="showKeyHints"${s.showKeyHints !== false ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsKeyHintsHint'))}</span>
+      </label>
+      <label class="setting-row" data-native-only>
+        <span class="field-name">${escapeHtml(t('settingsBootSound'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="bootSound"${s.bootSound ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsBootSoundHint'))}</span>
       </label>` },
     { id: 'classes', label: t('settingsSectionClasses'), desc: t('settingsDescClasses'), body: `
 ${classLinksField(s.classLinks)}

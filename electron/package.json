@@ -37,6 +37,10 @@
         "to": "tray-icon.ico"
       },
       {
+        "from": "../assets/boot",
+        "to": "boot"
+      },
+      {
         "from": "../src",
         "to": "ProjectTemplate",
         "filter": [

@@ -58,10 +58,13 @@ const stranger = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'
   const saved = settings.applyBatch(b64({ openAtLogin: true }));
   ok('...and can be saved', saved.ok && settings.read().openAtLogin === true, JSON.stringify(saved));
   ok('...as a true/false only', settings.applyBatch(b64({ openAtLogin: 'yes' })).accepted.length === 0);
+  ok('The Clottie sound is off unless turned on', settings.read().bootSound === false);
+  ok('...and can be saved', settings.applyBatch(b64({ bootSound: true })).ok && settings.read().bootSound === true);
   T.redraw(proj);
   const html = fs.readFileSync(path.join(proj, 'summary.html'), 'utf8');
   const row = /<label class="setting-row" data-native-only>\s*<span class="field-name">Open at login<\/span>\s*<input type="checkbox" class="toggle" data-bool-key="openAtLogin" checked>/.test(html);
   ok('Settings → Checking has the switch, in the app only', row);
+  ok('Settings → Display has the sound switch, in the app only', /<label class="setting-row" data-native-only>\s*<span class="field-name">[^<]*Clottie[^<]*<\/span>\s*<input type="checkbox" class="toggle" data-bool-key="bootSound" checked>/.test(html));
 
   // ── the Windows app ──
   const src = fs.readFileSync(path.join(T.REPO, 'electron/main.js'), 'utf8');

@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **The Clottie boot screen:** the window now opens on the Clottie logo for a moment, the brand ClassDash sits under, while the page loads underneath, light or dark to match the computer so it never flashes white. It can play the Clottie sound too: Settings → Display → **Play the Clottie sound when it opens**, off unless you turn it on, and only for that computer.
 - **Fewer false updates to Home Assistant:** a reminder or assignment with no due date (shown as "by tomorrow") had its stand-in date worked out to the millisecond on every read, so any file being saved looked like a change and the stream sent an update anyway. It's now to the minute.
 - **Home API: `/api/stream?view=changes`:** a light stream that only says `changed` (no data) when the plain stream would send the whole snapshot, so the phone app hears about changes right away without downloading everything each time.
 - **Google's logo in Settings → Sign-ins:** the Google row now shows the G like the other sign-ins show their service's logo (taken from Home Assistant's brands repo).

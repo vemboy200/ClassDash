@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Shown for a moment while the app starts, the way a studio's logo comes up
+  before a game: Clottie, the brand ClassDash and tireslop sit under (the
+  same screen as tireslop's app/boot/). The picture is the 32 x 32 drawing
+  enlarged 8 times, pixels kept hard. In dark mode it's clottie-dark.png:
+  light letters and the page's dark ink round the face, on the page's dark
+  background (PIXEL_THEME in src/08-page.js), so starting at night doesn't
+  flash white. With ?sound=1 (Settings → Display → Play the Clottie sound)
+  it plays clottie.mp3 too; the Mac app plays the sound itself instead.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; script-src 'self'; style-src 'unsafe-inline'">
+<title>ClassDash</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f6f7f9; overflow: hidden; cursor: default; user-select: none; -webkit-user-select: none; }
+  body { display: grid; place-items: center; }
+  img { width: 256px; height: 256px; image-rendering: pixelated; opacity: 0; }
+  /* boot.js adds .go: at once, or, with the sound on, when the sound starts. */
+  .go img { animation: in 0.4s steps(4) both; }
+  /* Fades in in four steps rather than smoothly: sprites don't ease. */
+  @keyframes in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-color-scheme: dark) { html, body { background: #16181c; } }
+  @media (prefers-reduced-motion: reduce) { .go img { animation: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<picture>
+  <source srcset="clottie-dark.png" media="(prefers-color-scheme: dark)">
+  <img src="clottie.png" alt="Clottie" draggable="false">
+</picture>
+<script src="boot.js"></script>
+</body>
+</html>

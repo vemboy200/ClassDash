@@ -122,6 +122,9 @@ const DEFAULTS = {
   // 16-summary.swift). Off unless they turn it on: an app opening itself
   // at every sign-in is something to choose, not to find.
   openAtLogin: false,
+  // The Clottie sound with the boot screen as the app opens (16-summary.swift,
+  // electron/main.js). Off unless chosen: the app gets opened in class.
+  bootSound: false,
   // Beta versions: the apps' update check offers pre-releases too
   // (16-summary.swift, electron/main.js).
   betaUpdates: false,
@@ -374,7 +377,7 @@ const TYPES = {
   passLimitMs: 'number', apiPort: 'number',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
   freshCheckOnlyWhenCharging: 'boolean', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
-  canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', betaUpdates: 'boolean',
+  canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
   summaryHours: 'numbers', exclusions: 'strings', browserPath: 'string',
   diagnosticsForwardUrl: 'string', diagnosticsForwardToken: 'string',
   filterShowHidden: 'boolean', filterShowRemoved: 'boolean',

@@ -382,6 +382,8 @@ const DICTIONARIES = {
     settingsStaleMonthsHint: 'сколько классу можно молчать, прежде чем его пометят неактивным',
     settingsKeyHints: 'Показывать подсказки клавиш',
     settingsKeyHintsHint: 'маленькая клавиша рядом с каждым фильтром и подсказки на кнопках. Сами сочетания клавиш работают в любом случае',
+    settingsBootSound: 'Звук Clottie при запуске',
+    settingsBootSoundHint: 'играет вместе с логотипом Clottie, когда открывается окно ClassDash. Только на этом компьютере',
     // "мес." — an abbreviation, not "месяц/месяца/месяцев" — sidesteps
     // Russian's three plural forms entirely, same trick lateByDays
     // already uses below with "дн." instead of "день/дня/дней". Plain
@@ -1302,6 +1304,8 @@ const DICTIONARIES = {
     settingsStaleMonthsHint: 'how long a class can go quiet before it gets marked inactive',
     settingsKeyHints: 'Show shortcut keys',
     settingsKeyHintsHint: "the small key beside each filter, and the shortcut in the header buttons' tooltips. The shortcuts themselves work either way",
+    settingsBootSound: 'Play the Clottie sound when it opens',
+    settingsBootSoundHint: "plays with the Clottie logo as ClassDash's window opens. Only on this computer",
     monthWord: 'month',
     monthsWord: 'months',
     settingsApiIntro: 'ClassDash runs as a small HTTPS server on this computer: a browser, Home Assistant and other programs reach ClassDash through it. Encrypted, with its own key.',

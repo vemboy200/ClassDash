@@ -14,7 +14,6 @@ struct SettingsView: View {
     @AppStorage("notifyMissing") private var notifyMissing = true
     @AppStorage("notifyAnnouncements") private var notifyAnnouncements = false
     @AppStorage("liveActivity") private var liveActivity = true
-    @AppStorage("bootSound") private var bootSound = false
 
     var body: some View {
         NavigationStack {
@@ -31,7 +30,7 @@ struct SettingsView: View {
                     TogglePage(title: "Widgets", toggles: [("Next class on the Lock Screen", $liveActivity)])
                 } label: { row("dashboard", "Widgets & Live Activity", "Not built yet") }
                 NavigationLink {
-                    TogglePage(title: "Display", toggles: [("Boot sound", $bootSound)])
+                    Page { BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
                 } label: { row("display", "Display", "Follows the phone") }
 
                 SectionTitle(text: "Your computer")

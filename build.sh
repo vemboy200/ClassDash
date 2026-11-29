@@ -170,6 +170,10 @@ if command -v swiftc >/dev/null; then
   # icon-source.png: cyan clear, the body, the speed lines and the screen's
   # lines solid, the white screen a hole. 32px, shown at 16pt (a whole 2:1).
   cp assets/menubar-icon.png "$APP_NAME.app/Contents/Resources/menubar-icon.png"
+  # The boot screen: the Clottie logo (and its sound, if chosen) shown for a
+  # moment as the window opens (bootThenShow() in 16-summary.swift).
+  rm -rf "$APP_NAME.app/Contents/Resources/boot"
+  cp -R assets/boot "$APP_NAME.app/Contents/Resources/boot"
 
   # ── Project template, bundled for the new-project setup wizard ──
   #

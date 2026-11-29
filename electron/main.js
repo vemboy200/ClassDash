@@ -9,7 +9,7 @@
 // underlying logic those already-cross-platform files already own.
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, ipcMain, dialog, powerMonitor, shell, protocol, WebContentsView, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, dialog, powerMonitor, shell, protocol, WebContentsView, session, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -940,6 +940,50 @@ function appKey() {
   return readPrivate('app-key.txt');
 }
 
+// ── The boot screen ──
+//
+// The Clottie logo for a moment as the window opens, the way a game shows
+// its studio's logo first, the same as tireslop's and the Mac app's
+// (assets/boot, packaged as resources/boot). ensureApi was asked for just
+// before, so the server starts underneath it. With Settings → Display →
+// Play the Clottie sound (settings.bootSound, off unless turned on) the
+// page plays the sound too, and the logo waits for it to start. Not when
+// opened at login: the window starts minimized, with nobody watching.
+const BOOT_SCREEN_MS = 1500;
+
+function bootDir() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'boot') : path.join(__dirname, '..', 'assets', 'boot');
+}
+
+function bootThenLoad() {
+  const page = path.join(bootDir(), 'boot.html');
+  if (openedAtLogin || !fs.existsSync(page)) { loadSummary(); return; }
+  let sound = false;
+  try { sound = JSON.parse(fs.readFileSync(path.join(projectDir, 'settings.json'), 'utf8')).bootSound === true; } catch { /* no settings yet: quiet */ }
+  win.loadFile(page, { query: sound ? { sound: '1' } : {} }).catch(() => {});
+  setTimeout(async () => {
+    await bootSoundDone();
+    if (win && !win.isDestroyed()) loadSummary();
+  }, BOOT_SCREEN_MS);
+}
+
+// Resolves once the boot screen's sound has finished, since putting the page
+// in would cut it off. Gives up after a few seconds, so a sound that never
+// stops can't hold the page back.
+function bootSoundDone() {
+  const page = win && !win.isDestroyed() ? win.webContents : null;
+  if (!page || !page.isCurrentlyAudible()) return Promise.resolve();
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, 3000);
+    page.on('audio-state-changed', function quiet({ audible }) {
+      if (audible) return;
+      page.off('audio-state-changed', quiet);
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 function loadSummary() {
   const key = appKey();
   if (!key || !readPrivate('api-cert.pem')) { loadFromDisk(); return; }
@@ -1117,6 +1161,9 @@ function createWindow() {
     height: 800,
     show: !openedAtLogin,
     title: 'ClassDash',
+    // What shows before a page paints: the page's own background
+    // (PIXEL_THEME in 08-page.js), so a dark computer never flashes white.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f6f7f9',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -1155,7 +1202,7 @@ function createWindow() {
   // update is downloading, which uses the same bar).
   win.webContents.on('did-start-loading', () => { if (!(readUpdateStatusFile() || {}).downloading) win.setProgressBar(2); });
   win.webContents.on('did-stop-loading', () => { if (!(readUpdateStatusFile() || {}).downloading) win.setProgressBar(-1); });
-  loadSummary();
+  bootThenLoad();
 
   win.webContents.on('did-finish-load', pushLiveState);
   // The page that drew the desk is gone: so are its web panes (the desk

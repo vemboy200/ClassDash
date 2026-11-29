@@ -11,13 +11,19 @@ import SwiftUI
 @main
 struct ClassDashApp: App {
     @State private var store = Store()
+    @State private var booting = true
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(store)
-                .tint(Theme.new)
+            // The Clottie logo first (Boot.swift); the store syncs underneath it.
+            if booting {
+                BootView { booting = false }
+            } else {
+                RootView()
+                    .environment(store)
+                    .tint(Theme.new)
+            }
         }
         .onChange(of: phase) {
             if phase == .active { store.forgetRoute(); Task { await store.sync() }; store.listen() }
