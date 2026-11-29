@@ -387,6 +387,34 @@ function scheduleApiView(now) {
   };
 }
 
+/** /api/grades/detail: each class's history (45-grade-history.js keeps a
+ *  point per change) and its assignments, without teachers' comments or
+ *  unknown columns, so a phone gets what it draws and no more. */
+function gradeDetail() {
+  const view = require('./services/q/40-grades.js').gradesView(undefined, { assignments: true });
+  const history = require('./45-grade-history.js').historyByClass(view);
+  const num = x => typeof x === 'number' && isFinite(x) ? x : null;
+  return {
+    classes: (view.classes || []).filter(c => !c.superseded).map(c => ({
+      class: c.class,
+      source: c.source,
+      history: (history[c.class] || []).map(p => ({ at: p.at, percent: num(p.percent), grade: p.grade || null, ...(p.est ? { est: true } : {}) })),
+      assignments: (c.assignments || []).map(a => ({
+        title: a.title || null,
+        due: a.due || null,
+        score: num(a.score),
+        possible: num(a.possible),
+        percent: num(a.percent),
+        scoreText: a.scoreText || null,
+        category: a.category || null,
+        missing: !!a.missing,
+        late: !!a.late,
+        excused: !!a.excused,
+      })),
+    })),
+  };
+}
+
 const HANDLERS = {
   '/api/status': (d) => ({
     collectedAt: d.collectedAt ? d.collectedAt.toISOString() : null,
@@ -432,6 +460,10 @@ const HANDLERS = {
   // time Q was read (at most hourly), and whether the last try worked. See
   // gradesView in 40-grades.js.
   '/api/grades': () => require('./services/q/40-grades.js').gradesView(),
+  // Each class's grade over time and its graded work, for a client that
+  // draws them (the iPhone app's Grades cards). Only the classes the Grades
+  // list shows (none superseded), so /api/grades stays one line per class.
+  '/api/grades/detail': () => gradeDetail(),
 
   // The check that's running right now, if any: {running, done, total,
   // percent, updatedAt} — see readCollection() in 28-live-state.js.

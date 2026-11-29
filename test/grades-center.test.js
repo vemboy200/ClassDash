@@ -79,6 +79,18 @@ function open(proj, posted) {
     /Made-up Lab: 9\/10 \(90%\) — teacher: "Made-up nice work"/.test(text) && /Made-up Essay: 34\/40 \(85%\) \[late\]/.test(text), text);
   ok('the API stays small: no assignments in /api/grades', !('assignments' in grades.gradesView().classes[0]));
 
+  // ── /api/grades/detail, for the iPhone app ──
+  {
+    const H = require(path.join(proj, '45-grade-history.js'));
+    H.record(grades.gradesView(), new Date('2026-10-01T12:00:00Z'));
+    const detail = require(path.join(proj, '17-api.js')).HANDLERS['/api/grades/detail']();
+    const bio = detail.classes.find(c => c.class === 'Made-up Biology');
+    ok('detail: each class with its history', bio && bio.history.length === 1 && bio.history[0].percent === 85 && bio.history[0].at === '2026-10-01T12:00:00.000Z', JSON.stringify(bio && bio.history));
+    ok('...and its graded work, missing marked', bio && bio.assignments.length === 3 && bio.assignments.some(a => a.title === 'Made-up Lab' && a.score === 9 && a.possible === 10) &&
+      bio.assignments.some(a => a.title === 'Made-up Quiz <b>' && a.missing && a.score === null), JSON.stringify(bio && bio.assignments));
+    ok('...without teachers\' comments', !JSON.stringify(detail).includes('Made-up nice work'));
+  }
+
   // ── who can be asked ──
   ok('no AI: off', center.canAsk({ aiProvider: 'none' }).why === 'off');
   ok('a local AI: fine', center.canAsk({ aiProvider: 'ollama' }).ok && center.canAsk({ aiProvider: 'ollama' }).local);
