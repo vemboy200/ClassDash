@@ -105,6 +105,7 @@ struct EmptyCard: View {
 
 struct TodayView: View {
     @Environment(Store.self) private var store
+    @Environment(\.openURL) private var openURL
     /// The row whose swipe actions are showing.
     @State private var openRow: String?
     @State private var editing: Editing?
@@ -169,8 +170,24 @@ struct TodayView: View {
         // Link stays on the outside, so a full swipe left is always Link (or Unlink).
         let trailing = late ? [SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, link] : [link]
         return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
-            AssignmentRow(item: Assignment(a, late: late))
+            // A tap opens it on its platform, for the instructions: in the
+            // Canvas or Classroom app when that's installed, Safari otherwise.
+            if let url = webLink(a) {
+                AssignmentRow(item: Assignment(a, late: late))
+                    .contentShape(Rectangle())
+                    .onTapGesture { openURL(url) }
+                    .accessibilityAddTraits(.isLink)
+                    .accessibilityAction { openURL(url) }
+            } else {
+                AssignmentRow(item: Assignment(a, late: late))
+            }
         }
+    }
+
+    /// The assignment's page on its platform, when the computer sent one.
+    private func webLink(_ a: APIAssignment) -> URL? {
+        guard let s = a.link, let url = URL(string: s), ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
     }
 
     /// Reminders that are neither done nor hidden, soonest first, ones without a date last.

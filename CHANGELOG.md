@@ -2,6 +2,10 @@
 
 What's changed in each version of ClassDash. **Unreleased** is what's built and on `main` but not in a release yet: it becomes the next version's release notes. Earlier versions are on the [Releases page](https://github.com/vemboy200/ClassDash/releases).
 
+## Unreleased
+
+- **iPhone: tap an assignment to open it:** tapping one in Today now opens it on Canvas, Google Classroom or Edpuzzle for its instructions, in that platform's app if you have it and it takes the link, otherwise in Safari. Reminders you wrote yourself don't have a page, so tapping them does nothing.
+
 ## v3.0.0 (2026-11-29)
 
 - **ClassDash on iPhone and iPad**, the ClassDash Companion app, in a public beta on TestFlight: what's due, reminders with swipe actions, grade cards and your schedule, from ClassDash on your computer, paired with a code. It finds your computer on your Wi-Fi, switches to an away-from-home address (like a Cloudflare tunnel) when it's out, and shows changes live while it's open. See [iPhone and iPad](docs/iphone.md).
