@@ -90,20 +90,22 @@ struct InstructionsSheet: View {
 
     @ViewBuilder private var openButton: some View {
         let link = opened.link
+        // Sample data has no real pages: its button is there to see, and does nothing.
+        let live = link != nil || store.isDemo
         Button { if let link { openURL(link) } } label: {
             HStack(spacing: 8) {
                 PixelGlyph(kind: .open, size: 18)
-                Text(link == nil ? "Sample data: nothing to open" : "Open in \(platform)")
+                Text(live ? "Open in \(platform)" : "Nothing to open")
                     .font(.system(size: 16, weight: .bold))
             }
-            .foregroundStyle(link == nil ? Theme.dim : Theme.onnew)
+            .foregroundStyle(live ? Theme.onnew : Theme.dim)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .pixelFrame(Corner.medium, fill: link == nil ? Theme.line : Theme.new)
+            .pixelFrame(Corner.medium, fill: live ? Theme.new : Theme.line)
         }
         .buttonStyle(.plain)
         // Not .disabled: that fades the button, and the text scrolling under it shows through.
-        .allowsHitTesting(link != nil)
+        .allowsHitTesting(live)
         .frame(maxWidth: 640)
         .padding(.horizontal, 16)
         .padding(.top, 8)

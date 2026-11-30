@@ -179,7 +179,10 @@ struct TodayView: View {
         // Swipe right: Open and Link. Open stays on the outside, so a full
         // swipe right opens it on its platform.
         var leading = [link]
-        if let url { leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { openURL(url) }, at: 0) }
+        // Sample data has no real pages: its Open is there to see, and does nothing.
+        if url != nil || store.isDemo {
+            leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if let url { openURL(url) } }, at: 0)
+        }
         // Swipe left: putting it away.
         var trailing: [SwipeAction] = []
         if late {
