@@ -61,6 +61,8 @@ struct APIAssignment: Codable, Identifiable {
     struct Locked: Codable { var why: String? }
     var locked: Locked?
     var isClosed: Bool { locked?.why == "closed" }
+    /// No due date from the teacher, so it counts as due "by tomorrow": what Not urgent is for.
+    var noDueDate: Bool?
     /// Reminders only: the due date as set, null for none (`due` can be a stand-in).
     var rawDue: String?
     /// Whether the computer sent rawDue at all: older ones don't, and then
@@ -71,12 +73,12 @@ struct APIAssignment: Codable, Identifiable {
     /// The due date a reminder really has, nil for none.
     var reminderDue: String? { rawDueSent ? rawDue : due }
 
-    enum CodingKeys: String, CodingKey { case id, title, `class`, platform, due, daysUntilDue, tags, link, linked, locked, rawDue }
+    enum CodingKeys: String, CodingKey { case id, title, `class`, platform, due, daysUntilDue, tags, link, linked, locked, noDueDate, rawDue }
 
     init(id: String, title: String? = nil, class: String? = nil, platform: String? = nil, due: String? = nil, daysUntilDue: Int? = nil,
-         tags: [String]? = nil, link: String? = nil, linked: Linked? = nil, locked: Locked? = nil, rawDue: String? = nil) {
+         tags: [String]? = nil, link: String? = nil, linked: Linked? = nil, locked: Locked? = nil, noDueDate: Bool? = nil, rawDue: String? = nil) {
         self.id = id; self.title = title; self.class = `class`; self.platform = platform; self.due = due; self.daysUntilDue = daysUntilDue
-        self.tags = tags; self.link = link; self.linked = linked; self.locked = locked; self.rawDue = rawDue; rawDueSent = true
+        self.tags = tags; self.link = link; self.linked = linked; self.locked = locked; self.noDueDate = noDueDate; self.rawDue = rawDue; rawDueSent = true
     }
 
     init(from decoder: Decoder) throws {
@@ -91,6 +93,7 @@ struct APIAssignment: Codable, Identifiable {
         link = try c.decodeIfPresent(String.self, forKey: .link)
         linked = try c.decodeIfPresent(Linked.self, forKey: .linked)
         locked = try c.decodeIfPresent(Locked.self, forKey: .locked)
+        noDueDate = try c.decodeIfPresent(Bool.self, forKey: .noDueDate)
         rawDue = try c.decodeIfPresent(String.self, forKey: .rawDue)
         rawDueSent = c.contains(.rawDue)
     }
@@ -107,6 +110,7 @@ struct APIAssignment: Codable, Identifiable {
         try c.encodeIfPresent(link, forKey: .link)
         try c.encodeIfPresent(linked, forKey: .linked)
         try c.encodeIfPresent(locked, forKey: .locked)
+        try c.encodeIfPresent(noDueDate, forKey: .noDueDate)
         // Kept as null in the saved copy, so "none" stays "none" offline.
         if rawDueSent { try c.encode(rawDue, forKey: .rawDue) }
     }
@@ -168,6 +172,8 @@ struct Snapshot: Codable {
     var gradeDetail: APIGradeDetail? = nil
     /// The student's own reminders (/api/virtual), done and hidden ones included.
     var reminders: [APIAssignment]? = nil
+    /// Marked Not urgent (/api/not-urgent); nil from a computer without it.
+    var notUrgent: [APIAssignment]? = nil
 }
 
 /// Where the phone is paired to. The key itself is in the keychain.
@@ -430,6 +436,10 @@ final class Store {
     /// Sample data's reminders, changed by the swipe actions like real ones would be.
     var demoReminders = Demo.reminders
     var demoMissing = Demo.missing
+    var demoDueSoon = Demo.dueToday
+    var demoNotUrgent: [APIAssignment] = []
+    var dueSoon: [APIAssignment] { isDemo ? demoDueSoon : snapshot?.dueSoon ?? [] }
+    var notUrgent: [APIAssignment] { isDemo ? demoNotUrgent : snapshot?.notUrgent ?? [] }
     /// Missing work, hidden ones included (tagged "hidden").
     var missing: [APIAssignment] { isDemo ? demoMissing : snapshot?.overdue ?? [] }
 
@@ -493,6 +503,19 @@ final class Store {
             }
         case "/api/delete":
             demoMissing.removeAll { $0.id == id }
+        case "/api/mute":
+            if let i = demoDueSoon.firstIndex(where: { $0.id == id }) {
+                var a = demoDueSoon.remove(at: i)
+                a.tags = ["muted"]; a.noDueDate = false; a.due = nil; a.daysUntilDue = nil
+                demoNotUrgent.append(a)
+            }
+        case "/api/unmute":
+            if let i = demoNotUrgent.firstIndex(where: { $0.id == id }) {
+                var a = demoNotUrgent.remove(at: i)
+                a.tags = []; a.noDueDate = true
+                a.due = Calendar.current.date(byAdding: .day, value: 1, to: .now)?.ISO8601Format(); a.daysUntilDue = 1
+                demoDueSoon.append(a)
+            }
         default:
             break
         }
@@ -691,7 +714,8 @@ final class Store {
             // Newer than the rest: a computer without it still syncs.
             async let detail = try? c.get("/api/grades/detail", as: APIGradeDetail.self)
             async let reminders = c.get("/api/virtual", as: [APIAssignment].self)
-            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders)
+            async let notUrgent = try? c.get("/api/not-urgent", as: [APIAssignment].self)
+            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent)
             snapshot = s
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)

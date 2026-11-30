@@ -47,8 +47,9 @@ extension Assignment {
         var due = ""
         if late, let d = a.daysUntilDue, d < 0 {
             due = d == -1 ? "1 day late" : "\(-d) days late"
-        } else if a.isReminder && a.reminderDue == nil {
-            // Its `due` is the computer's stand-in "tomorrow", not a date anyone set.
+        } else if (a.isReminder && a.reminderDue == nil) || a.noDueDate == true || a.tagged("muted") {
+            // Its `due` is the computer's stand-in "tomorrow", not a date anyone set
+            // (a muted one has none at all).
             due = "No due date"
         } else if let s = a.due, let date = ISO.date(s) {
             due = Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened)
@@ -176,6 +177,12 @@ struct TodayView: View {
             ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
             : SwipeAction(title: "Link", glyph: .link) { linking = a }
         var trailing = [link]
+        // Like the page: Not urgent only for work the teacher gave no due date.
+        if a.tagged("muted") {
+            trailing.insert(SwipeAction(title: "Urgent", glyph: .urgent) { Task { await store.act("/api/unmute", ["id": a.id]) } }, at: 0)
+        } else if a.noDueDate == true && !late {
+            trailing.insert(SwipeAction(title: "Not urgent", glyph: .snooze) { Task { await store.act("/api/mute", ["id": a.id]) } }, at: 0)
+        }
         if late {
             let hidden = a.tagged("hidden")
             trailing.insert(hidden
@@ -189,7 +196,7 @@ struct TodayView: View {
         let item = Assignment(a, late: late)
         return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
             tappable(item) { opened = Opened(item: item, apiID: a.id, link: url) }
-                .opacity(a.tagged("hidden") ? 0.55 : 1)
+                .opacity(a.tagged("hidden") || a.tagged("muted") ? 0.55 : 1)
         }
         .confirmationDialog("Delete this closed assignment for good?", isPresented: Binding(get: { deletingWork?.id == a.id }, set: { if !$0 { deletingWork = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await store.act("/api/delete", ["id": a.id]) } }
@@ -226,9 +233,14 @@ struct TodayView: View {
             .accessibilityAction(named: "Instructions", open)
     }
 
-    /// Sample data: a tap shows its made-up instructions, with nothing to open.
-    private func demoRow(_ item: Assignment) -> some View {
-        tappable(item) { opened = Opened(item: item, apiID: nil, link: nil) }
+    /// Assignments with no due date marked Not urgent: out of due soon, faded,
+    /// a swipe away from being urgent again.
+    @ViewBuilder private var notUrgentSection: some View {
+        let list = store.notUrgent
+        if !list.isEmpty {
+            SectionTitle(text: "Not urgent", count: list.count)
+            ForEach(list) { assignmentRow($0) }
+        }
     }
 
     /// The assignment's page on its platform, when the computer sent one.
@@ -289,6 +301,7 @@ struct TodayView: View {
                 SectionTitle(text: "Coming up", count: s.ahead.count)
                 ForEach(s.ahead.prefix(10)) { assignmentRow($0) }
             }
+            notUrgentSection
         }
     }
 
@@ -323,12 +336,13 @@ struct TodayView: View {
         }
         .pixelCard(edge: Theme.new)
         .padding(.top, 4)
-        SectionTitle(text: "Due today", count: Demo.dueToday.count)
-        ForEach(Demo.dueToday) { demoRow($0) }
+        SectionTitle(text: "Due soon", count: store.dueSoon.count)
+        ForEach(store.dueSoon) { assignmentRow($0) }
         missingSection
         remindersSection
         SectionTitle(text: "Tomorrow")
-        ForEach(Demo.tomorrow) { demoRow($0) }
+        ForEach(Demo.tomorrow) { assignmentRow($0) }
+        notUrgentSection
     }
 }
 

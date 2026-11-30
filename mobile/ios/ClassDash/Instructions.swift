@@ -113,10 +113,7 @@ struct InstructionsSheet: View {
     }
 
     private func load() async {
-        guard let id = opened.apiID else {
-            loaded = opened.item.instructions.map { .text($0) } ?? .none
-            return
-        }
+        guard let id = opened.apiID else { loaded = .none; return }
         do {
             loaded = try await store.instructions(id).map { .text($0) } ?? .none
         } catch LinkError.http(404, let why) where why.contains("no such handle") {

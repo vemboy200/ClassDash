@@ -25,8 +25,6 @@ struct Assignment: Identifiable {
     let service: Service?
     let due: String
     var missing = false
-    /// Sample data only: the live app asks the computer when one is tapped.
-    var instructions: String? = nil
 }
 
 struct ClassGrade: Identifiable {
@@ -64,12 +62,19 @@ enum Demo {
         APIAssignment(id: "demo-r2", title: "Ask about the essay rubric", class: "English 11", platform: "Virtual"),
     ]
 
+    /// Today (or tomorrow) at a clock time, as the API's ISO date.
+    private static func at(_ hour: Int, _ minute: Int, days: Int = 0) -> String {
+        let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
+        return (Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day).ISO8601Format()
+    }
+
+    /// Shaped like /api/due-soon's, so the swipes and the instructions sheet
+    /// work on them as on real ones. The last has no due date, for Not urgent.
     static let dueToday = [
-        Assignment(title: "Lab report: reaction rates", className: "Chemistry", service: .canvas, due: "11:59 PM",
-                   instructions: "Write up Tuesday's lab using the template in Files → Labs.\n\nInclude:\n• Your data table and the graph of rate against concentration\n• A conclusion of one paragraph\n• Two sources of error\n\nThe rubric is at https://example.com/rubric. Submit one PDF."),
-        Assignment(title: "Chapter 7 vocab quiz", className: "Spanish II", service: .classroom, due: "3:00 PM",
-                   instructions: "20 questions on the chapter 7 vocabulary list. You have one try, and it closes at 3:00."),
-        Assignment(title: "Video: causes of WWI", className: "US History", service: .edpuzzle, due: "11:59 PM"),
+        APIAssignment(id: "demo-d1", title: "Lab report: reaction rates", class: "Chemistry", platform: "Canvas", due: at(23, 59), daysUntilDue: 0),
+        APIAssignment(id: "demo-d2", title: "Chapter 7 vocab quiz", class: "Spanish II", platform: "Google Classroom", due: at(15, 0), daysUntilDue: 0),
+        APIAssignment(id: "demo-d3", title: "Video: causes of WWI", class: "US History", platform: "Edpuzzle", due: at(23, 59), daysUntilDue: 0),
+        APIAssignment(id: "demo-d4", title: "Reading log", class: "English 11", platform: "Google Classroom", due: at(23, 59, days: 1), daysUntilDue: 1, noDueDate: true),
     ]
     /// Shaped like /api/overdue's, so the swipes (Hide, Restore, Delete for
     /// closed work) work on them as on real ones.
@@ -79,12 +84,15 @@ enum Demo {
                       locked: .init(why: "closed")),
     ]
     static let instructions = [
+        "demo-d1": "Write up Tuesday's lab using the template in Files → Labs.\n\nInclude:\n• Your data table and the graph of rate against concentration\n• A conclusion of one paragraph\n• Two sources of error\n\nThe rubric is at https://example.com/rubric. Submit one PDF.",
+        "demo-d2": "20 questions on the chapter 7 vocabulary list. You have one try, and it closes at 3:00.",
+        "demo-d4": "Log what you read each night this unit. No due date: it's checked at the end of the unit.",
         "demo-m1": "Outline your argument essay: a thesis, three body paragraphs with one piece of evidence each, and a counterargument.",
         "demo-m2": "10 questions on the lab safety rules. This quiz closed on Friday.",
     ]
     static let tomorrow = [
-        Assignment(title: "Worksheet 4.3", className: "Algebra II", service: .classroom, due: "8:00 AM"),
-        Assignment(title: "Read pages 112–130", className: "English 11", service: .canvas, due: "11:59 PM"),
+        APIAssignment(id: "demo-t1", title: "Worksheet 4.3", class: "Algebra II", platform: "Google Classroom", due: at(8, 0, days: 1), daysUntilDue: 1),
+        APIAssignment(id: "demo-t2", title: "Read pages 112–130", class: "English 11", platform: "Canvas", due: at(23, 59, days: 1), daysUntilDue: 1),
     ]
 
     private static func ago(_ days: Int) -> Date { .now.addingTimeInterval(-Double(days) * 86400) }

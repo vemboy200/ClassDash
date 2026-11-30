@@ -175,7 +175,7 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
 /// Small pixel glyphs for the swipe buttons, 12 pixels square (the plus 13). Edit is the
 /// page's own pencil (edit-icon.png).
 struct PixelGlyph: View {
-    enum Kind { case edit, check, hide, show, trash, link, unlink, open, plus, cancel, save }
+    enum Kind { case edit, check, hide, show, snooze, urgent, trash, link, unlink, open, plus, cancel, save }
     let kind: Kind
     var size: CGFloat = 24
 
@@ -208,6 +208,12 @@ struct PixelGlyph: View {
                 "#..........#", "#....##....#", ".####..####.", "............", "............", "............"],
         .unlink: ["............", ".....#......", ".####..####.", "#.....#....#", "#..........#", "#...#..#...#",
                   "#..........#", "#....#.....#", ".####..####.", "......#.....", "............", "............"],
+        // A moon: not urgent.
+        .snooze: ["............", "....####....", "..####......", ".####.......", ".###........", "####........",
+                  "####........", "####.......#", ".####.....##", ".#########..", "...######...", "............"],
+        // An exclamation mark: urgent again.
+        .urgent: ["............", ".....##.....", "....####....", "....####....", "....####....", ".....##.....",
+                  ".....##.....", ".....##.....", "............", ".....##.....", ".....##.....", "............"],
         // An open eye: un-hide.
         .show: ["............", "............", "....####....", "..##....##..", ".#...##...#.", "#...####...#",
                 "#...####...#", ".#...##...#.", "..##....##..", "....####....", "............", "............"],

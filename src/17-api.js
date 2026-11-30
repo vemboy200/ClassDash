@@ -207,6 +207,9 @@ function toPublic(x, now) {
     link: x.link || null,
     due: x.due_at ? x.due_at.toISOString() : null,
     daysUntilDue: x.due_at ? daysUntil(now, x.due_at) : null,
+    // The teacher set no due date, so it counts as due "by tomorrow": the
+    // kind the page's "Not urgent" (POST /api/mute) is for.
+    noDueDate: x.note === 'noDueDateNote',
     // note is stored as a key ("noDueDateNote"), given out as text.
     note: x.note ? t(x.note) : null,
     // Locked Canvas work: null, or why ('opens', 'module', 'closed' or
@@ -476,6 +479,9 @@ const HANDLERS = {
   // tags.includes('hidden') itself; one that doesn't now actually gets
   // to see what it's asking for.
   '/api/overdue': (d) => d.overdue.map(x => toPublic(x, d.now)),
+  // Assignments with no due date marked "Not urgent" (POST /api/mute): out
+  // of due soon, in their own list, tagged "muted". /api/unmute brings one back.
+  '/api/not-urgent': (d) => d.deferred.map(x => toPublic(x, d.now)),
 
   // Turned-in work, its own handle — same reasoning as /api/removed
   // just below: it's not "what needs doing", so it doesn't belong mixed
