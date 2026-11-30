@@ -9,7 +9,7 @@ It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 2
 The app is in a public beta on TestFlight, Apple's app for trying apps before they're on the App Store:
 
 1. Install **TestFlight** from the App Store.
-2. Open ClassDash Companion's TestFlight link on your phone and tap **Accept**, then **Install**.
+2. Open [ClassDash Companion's TestFlight link](https://testflight.apple.com/join/p7stF6Rb) on your phone and tap **Accept**, then **Install**. (The first build is still in Apple's beta review, which takes about a day. Until it's approved, the link won't let you join yet.)
 
 TestFlight updates the app when a new build comes out. Each build lasts 90 days, and there's always a newer one before then.
 

@@ -1,5 +1,8 @@
 <img width="1920" alt="classdashlogo" src="https://github.com/user-attachments/assets/c8efe024-41ef-43de-9389-30289d888905" />
 
+> [!NOTE]
+> **ClassDash Companion, the iPhone and iPad app, is in public beta on TestFlight:** [join the beta](https://testflight.apple.com/join/p7stF6Rb). The first build is in Apple's beta review, so the link should start working within about a day. It needs ClassDash v3 on your computer; [setting it up](https://class.clottie.com/docs/iphone.html).
+
 **The all-in-one app for school.**
 
 Every class, every assignment, every grade, in one app. It's kinda like [Bun](https://bun.sh), but for students instead of JS devs. ClassDash checks Google Classroom, Canvas, Edpuzzle and your school's grade system (Aequitas Q) for you and puts it all on one page, then adds the tools around it: reminders, a calendar and class schedule, a workspace for PDFs and web pages, and an AI study helper you bring yourself. It works with the platforms your school already uses, with nothing for your school to set up or approve.
@@ -18,12 +21,12 @@ Four different sites, each with its own idea of what "your assignments" means. C
 
 | | |
 |---|---|
-| **Dashboard** | Everything due from Classroom, Canvas and Edpuzzle on one page, checked by itself every 10 minutes during the school day. The teacher's instructions under each assignment, announcements with their attachments, and reminders for what was only said out loud. A notification only when something changes. [Using the dashboard](docs/dashboard.md) · [Services](docs/services.md) |
-| **Grades** | Your grade in each class from Aequitas Q, Canvas and Classroom, its history, alerts when it changes, and a Grades center with every assignment's score and an estimate from the category weights. [Grades](docs/grades.md) |
-| **Calendar and schedule** | Your school's calendar (from its PDF or a calendar feed), your class schedule with A/B or odd/even days and flipped days, and "class tomorrow" on the work that's due. [Calendar and schedule](docs/calendar.md) |
-| **Workspace** | Write on worksheets and export them ready to hand in, with Google Docs, Desmos or another PDF beside them, up to five panes. [Workspace](docs/workspace.md) |
-| **AI helper** | Bring your own: a model on your computer or one you already pay for. It knows your assignments, instructions and PDFs, helps you get there yourself (Hints only) instead of doing the work, and finds homework hidden in announcements. Off until you set one up. [AI](docs/ai.md) · [Using AI with ClassDash](docs/ai-use.md) |
-| **API** | Your schoolwork in a browser, on a Home Assistant dashboard, or anything else on your home network. [API](docs/api.md) |
+| **Dashboard** | Everything due from Classroom, Canvas and Edpuzzle on one page, checked by itself every 10 minutes during the school day. The teacher's instructions under each assignment, announcements with their attachments, and reminders for what was only said out loud. A notification only when something changes. [Using the dashboard](https://class.clottie.com/docs/dashboard.html) · [Services](https://class.clottie.com/docs/services.html) |
+| **Grades** | Your grade in each class from Aequitas Q, Canvas and Classroom, its history, alerts when it changes, and a Grades center with every assignment's score and an estimate from the category weights. [Grades](https://class.clottie.com/docs/grades.html) |
+| **Calendar and schedule** | Your school's calendar (from its PDF or a calendar feed), your class schedule with A/B or odd/even days and flipped days, and "class tomorrow" on the work that's due. [Calendar and schedule](https://class.clottie.com/docs/calendar.html) |
+| **Workspace** | Write on worksheets and export them ready to hand in, with Google Docs, Desmos or another PDF beside them, up to five panes. [Workspace](https://class.clottie.com/docs/workspace.html) |
+| **AI helper** | Bring your own: a model on your computer or one you already pay for. It knows your assignments, instructions and PDFs, helps you get there yourself (Hints only) instead of doing the work, and finds homework hidden in announcements. Off until you set one up. [AI](https://class.clottie.com/docs/ai.html) · [Using AI with ClassDash](https://class.clottie.com/docs/ai-use.html) |
+| **API** | Your schoolwork in a browser, on a Home Assistant dashboard, or anything else on your home network. [API](https://class.clottie.com/docs/api.html) |
 
 ## How it works
 
@@ -36,23 +39,25 @@ Four different sites, each with its own idea of what "your assignments" means. C
 
 Download the latest build from the [Releases page](https://github.com/vemboy200/ClassDash/releases): the `.dmg` for macOS, the `.exe` for Windows. Open it, and the first run walks you through the rest: a browser, your school email, signing in.
 
-The Mac app is signed and notarized by Apple, so it opens normally. The Windows one isn't code-signed (that needs a paid certificate), so Windows warns you the first time: **More info** → **Run anyway**. [Getting started](docs/getting-started.md) has every step, the macOS permissions, keeping it running, and setting it up by hand on Linux.
+The Mac app is signed and notarized by Apple, so it opens normally. The Windows one isn't code-signed (that needs a paid certificate), so Windows warns you the first time: **More info** → **Run anyway**. [Getting started](https://class.clottie.com/docs/getting-started.html) has every step, the macOS permissions, keeping it running, and setting it up by hand on Linux.
 
 ## Docs
 
-- [Getting started](docs/getting-started.md): installing, the first run, keeping it running, updates
-- [Using the dashboard](docs/dashboard.md): the page, keyboard shortcuts, assignments, reminders
-- [Services](docs/services.md): a page for each one (Google Classroom, Canvas, Edpuzzle, Aequitas Q, calendar feeds), and how they compare
-- [Custom services](docs/custom-services.md): adding a service ClassDash doesn't have, as a folder of your own code
-- [Calendar and schedule](docs/calendar.md)
-- [Grades](docs/grades.md)
-- [Workspace](docs/workspace.md): PDFs, web pages and the AI pane
-- [AI](docs/ai.md): a page for each AI, setting one up, picking a model, announcements, other AI apps
-- [Your data](docs/data-handling.md): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
-- [Using AI with ClassDash](docs/ai-use.md): what the AI will and won't do, and advice about AI and school
-- [iPhone and iPad](docs/iphone.md): the phone app, connecting it to your computer, away from home
-- [API](docs/api.md)
-- [Troubleshooting](docs/troubleshooting.md)
+Also on the website, with search: [class.clottie.com/docs](https://class.clottie.com/docs/).
+
+- [Getting started](https://class.clottie.com/docs/getting-started.html): installing, the first run, keeping it running, updates
+- [Using the dashboard](https://class.clottie.com/docs/dashboard.html): the page, keyboard shortcuts, assignments, reminders
+- [Services](https://class.clottie.com/docs/services.html): a page for each one (Google Classroom, Canvas, Edpuzzle, Aequitas Q, calendar feeds), and how they compare
+- [Custom services](https://class.clottie.com/docs/custom-services.html): adding a service ClassDash doesn't have, as a folder of your own code
+- [Calendar and schedule](https://class.clottie.com/docs/calendar.html)
+- [Grades](https://class.clottie.com/docs/grades.html)
+- [Workspace](https://class.clottie.com/docs/workspace.html): PDFs, web pages and the AI pane
+- [AI](https://class.clottie.com/docs/ai.html): a page for each AI, setting one up, picking a model, announcements, other AI apps
+- [Your data](https://class.clottie.com/docs/data-handling.html): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
+- [Using AI with ClassDash](https://class.clottie.com/docs/ai-use.html): what the AI will and won't do, and advice about AI and school
+- [iPhone and iPad](https://class.clottie.com/docs/iphone.html): the phone app, connecting it to your computer, away from home
+- [API](https://class.clottie.com/docs/api.html)
+- [Troubleshooting](https://class.clottie.com/docs/troubleshooting.html)
 - [Changelog](CHANGELOG.md): what's new, including what's built but not released yet
 - [CONTRIBUTING.md](CONTRIBUTING.md): how it works inside, building from source
 
