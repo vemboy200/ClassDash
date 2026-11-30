@@ -25,6 +25,8 @@ struct Assignment: Identifiable {
     let service: Service?
     let due: String
     var missing = false
+    /// Sample data only: the live app asks the computer when one is tapped.
+    var instructions: String? = nil
 }
 
 struct ClassGrade: Identifiable {
@@ -63,12 +65,15 @@ enum Demo {
     ]
 
     static let dueToday = [
-        Assignment(title: "Lab report: reaction rates", className: "Chemistry", service: .canvas, due: "11:59 PM"),
-        Assignment(title: "Chapter 7 vocab quiz", className: "Spanish II", service: .classroom, due: "3:00 PM"),
+        Assignment(title: "Lab report: reaction rates", className: "Chemistry", service: .canvas, due: "11:59 PM",
+                   instructions: "Write up Tuesday's lab using the template in Files → Labs.\n\nInclude:\n• Your data table and the graph of rate against concentration\n• A conclusion of one paragraph\n• Two sources of error\n\nThe rubric is at https://example.com/rubric. Submit one PDF."),
+        Assignment(title: "Chapter 7 vocab quiz", className: "Spanish II", service: .classroom, due: "3:00 PM",
+                   instructions: "20 questions on the chapter 7 vocabulary list. You have one try, and it closes at 3:00."),
         Assignment(title: "Video: causes of WWI", className: "US History", service: .edpuzzle, due: "11:59 PM"),
     ]
     static let missing = [
-        Assignment(title: "Essay outline", className: "English 11", service: .canvas, due: "2 days late", missing: true),
+        Assignment(title: "Essay outline", className: "English 11", service: .canvas, due: "2 days late", missing: true,
+                   instructions: "Outline your argument essay: a thesis, three body paragraphs with one piece of evidence each, and a counterargument."),
     ]
     static let tomorrow = [
         Assignment(title: "Worksheet 4.3", className: "Algebra II", service: .classroom, due: "8:00 AM"),

@@ -1797,6 +1797,19 @@ function start() {
       return;
     }
 
+    // One assignment with the teacher's instructions, for the phone app's
+    // tap: kept out of the lists, where every sync would carry them all.
+    if (urlPath === '/api/assignment') {
+      const id = new URL(req.url, 'https://classdash.invalid').searchParams.get('id') || '';
+      try {
+        const one = oneAssignment(gather(), id);
+        return one ? respond(200, one) : respond(404, { error: 'no assignment with that id' });
+      } catch (e) {
+        console.error(`error on ${urlPath}: ${e.message}`);
+        return respond(500, { error: e.message });
+      }
+    }
+
     const handler = HANDLERS[urlPath];
     if (!handler) {
       return respond(404, {
@@ -1934,7 +1947,24 @@ function start() {
   }
 }
 
-module.exports = { HANDLERS, WRITE_HANDLERS, gather, toPublic, snapshot, loginPage };
+/**
+ * One assignment by id, as toPublic gives it plus `instructions`: the
+ * teacher's text (Canvas's description, Classroom's from readInstructions in
+ * 05-playwright-draft.js), or null when none was saved. null when no
+ * assignment has that id. Looks in the sorted lists first, where a due date
+ * has been read. Shared with the AI's get_assignment (47-ai-tools.js).
+ */
+function oneAssignment(d, id) {
+  id = String(id || '');
+  if (!id) return null;
+  const x = [d.burning, d.later, d.undated, d.deferred, d.overdue, d.done, d.gone, d.items]
+    .map(l => (l || []).find(i => i.id === id)).find(Boolean);
+  if (!x) return null;
+  const text = typeof x.description === 'string' ? x.description.trim() : '';
+  return { ...toPublic(x, d.now), instructions: text || null };
+}
+
+module.exports = { HANDLERS, WRITE_HANDLERS, gather, toPublic, snapshot, loginPage, oneAssignment };
 if (require.main === module) {
   notifierActions.setInServer(true);
   start();

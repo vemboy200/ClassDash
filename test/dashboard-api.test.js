@@ -7,7 +7,7 @@ const day = 86400000;
 const item = (id, title, days) => ({ platform: 'Canvas', class: 'Made-up Biology', id, type: 'Assignment', title, link: `https://canvas.demo.test/${id}`, due_iso: new Date(Date.now() + days * day).toISOString(), due: null, posted: new Date().toISOString() });
 const proj = T.makeProject({
   'settings.json': { language: 'en', classroomEnabled: true },
-  'last-collection.json': [item('a1', 'Worksheet about cells', 1), item('a2', 'Essay about frogs', 20), item('o1', 'Late lab report', -2)],
+  'last-collection.json': [{ ...item('a1', 'Worksheet about cells', 1), description: 'Label every part of the cell.' }, item('a2', 'Essay about frogs', 20), item('o1', 'Late lab report', -2)],
   'messages.json': [{ id: 'p1', class: 'Made-up Biology', author: 'Made-up Teacher', date: 'Nov 1', text: 'Bring a notebook', link: 'https://classroom.demo.test/p1' }],
 });
 process.chdir(proj);
@@ -75,6 +75,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('...with the page\'s hash', shellNow === h1);
   ok('...and the cards, by section', view.lists.dueSoon.some(x => x.id === 'a1') && view.lists.ahead.some(x => x.id === 'a2') && view.lists.announcements[0].id === 'p1');
   ok('...as it stands, asked twice', JSON.parse((await request('/api/dashboard', auth)).body).rev === rev);
+
+  // One assignment with its instructions, for the phone's tap.
+  const one = await request('/api/assignment?id=a1', auth);
+  const a1 = JSON.parse(one.body);
+  ok('/api/assignment: one assignment with the teacher\'s instructions', one.status === 200 && a1.id === 'a1' && a1.instructions === 'Label every part of the cell.' && a1.link === 'https://canvas.demo.test/a1', one.body);
+  ok('...null when none were saved', JSON.parse((await request('/api/assignment?id=a2', auth)).body).instructions === null);
+  ok('...404 for an id it doesn\'t know', (await request('/api/assignment?id=nope', auth)).status === 404);
+  ok('...and the lists still leave instructions out', !(await request('/api/assignments', auth)).body.includes('Label every part'));
+  ok('...and it needs signing in', (await request('/api/assignment?id=a1')).status === 401);
 
   const page = stream('/api/stream?view=dashboard');
   const program = stream('/api/stream');

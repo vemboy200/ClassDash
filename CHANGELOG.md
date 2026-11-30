@@ -4,7 +4,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
-- **iPhone: tap an assignment to open it:** tapping one in Today now opens it on Canvas, Google Classroom or Edpuzzle for its instructions, in that platform's app if you have it and it takes the link, otherwise in Safari. Reminders you wrote yourself don't have a page, so tapping them does nothing.
+- **iPhone: an assignment's instructions, and opening it on its platform:** tap an assignment in Today to see the teacher's instructions (Canvas and Classroom; web addresses in them can be tapped), with a button at the bottom to open it on Canvas, Classroom or Edpuzzle. Swipe left all the way to open it straight away, or partway for Open and Link. It opens in that platform's app if you have it and it takes the link, otherwise in Safari.
+- **Home API: `/api/assignment?id=…`:** one assignment with the teacher's `instructions` (`null` when none were saved). The lists leave instructions out, so a sync doesn't carry all of them; the phone asks for one when it's tapped.
 
 ## v3.0.0 (2026-11-29)
 

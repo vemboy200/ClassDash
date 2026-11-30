@@ -255,8 +255,10 @@ struct Client {
         session = URLSession(configuration: config, delegate: pinner, delegateQueue: nil)
     }
 
-    func get<T: Decodable>(_ path: String, as: T.Type) async throws -> T {
-        try await send(URLRequest(url: base.appending(path: path)), as: T.self)
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as: T.Type) async throws -> T {
+        var url = base.appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        return try await send(URLRequest(url: url), as: T.self)
     }
 
     /// `json` already encoded: a [String: Any] can't cross into the request's task.
@@ -443,6 +445,15 @@ final class Store {
             actionError = error.localizedDescription
             return false
         }
+    }
+
+    /// The teacher's instructions for one assignment (nil when none were
+    /// saved), from /api/assignment: the lists leave them out.
+    func instructions(_ id: String) async throws -> String? {
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { return nil }
+        struct One: Decodable { var instructions: String? }
+        return try await client(p, key, try await findRoute())
+            .get("/api/assignment", query: [URLQueryItem(name: "id", value: id)], as: One.self).instructions
     }
 
     private func demoAct(_ path: String, _ body: [String: Any]) {

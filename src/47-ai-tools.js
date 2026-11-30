@@ -172,15 +172,11 @@ const TOOLS = [
       required: ['id'],
     },
     run(args) {
-      const d = api().gather();
-      // From the sorted lists first: that's where a due date has been read.
-      const id = String(args.id || '');
-      const x = [d.burning, d.later, d.undated, d.deferred, d.overdue, d.done, d.gone, d.items].map(l => (l || []).find(i => i.id === id)).find(Boolean);
-      if (!x) return { error: 'No assignment with that id. list_assignments gives the ids.' };
-      const out = api().toPublic(x, d.now);
+      const out = api().oneAssignment(api().gather(), args.id);
+      if (!out) return { error: 'No assignment with that id. list_assignments gives the ids.' };
       delete out.sourceClass;
       delete out.teacher;
-      return { ...out, instructions: x.description || null, ...(x.description ? {} : { note: 'No instructions saved for this one: open its link to read them.' }) };
+      return { ...out, ...(out.instructions ? {} : { note: 'No instructions saved for this one: open its link to read them.' }) };
     },
   },
   {

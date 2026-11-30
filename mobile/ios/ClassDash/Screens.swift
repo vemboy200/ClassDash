@@ -111,6 +111,7 @@ struct TodayView: View {
     @State private var editing: Editing?
     @State private var linking: APIAssignment?
     @State private var deleting: APIAssignment?
+    @State private var opened: Opened?
 
     /// The reminder sheet: a new reminder, or one to edit.
     struct Editing: Identifiable { let id = UUID(); let reminder: APIAssignment? }
@@ -133,6 +134,7 @@ struct TodayView: View {
         }
         .sheet(item: $editing) { e in ReminderSheet(existing: e.reminder, classes: knownClasses).environment(store) }
         .sheet(item: $linking) { a in LinkSheet(item: a, candidates: linkable(a)).environment(store) }
+        .sheet(item: $opened) { o in InstructionsSheet(opened: o).environment(store) }
         .alert("That didn't work", isPresented: Binding(get: { store.actionError != nil }, set: { if !$0 { store.actionError = nil } })) {
             Button("OK") {}
         } message: { Text(store.actionError ?? "") }
@@ -161,27 +163,36 @@ struct TodayView: View {
         } message: { Text("It can't be brought back, unlike Hide.") }
     }
 
-    /// A real assignment: Link (or Unlink) to the right, and Hide for missing work.
-    /// A full swipe left opens Link.
+    /// A real assignment: Open, Link (or Unlink), and Hide for missing work,
+    /// to the right. A full swipe left opens it on its platform (in the Canvas
+    /// or Classroom app when that's installed, Safari otherwise); a tap shows
+    /// the instructions, with the same Open at the bottom.
     private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
+        let url = webLink(a)
         let link = a.linked != nil
             ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
-            : SwipeAction(title: "Link", glyph: .link, color: Theme.new, ink: Theme.onnew) { linking = a }
-        // Link stays on the outside, so a full swipe left is always Link (or Unlink).
-        let trailing = late ? [SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, link] : [link]
+            : SwipeAction(title: "Link", glyph: .link) { linking = a }
+        var trailing = late ? [SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, link] : [link]
+        // Open stays on the outside, so a full swipe left is always Open.
+        if let url { trailing.append(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { openURL(url) }) }
+        let item = Assignment(a, late: late)
         return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
-            // A tap opens it on its platform, for the instructions: in the
-            // Canvas or Classroom app when that's installed, Safari otherwise.
-            if let url = webLink(a) {
-                AssignmentRow(item: Assignment(a, late: late))
-                    .contentShape(Rectangle())
-                    .onTapGesture { openURL(url) }
-                    .accessibilityAddTraits(.isLink)
-                    .accessibilityAction { openURL(url) }
-            } else {
-                AssignmentRow(item: Assignment(a, late: late))
-            }
+            tappable(item) { opened = Opened(item: item, apiID: a.id, link: url) }
         }
+    }
+
+    /// A card a tap opens: the instructions sheet.
+    private func tappable(_ item: Assignment, _ open: @escaping () -> Void) -> some View {
+        AssignmentRow(item: item)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: open)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Instructions", open)
+    }
+
+    /// Sample data: a tap shows its made-up instructions, with nothing to open.
+    private func demoRow(_ item: Assignment) -> some View {
+        tappable(item) { opened = Opened(item: item, apiID: nil, link: nil) }
     }
 
     /// The assignment's page on its platform, when the computer sent one.
@@ -281,12 +292,12 @@ struct TodayView: View {
         .pixelCard(edge: Theme.new)
         .padding(.top, 4)
         SectionTitle(text: "Due today", count: Demo.dueToday.count)
-        ForEach(Demo.dueToday) { AssignmentRow(item: $0) }
+        ForEach(Demo.dueToday) { demoRow($0) }
         SectionTitle(text: "Missing", count: Demo.missing.count)
-        ForEach(Demo.missing) { AssignmentRow(item: $0) }
+        ForEach(Demo.missing) { demoRow($0) }
         remindersSection
         SectionTitle(text: "Tomorrow")
-        ForEach(Demo.tomorrow) { AssignmentRow(item: $0) }
+        ForEach(Demo.tomorrow) { demoRow($0) }
     }
 }
 
