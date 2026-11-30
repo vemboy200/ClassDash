@@ -61,7 +61,7 @@ trap 'rm -rf "$TMPDIR_"' EXIT
 # real 3.0.0 to the update check (isNewer in 26-update-check.js and both
 # apps), so that release is still offered to it. Bump NEXT_VERSION after
 # each release.
-NEXT_VERSION="3.0.0"
+NEXT_VERSION="3.1.0"
 if [ -z "$VERSION" ]; then
   DESCRIBED="$(git describe --tags --long --always --dirty 2>/dev/null || true)"
   if [[ "$DESCRIBED" =~ ^v?([0-9.]+)-([0-9]+)-g([0-9a-f]+)(-dirty)?$ ]]; then
