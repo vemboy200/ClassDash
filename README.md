@@ -1,7 +1,7 @@
 <img width="1920" alt="classdashlogo" src="https://github.com/user-attachments/assets/c8efe024-41ef-43de-9389-30289d888905" />
 
 > [!NOTE]
-> **ClassDash Companion, the iPhone and iPad app, is in public beta on TestFlight:** [join the beta](https://testflight.apple.com/join/p7stF6Rb). The first build is in Apple's beta review, so the link should start working within about a day. It needs ClassDash v3 on your computer; [setting it up](https://class.clottie.com/docs/iphone.html).
+> **ClassDash Companion, the iPhone and iPad app, is in public beta on TestFlight:** [join the beta](https://testflight.apple.com/join/p7stF6Rb). It needs ClassDash v3 on your computer; [setting it up](https://class.clottie.com/docs/iphone.html).
 
 **The all-in-one app for school.**
 
