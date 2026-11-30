@@ -50,6 +50,7 @@ The Mac app is signed and notarized by Apple, so it opens normally. The Windows 
 - [AI](docs/ai.md): a page for each AI, setting one up, picking a model, announcements, other AI apps
 - [Your data](docs/data-handling.md): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
 - [Using AI with ClassDash](docs/ai-use.md): what the AI will and won't do, and advice about AI and school
+- [iPhone and iPad](docs/iphone.md): the phone app, connecting it to your computer, away from home
 - [API](docs/api.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Changelog](CHANGELOG.md): what's new, including what's built but not released yet

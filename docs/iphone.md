@@ -1,0 +1,64 @@
+# ClassDash on iPhone and iPad
+
+The iPhone and iPad app, **ClassDash Companion** on TestFlight and the App Store (just ClassDash on your home screen), is a companion to ClassDash on your computer, like Home Assistant's companion app. It shows what ClassDash on your computer found: what's due, your reminders, your grades and your schedule. Your computer still does the checking and keeps your sign-ins and keys; the phone gets a copy of the results, so it also opens with no signal.
+
+It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 26 or newer.
+
+## Getting it
+
+The app is in a public beta on TestFlight, Apple's app for trying apps before they're on the App Store:
+
+1. Install **TestFlight** from the App Store.
+2. Open ClassDash Companion's TestFlight link on your phone and tap **Accept**, then **Install**.
+
+TestFlight updates the app when a new build comes out. Each build lasts 90 days, and there's always a newer one before then.
+
+## Connecting to your computer
+
+1. On your computer, in ClassDash: **Settings → API**, turn on **Allow LAN access**. The phone can only find and reach your computer with it on.
+2. Open the app on your phone with it on the same Wi-Fi. It looks for ClassDash on the network and lists your computer. Tap it. (If it doesn't show up, type the computer's address under **Or type its address** instead, like `192.168.1.20:8734`, or a tunnel's address.)
+3. On your computer: **Settings → API → Pair a Device**. Type the code it shows (like `K7M-4QX`) into the phone and tap **Connect**.
+
+The phone gets a key of its own, listed under **Devices** in Settings → API on your computer, where you can remove it. It trusts only your computer's own certificate, checked when you pair, so nothing else on the network can pass as your computer.
+
+**Try it with sample data** on the first screen shows the app with made-up schoolwork, without connecting anything.
+
+## Away from home
+
+At home, the phone talks to your computer over your Wi-Fi. To keep it working on cellular or other Wi-Fi, give it an address that reaches your computer from anywhere, such as a [Cloudflare tunnel](api.md):
+
+- In the app: **Settings → Connection → Away from home → Change**, type the address, and **Save**. It's tested before it's saved: it has to reach the same computer you paired with.
+
+The phone then picks whichever works: home first, the away address when home doesn't answer. While it's away it tries home again every minute, and if your computer's home address changes, it finds it again on the Wi-Fi. **Settings → Connection** shows which one it's using.
+
+## Using it
+
+- **Today:** what's due soon, missing work, what's coming up, and your reminders. **+** adds a reminder.
+- **Swipe a card** for its actions, like on the computer: on a reminder, **Done** and **Edit** to the right, **Hide** and **Delete** to the left; on an assignment, **Link** or **Unlink**, and **Hide** on missing work. Swipe all the way to run the outermost one.
+- **Grades:** a card for each class with its grade over time. Tap one for every graded assignment.
+- **Schedule:** your class schedule and school calendar from ClassDash.
+- **Pull down to sync.** While the app is open, changes on your computer show up within a moment by themselves.
+- **Settings → Display:** the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
+
+What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
+
+## Not built yet
+
+- Notifications. For now they come from your computer.
+- Widgets and the Lock Screen.
+- Changing your computer's settings from the phone.
+- The workspace.
+
+## Your data
+
+The phone stores the pairing (your computer's addresses and certificate), its key in the phone's keychain (kept to this phone: it doesn't move to a new one), and the last copy of your schoolwork, so it opens offline. It connects only to your computer. More in [Your data](data-handling.md#the-iphone-and-ipad-app).
+
+## Troubleshooting
+
+**It doesn't find my computer.** Check **Allow LAN access** is on, the phone is on the same Wi-Fi, and the phone allowed ClassDash to find devices on the local network (**Settings → Privacy & Security → Local Network → ClassDash** on the phone). Typing the computer's address works too.
+
+**The code doesn't work.** A code works once, for 10 minutes. Make a new one with **Pair a Device**.
+
+**It doesn't sync away from home.** The phone needs an away address (above), and your computer has to be on with ClassDash running.
+
+**Forgetting the computer.** **Settings → Connection → Forget this computer** removes the key from the phone. Remove the phone under **Settings → API → Devices** on your computer to cut it off there too.

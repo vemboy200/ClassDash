@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## v3.0.0 (2026-11-29)
 
+- **ClassDash on iPhone and iPad**, the ClassDash Companion app, in a public beta on TestFlight: what's due, reminders with swipe actions, grade cards and your schedule, from ClassDash on your computer, paired with a code. It finds your computer on your Wi-Fi, switches to an away-from-home address (like a Cloudflare tunnel) when it's out, and shows changes live while it's open. See [iPhone and iPad](docs/iphone.md).
 - **The Mac app is signed and notarized by Apple:** the download opens like any other app, with no "unidentified developer" or "damaged" warning and no right-click → Open. The Windows installer still isn't code-signed.
 - **The Clottie boot screen:** the window now opens on the Clottie logo for a moment, the brand ClassDash sits under, while the page loads underneath, light or dark to match the computer so it never flashes white. It can play the Clottie sound too: Settings → Display → **Play the Clottie sound when it opens**, off unless you turn it on, and only for that computer.
 - **Fewer false updates to Home Assistant:** a reminder or assignment with no due date (shown as "by tomorrow") had its stand-in date worked out to the millisecond on every read, so any file being saved looked like a change and the stream sent an update anyway. It's now to the minute.

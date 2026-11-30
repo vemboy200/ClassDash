@@ -45,6 +45,7 @@ const SECTIONS = [
   ] },
   { name: 'More', icon: 'api', pages: [
     ['data-handling.md', "What's stored where, where ClassDash connects, and how it reads your school sites"],
+    ['iphone.md', 'The iPhone and iPad app: getting it, connecting it, away from home'],
     ['api.md', 'Your schoolwork in a browser, on Home Assistant, or anything on your home network'],
     ['troubleshooting.md', 'When something goes wrong'],
   ] },

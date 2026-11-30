@@ -15,5 +15,10 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>ClassDash finds the ClassDash app on your computer on this Wi-Fi and reads your schoolwork from it.</string>
+	<!-- Export compliance: the only encryption is HTTPS through Apple's own
+	     networking (URLSession), which is exempt, so App Store Connect
+	     doesn't ask about it on every upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

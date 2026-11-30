@@ -57,6 +57,20 @@ More in [Using AI with ClassDash](ai-use.md).
 - **The Home API** (used by the Home Assistant integration and your other computers) only listens on this computer until you turn on network access. When it's on, every request needs your API token, over HTTPS.
 - **Pairing** lets another computer of yours show this one's dashboard and change its shared settings. Your sign-ins, the Canvas token and your Q username and password stay on the computer that does the checking. They're never sent to a paired computer.
 
+## The iPhone and iPad app
+
+The [phone app](iphone.md) (ClassDash Companion) shows what ClassDash on your computer found. It never signs in to your school sites itself, and your sign-ins, the Canvas token, your Q username and password and the access key never reach it.
+
+| What | Where on the phone | Notes |
+|---|---|---|
+| The phone's own key for your computer | The phone's keychain (item "ClassDash pairing") | Made when you pair, kept to this phone (it doesn't move to a new one). Remove it with **Forget this computer**, or cut it off on the computer under Settings → API → Devices. |
+| Your computer's name, home and away addresses, and its certificate's fingerprint | The app's settings | The fingerprint is how the phone knows it's talking to your computer and nothing else. |
+| The last copy of your schoolwork (what's due, reminders, grades, schedule, calendar) | The app's own storage | So it opens offline. **Forget this computer** deletes it. |
+
+It connects only to your computer: over your Wi-Fi at home (finding it with Bonjour, which is why iOS asks to find devices on your local network), and through the away-from-home address if you add one. There's no analytics, tracking or advertising in the app, and nothing is sent to Clottie or anyone else.
+
+The beta comes through Apple's TestFlight. TestFlight's crash reports, and feedback and screenshots you choose to send from it, go to Clottie through Apple, under Apple's TestFlight terms.
+
 ## Limits, honestly
 
 - **Your sign-ins are as safe as your normal browser's, no more.** On a Mac, the browser ClassDash uses encrypts its saved sign-ins with a key in your keychain, so a copy of `browser-profile` is no use on another computer or account. On Windows, browsers encrypt them with Windows' own per-user encryption; that's expected to hold for ClassDash's browser too, but hasn't been confirmed. Either way, anyone who can use your computer account could open your school accounts, the same as with any browser. Lock your computer.

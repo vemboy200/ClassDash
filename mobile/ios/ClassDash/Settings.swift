@@ -2,33 +2,20 @@
 // that a paired device is allowed to change. Sign-ins and keys stay on the
 // computer and are never sent to the phone.
 //
-// The phone's own switches (notifications, widgets) don't do anything yet:
-// those features aren't built. "Your computer" only shows the rows so far.
+// Notifications and widgets aren't built, so their rows are left out until
+// they are (TogglePage below is for them). "Your computer" only shows the
+// rows so far.
 
 import SwiftUI
 
 struct SettingsView: View {
     @Environment(Store.self) private var store
-    @AppStorage("notifyGrades") private var notifyGrades = true
-    @AppStorage("notifyDue") private var notifyDue = true
-    @AppStorage("notifyMissing") private var notifyMissing = true
-    @AppStorage("notifyAnnouncements") private var notifyAnnouncements = false
-    @AppStorage("liveActivity") private var liveActivity = true
 
     var body: some View {
         NavigationStack {
             Page {
                 SectionTitle(text: "This phone")
                 NavigationLink { ConnectionPage() } label: { row("server", "Connection", connectionLine) }
-                NavigationLink {
-                    TogglePage(title: "Notifications", toggles: [
-                        ("New grades", $notifyGrades), ("Due soon", $notifyDue),
-                        ("Missing work", $notifyMissing), ("Announcements", $notifyAnnouncements),
-                    ])
-                } label: { row("bell", "Notifications", "Not built yet") }
-                NavigationLink {
-                    TogglePage(title: "Widgets", toggles: [("Next class on the Lock Screen", $liveActivity)])
-                } label: { row("dashboard", "Widgets & Live Activity", "Not built yet") }
                 NavigationLink {
                     Page { BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
                 } label: { row("display", "Display", "Follows the phone") }
@@ -50,10 +37,18 @@ struct SettingsView: View {
                 .pixelCard()
 
                 SectionTitle(text: "About")
-                row("app-icon-pixel", "ClassDash", "Early build", tinted: false, chevron: false)
+                row("app-icon-pixel", "ClassDash", version, tinted: false, chevron: false)
             }
             .navigationTitle("Settings")
         }
+    }
+
+    /// "Version 3.0.0 (4)": the version, and the build TestFlight shows.
+    private var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let short = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        return "Version \(short) (\(build))"
     }
 
     private var connectionLine: String {
