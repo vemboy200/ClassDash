@@ -2,7 +2,7 @@
 
 What's changed in each version of ClassDash. **Unreleased** is what's built and on `main` but not in a release yet: it becomes the next version's release notes. Earlier versions are on the [Releases page](https://github.com/vemboy200/ClassDash/releases).
 
-## Unreleased
+## v3.0.0 (2026-11-29)
 
 - **The Mac app is signed and notarized by Apple:** the download opens like any other app, with no "unidentified developer" or "damaged" warning and no right-click → Open. The Windows installer still isn't code-signed.
 - **The Clottie boot screen:** the window now opens on the Clottie logo for a moment, the brand ClassDash sits under, while the page loads underneath, light or dark to match the computer so it never flashes white. It can play the Clottie sound too: Settings → Display → **Play the Clottie sound when it opens**, off unless you turn it on, and only for that computer.

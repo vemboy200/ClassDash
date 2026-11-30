@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs');
 const OUT = path.join(__dirname, 'docs');
 const GITHUB = 'https://github.com/vemboy200/ClassDash';
-const BRANCH = 'v3';
+const BRANCH = 'main';
 
 // The sections, in the README's order. `icon` is one of site/img/icons. A page
 // missing here still gets built and is listed at the end of its section, so a
