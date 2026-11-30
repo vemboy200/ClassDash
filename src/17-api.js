@@ -645,6 +645,20 @@ const WRITE_HANDLERS = {
     }
     return { status: 200, body: notifierActions.main('unhide', encodeURIComponent(body.id)) };
   },
+  // Closed work deleted for good, like the page's "Delete for good": only
+  // closed Canvas work, which can't be turned in any more. No undo.
+  '/api/delete': (body) => {
+    if (!body || typeof body.id !== 'string' || !body.id) {
+      return { status: 400, body: { error: 'expected a JSON body: {"id": "..."}' } };
+    }
+    const d = gather();
+    const x = [d.overdue, d.burning, d.later, d.items].map(l => (l || []).find(i => i.id === body.id)).find(Boolean);
+    if (!x) return { status: 404, body: { error: 'no assignment with that id' } };
+    if (!x.locked || x.locked.why !== 'closed') {
+      return { status: 409, body: { error: 'Only closed work can be deleted: it can still be turned in. Hide it instead.' } };
+    }
+    return { status: 200, body: notifierActions.main('deleteAssignment', encodeURIComponent(body.id)) };
+  },
   '/api/mute': (body) => {
     if (!body || typeof body.id !== 'string' || !body.id) {
       return { status: 400, body: { error: 'expected a JSON body: {"id": "..."}' } };

@@ -112,6 +112,8 @@ struct TodayView: View {
     @State private var linking: APIAssignment?
     @State private var deleting: APIAssignment?
     @State private var opened: Opened?
+    @State private var deletingWork: APIAssignment?
+    @State private var showHidden = false
 
     /// The reminder sheet: a new reminder, or one to edit.
     struct Editing: Identifiable { let id = UUID(); let reminder: APIAssignment? }
@@ -163,21 +165,55 @@ struct TodayView: View {
         } message: { Text("It can't be brought back, unlike Hide.") }
     }
 
-    /// A real assignment: Open, Link (or Unlink), and Hide for missing work,
-    /// to the right. A full swipe left opens it on its platform (in the Canvas
-    /// or Classroom app when that's installed, Safari otherwise); a tap shows
-    /// the instructions, with the same Open at the bottom.
+    /// A real assignment: Open, Link (or Unlink), and for missing work Hide
+    /// (Restore once hidden) and, for closed work, Delete, to the right. A
+    /// full swipe left opens it on its platform (in the Canvas or Classroom
+    /// app when that's installed, Safari otherwise); a tap shows the
+    /// instructions, with the same Open at the bottom.
     private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
         let url = webLink(a)
         let link = a.linked != nil
             ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
             : SwipeAction(title: "Link", glyph: .link) { linking = a }
-        var trailing = late ? [SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, link] : [link]
+        var trailing = [link]
+        if late {
+            let hidden = a.tagged("hidden")
+            trailing.insert(hidden
+                ? SwipeAction(title: "Restore", glyph: .show) { Task { await store.act("/api/unhide", ["id": a.id]) } }
+                : SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }, at: 0)
+            // Like the page: only closed work, which can't be turned in any more.
+            if a.isClosed { trailing.insert(SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deletingWork = a }, at: 0) }
+        }
         // Open stays on the outside, so a full swipe left is always Open.
         if let url { trailing.append(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { openURL(url) }) }
         let item = Assignment(a, late: late)
         return SwipeRow(id: a.id, open: $openRow, trailing: trailing) {
             tappable(item) { opened = Opened(item: item, apiID: a.id, link: url) }
+                .opacity(a.tagged("hidden") ? 0.55 : 1)
+        }
+        .confirmationDialog("Delete this closed assignment for good?", isPresented: Binding(get: { deletingWork?.id == a.id }, set: { if !$0 { deletingWork = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await store.act("/api/delete", ["id": a.id]) } }
+        } message: { Text("It's closed, so it can't be turned in any more. It leaves ClassDash everywhere, with no undo. Hide keeps it, and can be undone.") }
+    }
+
+    /// Missing work: what isn't hidden, and the hidden ones behind a button, to restore.
+    @ViewBuilder private var missingSection: some View {
+        let all = store.missing
+        let shown = all.filter { !$0.tagged("hidden") }
+        let hidden = all.filter { $0.tagged("hidden") }
+        if !all.isEmpty {
+            SectionTitle(text: "Missing", count: shown.count)
+            if shown.isEmpty { EmptyCard(text: "All hidden.") }
+            ForEach(shown) { assignmentRow($0, late: true) }
+            if !hidden.isEmpty {
+                Button(showHidden ? "Put the hidden ones away" : "Show \(hidden.count) hidden") {
+                    withAnimation(.snappy) { showHidden.toggle() }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.dim)
+                .padding(.vertical, 4)
+                if showHidden { ForEach(hidden) { assignmentRow($0, late: true) } }
+            }
         }
     }
 
@@ -243,15 +279,11 @@ struct TodayView: View {
 
     @ViewBuilder private var live: some View {
         if let s = store.snapshot {
-            let overdue = s.overdue.filter { !($0.tags ?? []).contains("hidden") }
             todayClasses(s.schedule)
             SectionTitle(text: "Due soon", count: s.dueSoon.count)
             if s.dueSoon.isEmpty { EmptyCard(text: "Nothing due soon.") }
             ForEach(s.dueSoon) { assignmentRow($0) }
-            if !overdue.isEmpty {
-                SectionTitle(text: "Missing", count: overdue.count)
-                ForEach(overdue) { assignmentRow($0, late: true) }
-            }
+            missingSection
             remindersSection
             if !s.ahead.isEmpty {
                 SectionTitle(text: "Coming up", count: s.ahead.count)
@@ -293,8 +325,7 @@ struct TodayView: View {
         .padding(.top, 4)
         SectionTitle(text: "Due today", count: Demo.dueToday.count)
         ForEach(Demo.dueToday) { demoRow($0) }
-        SectionTitle(text: "Missing", count: Demo.missing.count)
-        ForEach(Demo.missing) { demoRow($0) }
+        missingSection
         remindersSection
         SectionTitle(text: "Tomorrow")
         ForEach(Demo.tomorrow) { demoRow($0) }

@@ -71,9 +71,16 @@ enum Demo {
                    instructions: "20 questions on the chapter 7 vocabulary list. You have one try, and it closes at 3:00."),
         Assignment(title: "Video: causes of WWI", className: "US History", service: .edpuzzle, due: "11:59 PM"),
     ]
+    /// Shaped like /api/overdue's, so the swipes (Hide, Restore, Delete for
+    /// closed work) work on them as on real ones.
     static let missing = [
-        Assignment(title: "Essay outline", className: "English 11", service: .canvas, due: "2 days late", missing: true,
-                   instructions: "Outline your argument essay: a thesis, three body paragraphs with one piece of evidence each, and a counterargument."),
+        APIAssignment(id: "demo-m1", title: "Essay outline", class: "English 11", platform: "Canvas", daysUntilDue: -2),
+        APIAssignment(id: "demo-m2", title: "Lab safety quiz", class: "Chemistry", platform: "Canvas", daysUntilDue: -9,
+                      locked: .init(why: "closed")),
+    ]
+    static let instructions = [
+        "demo-m1": "Outline your argument essay: a thesis, three body paragraphs with one piece of evidence each, and a counterargument.",
+        "demo-m2": "10 questions on the lab safety rules. This quiz closed on Friday.",
     ]
     static let tomorrow = [
         Assignment(title: "Worksheet 4.3", className: "Algebra II", service: .classroom, due: "8:00 AM"),

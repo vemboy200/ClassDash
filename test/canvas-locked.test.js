@@ -71,6 +71,12 @@ ok('/api/ahead says why locked work is locked', opens && opens.locked.why === 'o
 ok('/api/due-soon leaves it out', !api.HANDLERS['/api/due-soon']({ ...api.gather(), now }).some(x => x.locked));
 const overdue = api.HANDLERS['/api/overdue']({ ...api.gather(), now });
 ok('/api/overdue marks closed work', overdue.find(x => x.id === 'canvas-closed').locked.why === 'closed');
+const del2 = api.WRITE_HANDLERS['/api/delete'];
+ok('/api/delete: work that can still be turned in is refused', del2({ id: 'canvas-opens' }).status === 409 && !draft.readDeletedIds().has('canvas-opens'));
+ok('...an unknown id is a 404', del2({ id: 'nope' }).status === 404);
+ok('...and closed work goes for good', del2({ id: 'canvas-closed' }).status === 200 && draft.readDeletedIds().has('canvas-closed') &&
+  !api.HANDLERS['/api/overdue'](api.gather()).some(x => x.id === 'canvas-closed'));
+fs.writeFileSync(draft.DELETED_FILE, '');
 
 // ── the page (drawn "now", so the dates are around today) ──
 (async () => {

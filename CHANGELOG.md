@@ -5,6 +5,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 ## Unreleased
 
 - **iPhone: an assignment's instructions, and opening it on its platform:** tap an assignment in Today to see the teacher's instructions (Canvas and Classroom; web addresses in them can be tapped), with a button at the bottom to open it on Canvas, Classroom or Edpuzzle. Swipe left all the way to open it straight away, or partway for Open and Link. It opens in that platform's app if you have it and it takes the link, otherwise in Safari.
+- **iPhone: missing work like on the computer:** swipe a missing assignment left to Hide it; hidden ones go behind "Show N hidden" under Missing, where a swipe Restores them. Closed Canvas work, which can't be turned in any more, also gets Delete (it asks first, and there's no undo), like the page's Delete for good.
+- **Home API: `POST /api/delete`:** deletes closed work for good (`{"id": "..."}`), the page's Delete for good. Anything that can still be turned in is refused with 409.
 - **Home API: `/api/assignment?id=…`:** one assignment with the teacher's `instructions` (`null` when none were saved). The lists leave instructions out, so a sync doesn't carry all of them; the phone asks for one when it's tapped.
 
 ## v3.0.0 (2026-11-29)

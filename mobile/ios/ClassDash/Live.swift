@@ -56,6 +56,11 @@ struct APIAssignment: Codable, Identifiable {
     /// Linked assignments (31-assignment-links.js): null when not linked.
     struct Linked: Codable { var done: Int?; var total: Int? }
     var linked: Linked?
+    /// Locked Canvas work: why ("opens", "module", "closed" or "locked"). Closed
+    /// work can't be turned in any more, so it can be deleted for good.
+    struct Locked: Codable { var why: String? }
+    var locked: Locked?
+    var isClosed: Bool { locked?.why == "closed" }
     /// Reminders only: the due date as set, null for none (`due` can be a stand-in).
     var rawDue: String?
     /// Whether the computer sent rawDue at all: older ones don't, and then
@@ -66,12 +71,12 @@ struct APIAssignment: Codable, Identifiable {
     /// The due date a reminder really has, nil for none.
     var reminderDue: String? { rawDueSent ? rawDue : due }
 
-    enum CodingKeys: String, CodingKey { case id, title, `class`, platform, due, daysUntilDue, tags, link, linked, rawDue }
+    enum CodingKeys: String, CodingKey { case id, title, `class`, platform, due, daysUntilDue, tags, link, linked, locked, rawDue }
 
     init(id: String, title: String? = nil, class: String? = nil, platform: String? = nil, due: String? = nil, daysUntilDue: Int? = nil,
-         tags: [String]? = nil, link: String? = nil, linked: Linked? = nil, rawDue: String? = nil) {
+         tags: [String]? = nil, link: String? = nil, linked: Linked? = nil, locked: Locked? = nil, rawDue: String? = nil) {
         self.id = id; self.title = title; self.class = `class`; self.platform = platform; self.due = due; self.daysUntilDue = daysUntilDue
-        self.tags = tags; self.link = link; self.linked = linked; self.rawDue = rawDue; rawDueSent = true
+        self.tags = tags; self.link = link; self.linked = linked; self.locked = locked; self.rawDue = rawDue; rawDueSent = true
     }
 
     init(from decoder: Decoder) throws {
@@ -85,6 +90,7 @@ struct APIAssignment: Codable, Identifiable {
         tags = try c.decodeIfPresent([String].self, forKey: .tags)
         link = try c.decodeIfPresent(String.self, forKey: .link)
         linked = try c.decodeIfPresent(Linked.self, forKey: .linked)
+        locked = try c.decodeIfPresent(Locked.self, forKey: .locked)
         rawDue = try c.decodeIfPresent(String.self, forKey: .rawDue)
         rawDueSent = c.contains(.rawDue)
     }
@@ -100,6 +106,7 @@ struct APIAssignment: Codable, Identifiable {
         try c.encodeIfPresent(tags, forKey: .tags)
         try c.encodeIfPresent(link, forKey: .link)
         try c.encodeIfPresent(linked, forKey: .linked)
+        try c.encodeIfPresent(locked, forKey: .locked)
         // Kept as null in the saved copy, so "none" stays "none" offline.
         if rawDueSent { try c.encode(rawDue, forKey: .rawDue) }
     }
@@ -422,6 +429,9 @@ final class Store {
     var actionError: String?
     /// Sample data's reminders, changed by the swipe actions like real ones would be.
     var demoReminders = Demo.reminders
+    var demoMissing = Demo.missing
+    /// Missing work, hidden ones included (tagged "hidden").
+    var missing: [APIAssignment] { isDemo ? demoMissing : snapshot?.overdue ?? [] }
 
     /// The reminders to show: live from the computer, or the sample ones.
     var reminders: [APIAssignment] { isDemo ? demoReminders : snapshot?.reminders ?? [] }
@@ -450,6 +460,7 @@ final class Store {
     /// The teacher's instructions for one assignment (nil when none were
     /// saved), from /api/assignment: the lists leave them out.
     func instructions(_ id: String) async throws -> String? {
+        if isDemo { return Demo.instructions[id] }
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return nil }
         struct One: Decodable { var instructions: String? }
         return try await client(p, key, try await findRoute())
@@ -476,6 +487,12 @@ final class Store {
             }
         case "/api/virtual/delete":
             demoReminders.removeAll { $0.id == id }
+        case "/api/hide", "/api/unhide":
+            if let i = demoMissing.firstIndex(where: { $0.id == id }) {
+                demoMissing[i].tags = path == "/api/hide" ? ["hidden"] : []
+            }
+        case "/api/delete":
+            demoMissing.removeAll { $0.id == id }
         default:
             break
         }
