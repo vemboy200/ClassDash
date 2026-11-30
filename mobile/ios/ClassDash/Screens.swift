@@ -166,26 +166,21 @@ struct TodayView: View {
         } message: { Text("It can't be brought back, unlike Hide.") }
     }
 
-    /// A real assignment. Swipe right for Link (or Unlink) and Not urgent;
-    /// swipe left for Hide (Restore once hidden) and Delete on missing work,
-    /// and Open. A full swipe left opens it on its platform (in the Canvas or
-    /// Classroom app when that's installed, Safari otherwise); a tap shows the
-    /// instructions, with the same Open at the bottom.
+    /// A real assignment. Swipe right for Open and Link (or Unlink); swipe
+    /// left for Not urgent, or Hide (Restore once hidden) and Delete on
+    /// missing work. A full swipe right opens it on its platform (in the
+    /// Canvas or Classroom app when that's installed, Safari otherwise); a tap
+    /// shows the instructions, with the same Open at the bottom.
     private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
         let url = webLink(a)
         let link = a.linked != nil
             ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
             : SwipeAction(title: "Link", glyph: .link) { linking = a }
-        // Swipe right, like a reminder's Done and Edit: what to do with it.
-        // Link stays on the outside, so a full swipe right is always Link.
+        // Swipe right: Open and Link. Open stays on the outside, so a full
+        // swipe right opens it on its platform.
         var leading = [link]
-        // Like the page: Not urgent only for work the teacher gave no due date.
-        if a.tagged("muted") {
-            leading.append(SwipeAction(title: "Urgent", glyph: .urgent) { Task { await store.act("/api/unmute", ["id": a.id]) } })
-        } else if a.noDueDate == true && !late {
-            leading.append(SwipeAction(title: "Not urgent", glyph: .snooze) { Task { await store.act("/api/mute", ["id": a.id]) } })
-        }
-        // Swipe left: putting it away, and Open.
+        if let url { leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { openURL(url) }, at: 0) }
+        // Swipe left: putting it away.
         var trailing: [SwipeAction] = []
         if late {
             // Like the page: only closed work, which can't be turned in any more.
@@ -194,8 +189,13 @@ struct TodayView: View {
                 ? SwipeAction(title: "Restore", glyph: .show) { Task { await store.act("/api/unhide", ["id": a.id]) } }
                 : SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } })
         }
-        // Open stays on the outside, so a full swipe left is always Open.
-        if let url { trailing.append(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { openURL(url) }) }
+        // Like the page: Not urgent only for work the teacher gave no due date
+        // (never missing work, so it doesn't share the side with Hide).
+        if a.tagged("muted") {
+            trailing.append(SwipeAction(title: "Urgent", glyph: .urgent) { Task { await store.act("/api/unmute", ["id": a.id]) } })
+        } else if a.noDueDate == true && !late {
+            trailing.append(SwipeAction(title: "Not urgent", glyph: .snooze) { Task { await store.act("/api/mute", ["id": a.id]) } })
+        }
         let item = Assignment(a, late: late)
         return SwipeRow(id: a.id, open: $openRow, leading: leading, trailing: trailing) {
             tappable(item) { opened = Opened(item: item, apiID: a.id, link: url) }
