@@ -38,6 +38,10 @@ ok('/api/collection', HANDLERS['/api/collection']({}).percent === 50 && HANDLERS
 ok('/api/status carries collecting too (for the heartbeat)', HANDLERS['/api/status'](require(path.join(proj, '17-api.js')).gather()).collecting === true);
 runFile({ running: false, done: 4, total: 4, at: Date.now() });
 ok('...and false when it is over', HANDLERS['/api/status'](require(path.join(proj, '17-api.js')).gather()).collecting === false);
+ok('/api/status says a Full check reads more (Edpuzzle on by default)', HANDLERS['/api/status'](require(path.join(proj, '17-api.js')).gather()).fullCheck === true);
+fs.writeFileSync('settings.json', JSON.stringify({ language: 'en', edpuzzleEnabled: false }));
+ok('...and not with Edpuzzle off, so the phone hides it like the page', HANDLERS['/api/status'](require(path.join(proj, '17-api.js')).gather()).fullCheck === false);
+fs.writeFileSync('settings.json', JSON.stringify({ language: 'en' }));
 
 // ---- a real server: the stream pushes progress, and stays quiet for a bare heartbeat ----
 (async () => {

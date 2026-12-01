@@ -40,6 +40,9 @@ struct APIStatus: Codable {
     var dueSoon: Int?
     var overdue: Int?
     var collecting: Bool?
+    /// False when a Full check is the same as a Quick one (Edpuzzle off).
+    /// Missing from computers before this was added: Full check shows.
+    var fullCheck: Bool?
     var schoolToday: Bool?
     var scheduleToday: Loose?
 }
@@ -455,6 +458,10 @@ final class Store {
         if isDemo { return demoChecking }
         return starting || (lastError == nil && snapshot?.status.collecting == true)
     }
+
+    /// Whether Full check reads more than Quick check: not with Edpuzzle off,
+    /// so Today hides it, like the computer's page. Sample data has it.
+    var hasFullCheck: Bool { isDemo || snapshot?.status.fullCheck != false }
 
     /// Quick check (Classroom and Canvas, about 20 seconds) or Full check
     /// (Edpuzzle too, about a minute). The computer answers right away; the

@@ -447,6 +447,10 @@ const HANDLERS = {
     // died sends no last word, and a push-only client would otherwise keep
     // believing it's running.
     collecting: readCollection(PROJECT_ROOT).running,
+    // Whether a Full check reads anything a Quick check doesn't: Edpuzzle is
+    // all it adds, so with Edpuzzle off the page hides its Full check button
+    // (08-page.js, data-quick-only) and a client can too.
+    fullCheck: require('./19-settings.js').read().edpuzzleEnabled !== false,
     // Whether today is a school day, by the school calendar (Settings →
     // Calendar). Without one saved, null: not known, rather than a guess.
     schoolToday: schoolCalendar.hasCalendar() ? schoolCalendar.isSchoolDay(d.now) : null,

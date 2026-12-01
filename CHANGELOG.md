@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **iPhone: no Full check without Edpuzzle:** with Edpuzzle turned off, a Full check is the same as a Quick one, so Today only shows Quick check (and Stop while a check runs), like the computer's page. When a check starts or ends, the glass around the buttons stretches to fit Stop and shrinks back instead of jumping. The Home API's `/api/status` has a new `fullCheck` field saying whether a Full check reads more than a Quick one.
 - **iPhone: pixel chevrons in Settings:** the Back button and the arrows on Settings rows that open a page are chunky pixel chevrons, shaped like the computer's sidebar fold button's, instead of the system ones.
 - **iPhone: an assignment's instructions, and opening it on its platform:** tap an assignment in Today to see the teacher's instructions (Canvas and Classroom; web addresses in them can be tapped), with a button at the bottom to open it on Canvas, Classroom or Edpuzzle. Swipe right all the way to open it straight away, or partway for Open and Link. It opens in that platform's app if you have it and it takes the link, otherwise in Safari.
 - **iPhone: missing work like on the computer:** swipe a missing assignment left to Hide it; hidden ones go behind "Show N hidden" under Missing, where a swipe Restores them. Closed Canvas work, which can't be turned in any more, also gets Delete (it asks first, and there's no undo), like the page's Delete for good.

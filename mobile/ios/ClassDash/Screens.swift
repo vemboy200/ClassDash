@@ -118,6 +118,12 @@ struct TodayView: View {
     @State private var opened: Opened?
     @State private var deletingWork: APIAssignment?
     @State private var showHidden = false
+    /// The store's checking and hasFullCheck, copied here inside withAnimation
+    /// so the toolbar's glass morphs between one button and two (and Full
+    /// check into Stop) instead of snapping, whatever changed them: a tap, a
+    /// sync or the stream.
+    @State private var checking = false
+    @State private var hasFullCheck = true
 
     /// The reminder sheet: a new reminder, or one to edit.
     struct Editing: Identifiable { let id = UUID(); let reminder: APIAssignment? }
@@ -138,16 +144,19 @@ struct TodayView: View {
                 // together in its side rail. The turning wheel is in the sync line
                 // instead: a view that redraws all the time breaks the rail's glass.
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    let checking = store.checking
                     Button { Task { await store.startCheck(full: false) } } label: { PixelIcon("refresh", size: 20) }
                         .disabled(checking)
                         .accessibilityLabel("Quick check")
                         .accessibilityHint("Classroom and Canvas")
-                    Button { Task { checking ? await store.stopCheck() : await store.startCheck(full: true) } } label: {
-                        if checking { PixelIcon("stop", size: 20).foregroundStyle(Theme.hot) } else { PixelIcon("freshcheck", size: 20) }
+                    // With Edpuzzle off a Full check is a Quick one, so it's only
+                    // there as Stop while a check runs, like the page's.
+                    if hasFullCheck || checking {
+                        Button { Task { checking ? await store.stopCheck() : await store.startCheck(full: true) } } label: {
+                            if checking { PixelIcon("stop", size: 20).foregroundStyle(Theme.hot) } else { PixelIcon("freshcheck", size: 20) }
+                        }
+                        .accessibilityLabel(checking ? "Stop checking" : "Full check")
+                        .accessibilityHint(checking ? "" : "Edpuzzle too")
                     }
-                    .accessibilityLabel(checking ? "Stop checking" : "Full check")
-                    .accessibilityHint(checking ? "" : "Edpuzzle too")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
@@ -156,6 +165,9 @@ struct TodayView: View {
                 }
             }
         }
+        .onAppear { checking = store.checking; hasFullCheck = store.hasFullCheck }
+        .onChange(of: store.checking) { _, now in withAnimation(.snappy) { checking = now } }
+        .onChange(of: store.hasFullCheck) { _, now in withAnimation(.snappy) { hasFullCheck = now } }
         .sheet(item: $editing) { e in ReminderSheet(existing: e.reminder, classes: knownClasses).environment(store) }
         .sheet(item: $linking) { a in LinkSheet(item: a, candidates: linkable(a)).environment(store) }
         .sheet(item: $opened) { o in InstructionsSheet(opened: o).environment(store) }
