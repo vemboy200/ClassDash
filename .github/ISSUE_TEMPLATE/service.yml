@@ -49,6 +49,12 @@ body:
       placeholder: v3.0.0
     validations:
       required: true
+  - type: input
+    id: last-working
+    attributes:
+      label: Last version that worked
+      description: If it used to work, which ClassDash version was the last one where it did. Leave it empty if you don't know or it never worked.
+      placeholder: v2.8.0
   - type: dropdown
     id: os
     attributes:
@@ -58,3 +64,8 @@ body:
         - Windows
     validations:
       required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error text
+      description: Error messages, the status cloud's text, or anything else that helps. Personal details removed, please.
