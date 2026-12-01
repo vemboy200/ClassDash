@@ -158,6 +158,8 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
   const day = new Date().toISOString().slice(0, 10);
   ok('/stats counts what went through, by outcome', r.status === 200 && r.json.total.sent === 32 && r.json.total.gone === 1 && r.json.total.refused === 2 && r.json.total.limited === 1, JSON.stringify(r.json && r.json.total));
   ok('...per day too, with today\'s on its own', r.json.days[day].sent === 32 && r.json.today.sent === 32);
+  ok('...the bytes sent and which service', r.json.total.bytes === 32 * Buffer.byteLength(sealed) && r.json.total.production === 32 && !r.json.total.sandbox, JSON.stringify(r.json.total));
+  ok('...and how many different phones today (2: one got 31)', r.json.today.phones === 2, JSON.stringify(r.json.today));
   ok('...and nothing about which phones', !JSON.stringify(r.json).includes(goodToken) && !JSON.stringify(r.json).includes('cd'.repeat(32)));
   r = await toRelay(undefined, 'GET', '/stats', { 'cf-connecting-ip': '203.0.113.9' });
   ok('...but not through the tunnel (only from home)', r.status === 404);

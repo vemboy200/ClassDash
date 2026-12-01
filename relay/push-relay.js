@@ -156,6 +156,10 @@ setInterval(() => {
 
 // Outcomes: sent, gone (Apple no longer knows the phone), limited (over a
 // rate limit, ours or Apple's), refused (a bad request), failed (anything else).
+// For what was sent, also: its size in bytes (sealed, so only roughly the
+// text's length), whether it went to Apple's test service (sandbox: a build
+// from Xcode) or the real one (production: TestFlight, the App Store), and
+// how many different phones got one that day.
 let stats = { since: new Date().toISOString(), total: {}, days: {} };
 try {
   const saved = JSON.parse(fs.readFileSync(process.env.STATS_FILE, 'utf8'));
@@ -169,12 +173,36 @@ function saveStats() {
   try { fs.writeFileSync(process.env.STATS_FILE, JSON.stringify(stats, null, 2) + '\n'); } catch (e) { console.warn('stats not saved:', e.message); }
 }
 
-/** One more `outcome` today. The last 90 days are kept. */
-function count(outcome, now = new Date()) {
+// Phones seen today, to count them: each token hashed with a key made at
+// start and never written down, so the set can't be turned back into
+// tokens, and it's emptied when the day changes. After a restart the day's
+// count starts again from what was saved, so a phone seen before and after
+// can count twice.
+const phoneSalt = crypto.randomBytes(32);
+let phonesDay = '';
+let phonesToday = new Set();
+let phonesBase = 0;
+
+const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+
+/** One more `outcome` today, and for one that was sent, its size, service
+ *  and phone. The last 90 days are kept. */
+function count(outcome, sent = null, now = new Date()) {
   const day = now.toISOString().slice(0, 10);
   const today = stats.days[day] || (stats.days[day] = {});
-  today[outcome] = (today[outcome] || 0) + 1;
-  stats.total[outcome] = (stats.total[outcome] || 0) + 1;
+  add(today, outcome);
+  add(stats.total, outcome);
+  if (sent) {
+    add(today, 'bytes', sent.bytes);
+    add(stats.total, 'bytes', sent.bytes);
+    const service = sent.sandbox ? 'sandbox' : 'production';
+    add(today, service);
+    add(stats.total, service);
+    // A new day, or the first one sent since starting: from what was saved.
+    if (phonesDay !== day) { phonesDay = day; phonesToday = new Set(); phonesBase = today.phones || 0; }
+    phonesToday.add(crypto.createHmac('sha256', phoneSalt).update(sent.token).digest('hex'));
+    today.phones = phonesBase + phonesToday.size;
+  }
   const days = Object.keys(stats.days).sort();
   for (const old of days.slice(0, Math.max(0, days.length - 90))) delete stats.days[old];
   // Written a few seconds later, so a burst is one write.
@@ -197,7 +225,16 @@ async function handle(req, res) {
   if (req.method === 'GET' && req.url === '/health') return reply(res, 200, { ok: true });
   if (req.method === 'GET' && req.url === '/stats') {
     if (req.headers['cf-connecting-ip']) return reply(res, 404, { error: 'not found' });
-    return reply(res, 200, { ...stats, today: stats.days[new Date().toISOString().slice(0, 10)] || {} });
+    // Every number shown, 0 until it happens, so nothing looks missing.
+    const fields = ['sent', 'gone', 'limited', 'refused', 'failed', 'bytes', 'sandbox', 'production'];
+    const full = (o, phones) => Object.fromEntries([...fields, ...(phones ? ['phones'] : [])].map(k => [k, o[k] || 0]));
+    const days = Object.fromEntries(Object.entries(stats.days).map(([d, o]) => [d, full(o, true)]));
+    return reply(res, 200, {
+      since: stats.since,
+      today: full(stats.days[new Date().toISOString().slice(0, 10)] || {}, true),
+      total: full(stats.total, false),
+      days,
+    });
   }
   if (req.url !== '/v1/push') return reply(res, 404, { error: 'not found' });
   if (req.method !== 'POST') return reply(res, 405, { error: 'POST only' });
@@ -221,7 +258,10 @@ async function handle(req, res) {
   }
 
   const sent = await toApple({ token, sandbox: body.sandbox === true, data });
-  if (sent.status === 200) { count('sent'); return reply(res, 200, { ok: true }); }
+  if (sent.status === 200) {
+    count('sent', { bytes: Buffer.byteLength(data), sandbox: body.sandbox === true, token });
+    return reply(res, 200, { ok: true });
+  }
   // The app was deleted, or the token is from another environment: the
   // computer should stop sending to it.
   if (sent.status === 410 || ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'].includes(sent.reason)) {
