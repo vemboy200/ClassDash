@@ -577,6 +577,15 @@ final class Store {
         }
     }
 
+    /// Turns this phone's notifications on (token, key, kinds) or off
+    /// ({"off": true}) on the computer (src/68-push.js). Push.swift calls it.
+    func setNotifications(_ body: [String: Any]) async throws {
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { throw LinkError.http(401, "Not paired.") }
+        struct Answer: Decodable { var on: Bool }
+        let json = try JSONSerialization.data(withJSONObject: body)
+        _ = try await client(p, key, try await findRoute()).post("/api/push", json: json, as: Answer.self)
+    }
+
     func useDemo() { setMode(.demo) }
 
     private func setMode(_ m: Mode) {
@@ -638,6 +647,15 @@ final class Store {
     }
 
     func forget() {
+        // The computer stops sending notifications here, if it can be reached
+        // now; removing this phone there (Settings → API) does it too.
+        if Push.shared.on, let p = pairing, let key = KeyStore.load() {
+            let c = client(p, key, route ?? p.url)
+            let off = (try? JSONSerialization.data(withJSONObject: ["off": true])) ?? Data()
+            struct Answer: Decodable {}
+            Task { _ = try? await c.post("/api/push", json: off, as: Answer.self) }
+        }
+        Push.shared.forget()
         stopListening()
         cachedClient = nil
         route = nil

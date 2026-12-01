@@ -91,7 +91,7 @@ const { isClassStale } = require('./22-class-activity.js');
 const {
   ensureCert, certFingerprint, ensureToken, currentToken, isAuthorized, ensureAppKey,
   isToken, COOKIE_NAME, clientKind, givenToken, deviceFor, revokeDevice,
-  looksLikePairingCode, redeemPairingCode, cleanName,
+  looksLikePairingCode, redeemPairingCode, cleanName, setDevicePush,
   writePid, clearPid,
 } = require('./23-api-security.js');
 // The exact same dispatcher 16-summary.swift's bridge calls for a click
@@ -1701,6 +1701,29 @@ function start() {
         if (sync.isFollowing()) return respond(409, { error: 'this computer already follows another one' });
         sync.writeProposal({ name: cleanName(body.name), urls, code: body.code, deviceId: device.id, at: Date.now() });
         respond(200, { ok: true });
+      }).catch(e => respond(400, { error: e.message }));
+    }
+
+    // A paired phone turning its notifications on or off (68-push.js). GET
+    // says whether they're on here, and for which kinds.
+    if (urlPath === '/api/push') {
+      const device = deviceFor(givenToken(req));
+      if (!device) return respond(403, { error: 'only a paired device has notifications' });
+      if (req.method === 'GET') return respond(200, { on: !!device.push, kinds: device.push ? device.push.kinds : [] });
+      if (req.method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
+        return respond(405, { error: 'GET or POST' });
+      }
+      return readJsonBody(req).then(body => {
+        const push = require('./68-push.js');
+        if (body.off === true) {
+          setDevicePush(device.id, null);
+          return respond(200, { on: false, kinds: [] });
+        }
+        const reg = push.cleanRegistration(body);
+        if (reg.error) return respond(400, { error: reg.error });
+        setDevicePush(device.id, reg);
+        respond(200, { on: true, kinds: reg.kinds });
       }).catch(e => respond(400, { error: e.message }));
     }
 

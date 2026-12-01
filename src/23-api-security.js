@@ -293,7 +293,7 @@ function writeDevices(list) {
 /** The paired devices, without their key hashes: what Settings shows. A
  *  follower is another ClassDash copying this one's data (58-sync.js). */
 function listDevices() {
-  return readDevices().map(({ id, name, created, lastUsed, follower }) => ({ id, name, created, lastUsed: lastUsed || null, follower: follower === true }));
+  return readDevices().map(({ id, name, created, lastUsed, follower, push }) => ({ id, name, created, lastUsed: lastUsed || null, follower: follower === true, notifications: !!push }));
 }
 
 /** Upper case, and only the code's own letters: "abc-d2f" and "ABC D2F" are
@@ -371,6 +371,24 @@ function revokeDevice(id) {
   if (kept.length === list.length) return false;
   writeDevices(kept);
   return true;
+}
+
+/** Saves (or with null, removes) a device's push registration: its phone's
+ *  push token and the key its notifications are sealed with (68-push.js).
+ *  Kept with the device, so revoking the device ends its notifications too. */
+function setDevicePush(id, push) {
+  const list = readDevices();
+  const found = list.find(d => d.id === id);
+  if (!found) return false;
+  if (push) found.push = push; else delete found.push;
+  writeDevices(list);
+  return true;
+}
+
+/** The devices with notifications on, with their registrations. */
+function pushDevices() {
+  return readDevices().filter(d => d.push && typeof d.push.token === 'string' && typeof d.push.key === 'string')
+    .map(({ id, name, push }) => ({ id, name, push }));
 }
 
 /** The paired device a key belongs to, or null. */
@@ -478,6 +496,7 @@ module.exports = {
   COOKIE_NAME, isToken, isAuthorized, isServerRunning, readPid, writePid, clearPid, givenToken,
   DEVICES_FILE, PAIRING_FILE, PAIR_MINUTES, PAIR_TRIES, listDevices, makePairingCode, cancelPairingCode,
   pairingStatus, redeemPairingCode, revokeDevice, deviceFor, looksLikePairingCode, cleanName,
+  setDevicePush, pushDevices,
 };
 
 // `node 23-api-security.js --app-key`: the app key on stdout, for the

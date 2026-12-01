@@ -38,13 +38,27 @@ The phone then picks whichever works: home first, the away address when home doe
 - **Grades:** a card for each class with its grade over time. Tap one for every graded assignment.
 - **Schedule:** your class schedule and school calendar from ClassDash.
 - **Pull down to sync.** While the app is open, changes on your computer show up within a moment by themselves.
+- **Settings → Notifications:** see below.
 - **Settings → Display:** the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
 
+## Notifications
+
+Turn them on in **Settings → Notifications** (the phone asks for permission the first time). Then when a check on your computer shows a notification there, your phone gets it too, even with the app closed, at home or away. Each kind has its own switch:
+
+- **New work:** new assignments, courses and teacher posts found by a check.
+- **Due soon:** what's due soon, at the summary hours set on your computer (Settings → Notifications there).
+- **Grades:** a grade posted or changed, as chosen in Settings → Grades → Grade alerts on your computer.
+
+Sign-in trouble and schedule heads-ups stay on the computer.
+
+They come from your computer, so it has to be on, with ClassDash running and online. Your computer seals each one with a key your phone made and only the two of them have, and sends it through ClassDash's push relay to Apple, which delivers it to your phone; the phone opens it there. The relay and Apple see that a notification went to your phone, but not what it says. More in [Your data](data-handling.md#the-iphone-and-ipad-app).
+
+Turning notifications off, **Forget this computer**, or removing the phone under Settings → API → Devices on your computer stops them.
+
 ## Not built yet
 
-- Notifications. For now they come from your computer.
 - Widgets and the Lock Screen.
 - Changing your computer's settings from the phone.
 - The workspace.
@@ -60,5 +74,7 @@ The phone stores the pairing (your computer's addresses and certificate), its ke
 **The code doesn't work.** A code works once, for 10 minutes. Make a new one with **Pair a Device**.
 
 **It doesn't sync away from home.** The phone needs an away address (above), and your computer has to be on with ClassDash running.
+
+**No notifications.** Check **Settings → Notifications** is on in the app and ClassDash is allowed to send notifications in the phone's own Settings. Your computer has to be on and online when the check runs; a check that finds nothing new sends nothing. If one says only "Something new. Open ClassDash to see it.", the phone couldn't open it: turn notifications off and on again in the app.
 
 **Forgetting the computer.** **Settings → Connection → Forget this computer** removes the key from the phone. Remove the phone under **Settings → API → Devices** on your computer to cut it off there too.

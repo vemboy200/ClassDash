@@ -917,8 +917,16 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
  * own Space, and other windows don't draw there. But the notification
  * will be waiting in Notification Center, so it isn't lost.
  */
-function notify(title, subtitle, message) {
+function notify(title, subtitle, message, kind) {
   const { execFileSync } = require('child_process');
+
+  // Paired phones that want this kind get it too, through the push relay
+  // (68-push.js). Not waited for: the check's process stays up until it's
+  // sent, and a phone that can't be reached never fails the check.
+  if (kind) {
+    try { require('./68-push.js').send(kind, { title, subtitle, body: message }); }
+    catch (e) { console.warn('push not sent:', e.message); }
+  }
 
   // Tests: the notification goes into this file instead of on screen, so a
   // test run never shows one from the real app installed on the machine.
@@ -2230,7 +2238,10 @@ if (require.main !== module) return;
     }
     if (isDigestTime && burning.length) parts.push(t('countDue', burning.length));
 
-    notify(t('schoolLabel'), parts.join(', '), body);
+    // Something new to a phone, or (only the summary hour's due-soon list)
+    // a due-soon reminder: each can be turned off on its own there.
+    const news = notableNew.length || newlyOpenedClasses.length || freshAnnouncements.length;
+    notify(t('schoolLabel'), parts.join(', '), body, news ? 'new' : 'due');
 
     // Logged exactly what was shown. Otherwise the output can't tell
     // apart "a popup went out" from "the script silently decided not
@@ -2308,7 +2319,7 @@ function recordGradeChanges() {
     if (!alerts.length) return;
     const lines = alerts.map(ch => history.changeText(ch, locale()));
     const body = lines.slice(0, 3).join('\n') + (lines.length > 3 ? '\n' + t('gradeAlertMore', lines.length - 3) : '');
-    notify(t('schoolLabel'), t('gradeAlertTitle', alerts.length), body);
+    notify(t('schoolLabel'), t('gradeAlertTitle', alerts.length), body, 'grades');
     console.log(`\nShowed a grade alert: ${alerts.length} ${alerts.length === 1 ? 'class' : 'classes'}`);
   } catch (e) {
     console.warn('grade history not recorded:', e.message);

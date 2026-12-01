@@ -18,6 +18,10 @@
 	<!-- Export compliance: the only encryption is HTTPS through Apple's own
 	     networking (URLSession), which is exempt, so App Store Connect
 	     doesn't ask about it on every upload. -->
+	<!-- The keychain group shared with the notification extension, with the
+	     team filled in by the build (Push.swift, SealKey). -->
+	<key>ClassDashSharedKeychain</key>
+	<string>$(AppIdentifierPrefix)com.clottie.classdash.shared</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

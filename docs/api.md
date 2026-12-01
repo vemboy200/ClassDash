@@ -38,6 +38,12 @@ A program can pair too: `POST /api/pair` with `{"code": "K7M-4QX", "name": "My s
 
 A wrong code or key from another device counts toward a limit of 10 a minute per address, after which `/login` and `/api/pair` answer 429 with `Retry-After`.
 
+## Notifications on a paired phone
+
+A paired phone turns its notifications on with `POST /api/push` and `{"token": "<hex push token>", "key": "<32 bytes, base64>", "sandbox": false, "kinds": ["new", "due", "grades"]}`, and off with `{"off": true}`; `GET /api/push` answers `{"on", "kinds"}`. Only a paired device's own key can do this (403 for the access key), and it's kept with that device, so removing the device ends it. Settings → API's device list says which devices have notifications on, never their token or key.
+
+When a check shows a notification on the computer, the same title, subtitle and text go to each phone that wants that kind, sealed with its key (AES-256-GCM: 12-byte nonce, ciphertext, 16-byte tag, base64, which is CryptoKit's `SealedBox` combined layout), through the push relay (`relay/push-relay.js`, at `https://sussynotifications.clottie.com/v1/push`; `CLASSDASH_PUSH_RELAY` points elsewhere). If Apple says the token is gone, the computer forgets that phone's notifications.
+
 ## Sync between two computers
 
 **Settings → Sync** pairs two ClassDash computers. One is the master, which does the checking; the other follows it, keeps its own copy, and still works when it can't reach the master. A computer can follow one master, a master can have several followers, and a follower can't be followed.

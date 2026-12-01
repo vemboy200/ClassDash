@@ -2,9 +2,8 @@
 // that a paired device is allowed to change. Sign-ins and keys stay on the
 // computer and are never sent to the phone.
 //
-// Notifications and widgets aren't built, so their rows are left out until
-// they are (TogglePage below is for them). "Your computer" only shows the
-// rows so far.
+// Widgets aren't built, so their row is left out until they are (TogglePage
+// below is for them). "Your computer" only shows the rows so far.
 
 import SwiftUI
 
@@ -16,6 +15,7 @@ struct SettingsView: View {
             Page {
                 SectionTitle(text: "This phone")
                 NavigationLink { ConnectionPage() } label: { row("server", "Connection", connectionLine) }
+                NavigationLink { NotificationsPage() } label: { row("bell", "Notifications", notificationsLine) }
                 NavigationLink {
                     Page { BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
                 } label: { row("display", "Display", "Follows the phone") }
@@ -49,6 +49,14 @@ struct SettingsView: View {
         let short = info["CFBundleShortVersionString"] as? String ?? "?"
         let build = info["CFBundleVersion"] as? String ?? "?"
         return "Version \(short) (\(build))"
+    }
+
+    private var notificationsLine: String {
+        let push = Push.shared
+        if store.mode != .live { return "After connecting" }
+        guard push.on else { return "Off" }
+        let on = Push.Kind.allCases.filter(push.kinds.contains).map(\.title)
+        return on.isEmpty ? "On, but every kind is off" : on.joined(separator: ", ")
     }
 
     private var connectionLine: String {

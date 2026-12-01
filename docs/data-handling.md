@@ -66,8 +66,13 @@ The [phone app](iphone.md) (ClassDash Companion) shows what ClassDash on your co
 | The phone's own key for your computer | The phone's keychain (item "ClassDash pairing") | Made when you pair, kept to this phone (it doesn't move to a new one). Remove it with **Forget this computer**, or cut it off on the computer under Settings → API → Devices. |
 | Your computer's name, home and away addresses, and its certificate's fingerprint | The app's settings | The fingerprint is how the phone knows it's talking to your computer and nothing else. |
 | The last copy of your schoolwork (what's due, reminders, grades, schedule, calendar) | The app's own storage | So it opens offline. **Forget this computer** deletes it. |
+| With notifications on: the key they're sealed with | The phone's keychain (item "ClassDash notifications"), shared with the app's notification extension | Made by the phone, kept to this phone. **Forget this computer** deletes it. |
 
-It connects only to your computer: over your Wi-Fi at home (finding it with Bonjour, which is why iOS asks to find devices on your local network), and through the away-from-home address if you add one. There's no analytics, tracking or advertising in the app, and nothing is sent to Clottie or anyone else.
+It connects only to your computer: over your Wi-Fi at home (finding it with Bonjour, which is why iOS asks to find devices on your local network), and through the away-from-home address if you add one. There's no analytics, tracking or advertising in the app.
+
+**With notifications on,** your computer keeps the phone's push token (Apple's address for the app on your phone) and the sealing key, with the phone's entry in `device-keys.json`; removing the phone removes them. Each notification is sealed on your computer (AES-256-GCM) and sent to ClassDash's push relay, which Clottie runs, and on to Apple's push service, which delivers it. The relay and Apple get the push token and the sealed notification, never the key, so they can't read what it says. The relay ([its code](../relay/push-relay.js) is in this repository) doesn't log or keep tokens, addresses or notifications. To stop floods it counts how many went to each token this hour, in memory only.
+
+It also keeps **anonymous, aggregated statistics:** how many notifications went through each day, and how each ended (sent, the phone is gone, over a rate limit, refused, failed). That's only totals per day for everyone together, with nothing about which phone, computer or person they were for, kept for 90 days. Only Clottie can see them, from the relay's own network. Your computer's address is seen by the relay, as by any site it connects to. With notifications off, nothing is sent to the relay.
 
 The beta comes through Apple's TestFlight. TestFlight's crash reports, and feedback and screenshots you choose to send from it, go to Clottie through Apple, under Apple's TestFlight terms.
 

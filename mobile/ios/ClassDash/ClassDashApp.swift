@@ -10,6 +10,7 @@ import SwiftUI
 
 @main
 struct ClassDashApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = Store()
     @State private var booting = true
     @Environment(\.scenePhase) private var phase
@@ -35,7 +36,11 @@ struct ClassDashApp: App {
             }
         }
         .onChange(of: phase) {
-            if phase == .active { store.forgetRoute(); Task { await store.sync() }; store.listen() }
+            if phase == .active {
+                store.forgetRoute()
+                Task { await store.sync(); await Push.shared.refresh(store: store) }
+                store.listen()
+            }
             else if phase == .background { store.stopListening() }
         }
     }
