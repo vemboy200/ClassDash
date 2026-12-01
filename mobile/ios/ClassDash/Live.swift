@@ -438,6 +438,55 @@ final class Store {
     var demoMissing = Demo.missing
     var demoDueSoon = Demo.dueToday
     var demoNotUrgent: [APIAssignment] = []
+
+    // MARK: Quick check and Full check, as on the computer's page
+
+    /// Tapped, but the computer hasn't said a check is running yet: the wheel
+    /// turns from the tap, like the page's Quick check button.
+    private var starting = false
+    private var startingTask: Task<Void, Never>?
+    /// Sample data's pretend check.
+    private var demoChecking = false
+    private var demoCheckTask: Task<Void, Never>?
+
+    /// A check is running on the computer (or this phone just asked for one).
+    /// Not from a copy that couldn't be refreshed: it may have ended since.
+    var checking: Bool {
+        if isDemo { return demoChecking }
+        return starting || (lastError == nil && snapshot?.status.collecting == true)
+    }
+
+    /// Quick check (Classroom and Canvas, about 20 seconds) or Full check
+    /// (Edpuzzle too, about a minute). The computer answers right away; the
+    /// changes it reports bring the new data.
+    func startCheck(full: Bool) async {
+        if isDemo {
+            demoChecking = true
+            demoCheckTask?.cancel()
+            demoCheckTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(full ? 20 : 8))
+                if !Task.isCancelled { self?.demoChecking = false }
+            }
+            return
+        }
+        starting = true
+        startingTask?.cancel()
+        // Long enough for the computer to say it's running; after that its own
+        // `collecting` keeps the wheel turning.
+        startingTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled { self?.starting = false }
+        }
+        if !(await act(full ? "/api/check" : "/api/reload", [:])) { starting = false; startingTask?.cancel() }
+    }
+
+    /// Ends the running check, like the page's Stop button.
+    func stopCheck() async {
+        if isDemo { demoCheckTask?.cancel(); demoChecking = false; return }
+        starting = false
+        startingTask?.cancel()
+        await act("/api/stop", [:])
+    }
     var dueSoon: [APIAssignment] { isDemo ? demoDueSoon : snapshot?.dueSoon ?? [] }
     var notUrgent: [APIAssignment] { isDemo ? demoNotUrgent : snapshot?.notUrgent ?? [] }
     /// Missing work, hidden ones included (tagged "hidden").

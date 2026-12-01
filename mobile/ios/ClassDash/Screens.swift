@@ -79,6 +79,9 @@ struct SyncLine: View {
             if store.lastError != nil {
                 PixelIcon("warning", size: 16).foregroundStyle(Theme.hot)
                 Text(store.lastError ?? "").foregroundStyle(Theme.hot)
+            } else if store.checking {
+                PixelSpinner(size: 16)
+                Text("Checking for new work…")
             } else if store.isDemo {
                 PixelIcon("cloud-ok", size: 16)
                 Text("Sample data · nothing here is real")
@@ -129,6 +132,24 @@ struct TodayView: View {
             .navigationTitle("Today")
             .navigationSubtitle(subtitle)
             .toolbar {
+                // Quick check and Full check, as on the computer's page: while one
+                // runs, the wheel in Quick check's place and Full check is Stop.
+                // Both stay buttons throughout, so an unfolded Duo keeps them
+                // together in its side rail. The turning wheel is in the sync line
+                // instead: a view that redraws all the time breaks the rail's glass.
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    let checking = store.checking
+                    Button { Task { await store.startCheck(full: false) } } label: { PixelIcon("refresh", size: 20) }
+                        .disabled(checking)
+                        .accessibilityLabel("Quick check")
+                        .accessibilityHint("Classroom and Canvas")
+                    Button { Task { checking ? await store.stopCheck() : await store.startCheck(full: true) } } label: {
+                        if checking { PixelIcon("stop", size: 20).foregroundStyle(Theme.hot) } else { PixelIcon("freshcheck", size: 20) }
+                    }
+                    .accessibilityLabel(checking ? "Stop checking" : "Full check")
+                    .accessibilityHint(checking ? "" : "Edpuzzle too")
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { editing = Editing(reminder: nil) } label: { PixelGlyph(kind: .plus, size: 20) }
                         .accessibilityLabel("New reminder")

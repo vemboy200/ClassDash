@@ -10,6 +10,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 - **iPhone: Not urgent:** an assignment the teacher gave no due date (which ClassDash counts as due by tomorrow) can be swiped left to **Not urgent**, like the page's button. It moves to a Not urgent section at the bottom of Today, where a swipe makes it urgent again. Work like that now says "No due date" instead of the stand-in "Tomorrow".
 - **Home API: `/api/not-urgent` and `noDueDate`:** the assignments marked Not urgent (`POST /api/mute`), which are in no other list, and a `noDueDate` on every assignment saying whether the teacher set no due date.
 - **Home API: `/api/assignment?id=…`:** one assignment with the teacher's `instructions` (`null` when none were saved). The lists leave instructions out, so a sync doesn't carry all of them; the phone asks for one when it's tapped.
+- **iPhone: Quick check and Full check:** two buttons next to the + in Today start a check on your computer, like the page's: Quick check (Classroom and Canvas) and Full check (Edpuzzle too). While one runs, the sync line says "Checking for new work…" and Full check becomes Stop. On an unfolded iPhone Duo they sit in the side rail, above the tabs.
 
 ## v3.0.0 (2026-11-29)
 
