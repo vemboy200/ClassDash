@@ -790,6 +790,16 @@ const DICTIONARIES = {
     countCourses: n => `${n} ${pluralizeRu(n, 'новый курс', 'новых курса', 'новых курсов')}`,
     countPosts: n => `${n} ${pluralizeRu(n, 'сообщение', 'сообщения', 'сообщений')}`,
     countDue: n => `${n} горит`,
+    // A phone's notification (68-push.js): the app's name is already on it,
+    // so the title says what happened instead of "School".
+    pushNewWork: (n, cls) => n === 1
+      ? (cls ? `Новое задание: ${cls}` : 'Новое задание')
+      : `${n} ${pluralizeRu(n, 'новое задание', 'новых задания', 'новых заданий')}${cls ? `: ${cls}` : ''}`,
+    pushNewPost: (n, cls) => n === 1
+      ? (cls ? `Новое сообщение: ${cls}` : 'Новое сообщение')
+      : `${n} ${pluralizeRu(n, 'новое сообщение', 'новых сообщения', 'новых сообщений')}${cls ? `: ${cls}` : ''}`,
+    pushNewCourse: n => n === 1 ? 'Открылся новый курс' : `${n} ${pluralizeRu(n, 'новый курс', 'новых курса', 'новых курсов')}`,
+    pushDueSoon: n => `${n} ${pluralizeRu(n, 'задание горит', 'задания горят', 'заданий горят')}`,
     // The sidebar down the left of the page
     navLabel: 'Разделы',
     navDashboard: 'Главная',
@@ -1699,6 +1709,12 @@ const DICTIONARIES = {
     countCourses: n => `${n} new ${n === 1 ? 'course' : 'courses'}`,
     countPosts: n => `${n} ${n === 1 ? 'post' : 'posts'}`,
     countDue: n => `${n} due`,
+    // A phone's notification (68-push.js): the app's name is already on it,
+    // so the title says what happened instead of "School".
+    pushNewWork: (n, cls) => (n === 1 ? 'New assignment' : `${n} new assignments`) + (cls ? ` from ${cls}` : ''),
+    pushNewPost: (n, cls) => (n === 1 ? 'New post' : `${n} new posts`) + (cls ? ` from ${cls}` : ''),
+    pushNewCourse: n => n === 1 ? 'New course' : `${n} new courses`,
+    pushDueSoon: n => `${n} due soon`,
     // The sidebar down the left of the page
     navLabel: 'Pages',
     navDashboard: 'Dashboard',
