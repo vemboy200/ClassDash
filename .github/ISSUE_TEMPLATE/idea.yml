@@ -1,0 +1,30 @@
+name: Idea
+description: Suggest something new, or a change to something that's there.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would it help with
+      description: The problem or the moment it's for, like "I miss work my teacher posts on Schoology" or "I want to see this week's grades on my phone".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How you picture it working. A rough description is fine.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Mac app
+        - Windows app
+        - iPhone app (ClassDash Companion)
+        - The page
+        - A new school platform
+        - Home API / Home Assistant
+        - AI
+        - Docs or website

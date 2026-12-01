@@ -1,0 +1,60 @@
+name: A school platform stopped working
+description: Classroom, Canvas, Edpuzzle, Aequitas Q or a calendar feed isn't read right any more.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        School platforms change their pages without warning, and that's the most common way ClassDash breaks. Each platform's page under [Services](https://class.clottie.com/docs/services.html) lists its known limitations, so check there first.
+
+        **Leave out personal details.** No teacher or classmate names, emails, class names, grades or tokens. "An assignment in my math class" is plenty.
+  - type: dropdown
+    id: service
+    attributes:
+      label: Which platform
+      options:
+        - Google Classroom
+        - Canvas
+        - Edpuzzle
+        - Aequitas Q (grades)
+        - Calendar feed
+        - A custom service
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What's wrong
+      options:
+        - Nothing comes in from it at all
+        - Some work is missing
+        - Work shows up wrong (due date, status, title…)
+        - It keeps asking me to sign in again
+        - Grades are missing or wrong
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Details
+      description: What you see in ClassDash compared with what the platform itself shows. When did it start? Quick check, Full check, or both?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ClassDash version
+      description: Settings → Advanced shows it.
+      placeholder: v3.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options:
+        - Mac
+        - Windows
+    validations:
+      required: true

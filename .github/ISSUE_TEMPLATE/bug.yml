@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in ClassDash doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Before you start, check [Troubleshooting](https://class.clottie.com/docs/troubleshooting.html) in case it's a known one.
+
+        **Leave out personal details.** Don't paste teacher or classmate names, emails, class names, grades, tokens, keys or your `settings.json` as is. Replace them with something like "Teacher A" or "Math". Crop or blur screenshots the same way.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      description: If you know them. "It happens every check" is useful too.
+      placeholder: |
+        1. Open Settings → Services
+        2. Click …
+        3. …
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Mac app
+        - Windows app
+        - iPhone app (ClassDash Companion)
+        - The page in a browser
+        - Home API / Home Assistant
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ClassDash version
+      description: Settings → Advanced shows it. For the iPhone app, the TestFlight build number too.
+      placeholder: v3.0.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 27.2 / Windows 11 / iOS 27.1
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error text
+      description: Error messages, the status cloud's text, or anything else that helps. Personal details removed, please.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Docs and troubleshooting
+    url: https://class.clottie.com/docs/troubleshooting.html
+    about: Setup, each platform's known limitations, and fixes for common problems.
+  - name: Home Assistant integration
+    url: https://github.com/vemboy200/ha-classdash/issues
+    about: Problems with the ClassDash integration in Home Assistant go to its own repo.
