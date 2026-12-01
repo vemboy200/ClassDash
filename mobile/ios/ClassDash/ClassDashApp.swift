@@ -14,6 +14,15 @@ struct ClassDashApp: App {
     @State private var booting = true
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // A chunky pixel chevron (the desktop sidebar fold's shape, on a
+        // coarser grid) instead of the system one, in every Back button. Settings is
+        // where pages get pushed.
+        let back = UIImage(named: "back")?.withRenderingMode(.alwaysTemplate)
+        UINavigationBar.appearance().backIndicatorImage = back
+        UINavigationBar.appearance().backIndicatorTransitionMaskImage = back
+    }
+
     var body: some Scene {
         WindowGroup {
             // The Clottie logo first (Boot.swift); the store syncs underneath it.

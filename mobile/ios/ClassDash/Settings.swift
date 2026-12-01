@@ -65,7 +65,8 @@ struct SettingsView: View {
                 Text(detail).font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1)
             }
             Spacer()
-            if chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.dim) }
+            // The Back chevron turned around, smaller: this row opens a page.
+            if chevron { Image("open").renderingMode(.template).interpolation(.none).foregroundStyle(Theme.dim) }
         }
         .pixelCard()
     }
