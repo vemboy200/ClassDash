@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000045 /* NotifyService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* NotifyService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000065 /* ClassLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000060 /* ClassLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -17,6 +18,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000050;
 			remoteInfo = NotifyService;
+		};
+		A10000000000000000000066 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000070;
+			remoteInfo = ClassLive;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -28,6 +36,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A10000000000000000000045 /* NotifyService.appex in Embed Foundation Extensions */,
+				A10000000000000000000065 /* ClassLive.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -42,11 +51,16 @@
 		A10000000000000000000002 /* ClassDash.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClassDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000011 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000060 /* ClassLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClassLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000061 /* ClassLive-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ClassLive-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000062 /* ClassLive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ClassLive.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000003 /* ClassDash */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ClassDash; sourceTree = "<group>"; };
 		A10000000000000000000044 /* NotifyService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotifyService; sourceTree = "<group>"; };
+		A10000000000000000000063 /* ClassLive */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ClassLive; sourceTree = "<group>"; };
+		A10000000000000000000064 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +72,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000053 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000073 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -76,7 +97,11 @@
 				A10000000000000000000041 /* NotifyService-Info.plist */,
 				A10000000000000000000043 /* NotifyService.entitlements */,
 				A10000000000000000000003 /* ClassDash */,
+				A10000000000000000000061 /* ClassLive-Info.plist */,
+				A10000000000000000000062 /* ClassLive.entitlements */,
 				A10000000000000000000044 /* NotifyService */,
+				A10000000000000000000063 /* ClassLive */,
+				A10000000000000000000064 /* Shared */,
 				A10000000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -86,6 +111,7 @@
 			children = (
 				A10000000000000000000002 /* ClassDash.app */,
 				A10000000000000000000040 /* NotifyService.appex */,
+				A10000000000000000000060 /* ClassLive.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -106,9 +132,11 @@
 			);
 			dependencies = (
 				A10000000000000000000048 /* PBXTargetDependency */,
+				A10000000000000000000067 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000003 /* ClassDash */,
+				A10000000000000000000064 /* Shared */,
 			);
 			name = ClassDash;
 			productName = ClassDash;
@@ -133,6 +161,27 @@
 			name = NotifyService;
 			productName = NotifyService;
 			productReference = A10000000000000000000040 /* NotifyService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000000070 /* ClassLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000071 /* Build configuration list for PBXNativeTarget "ClassLive" */;
+			buildPhases = (
+				A10000000000000000000072 /* Sources */,
+				A10000000000000000000073 /* Frameworks */,
+				A10000000000000000000074 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000063 /* ClassLive */,
+				A10000000000000000000064 /* Shared */,
+			);
+			name = ClassLive;
+			productName = ClassLive;
+			productReference = A10000000000000000000060 /* ClassLive.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -161,6 +210,7 @@
 			targets = (
 				A10000000000000000000001 /* ClassDash */,
 				A10000000000000000000050 /* NotifyService */,
+				A10000000000000000000070 /* ClassLive */,
 			);
 		};
 /* End PBXProject section */
@@ -174,6 +224,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000054 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000074 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -197,6 +254,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000072 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -204,6 +268,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000050 /* NotifyService */;
 			targetProxy = A10000000000000000000047 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000067 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000070 /* ClassLive */;
+			targetProxy = A10000000000000000000066 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -255,6 +324,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
 				MARKETING_VERSION = 3.0.0;
@@ -277,6 +347,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
 				MARKETING_VERSION = 3.0.0;
@@ -336,6 +407,56 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000075 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ClassLive.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ClassLive-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10000000000000000000076 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ClassLive.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ClassLive-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -362,6 +483,15 @@
 			buildConfigurations = (
 				A10000000000000000000055 /* Debug */,
 				A10000000000000000000056 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000071 /* Build configuration list for PBXNativeTarget "ClassLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000075 /* Debug */,
+				A10000000000000000000076 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

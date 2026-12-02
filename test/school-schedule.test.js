@@ -126,6 +126,16 @@ const view = api.HANDLERS['/api/schedule']({ ...api.gather(), now: new Date(2026
 ok('/api/schedule: today, the next school day, the heads-ups', view.type === 'oddEven' && view.today.date === '2026-10-09' && view.today.label === 'Odd' &&
   view.today.classes.map(c => c.period).join() === '1,3' && view.nextSchoolDay.date === '2026-10-13' && view.headsUps[0].kind === 'repeat' && view.headsUps[0].label === 'Odd',
   JSON.stringify(view));
+ok('bell times: a bad time, a bad period and an end before the start are refused',
+  actions.main('saveSchedule', b64({ bells: { 1: { start: '8:00', end: '08:50' } } })).ok === false &&
+  actions.main('saveSchedule', b64({ bells: { x: { start: '08:00', end: '08:50' } } })).ok === false &&
+  actions.main('saveSchedule', b64({ bells: { 1: { start: '09:00', end: '08:50' } } })).ok === false && !Object.keys(schedule.readSchedule().bells).length);
+ok('...good ones are saved', actions.main('saveSchedule', b64({ bells: { 1: { start: '08:00', end: '08:50' }, 3: { start: '10:00', end: '10:50' } } })).ok);
+{
+  const v = api.HANDLERS['/api/schedule']({ ...api.gather(), now: new Date(2026, 9, 9, 10) });
+  ok('/api/schedule gives each class its start and end', JSON.stringify(v.today.classes.map(c => [c.period, c.start, c.end])) === '[[1,"08:00","08:50"],[3,"10:00","10:50"]]',
+    JSON.stringify(v.today.classes));
+}
 ok('/api/status gives today\'s label', api.HANDLERS['/api/status']({ ...api.gather(), now: new Date(2026, 9, 14, 10) }).scheduleToday === 'Odd');
 
 // ── the page (drawn "now") ──
@@ -219,6 +229,21 @@ ok('/api/status gives today\'s label', api.HANDLERS['/api/status']({ ...api.gath
   const flippedCell = d.querySelector(`#calendar-view .calendar-day[data-date="${nextKey}"]`);
   ok('days in the month have their O/E in the corner, the flipped one marked', labels.length > 10 && [...labels].every(l => /^[OE]$/.test(l.textContent)) &&
     (nextKey.slice(0, 7) !== todayKey.slice(0, 7) || (flippedCell && flippedCell.classList.contains('day-flipped'))), String(labels.length));
+  {
+    const bellRows = [...d.querySelectorAll('#schedule-settings .schedule-bell')];
+    ok('Bell times: a row per period on the list, with what was saved', bellRows.map(r => r.getAttribute('data-period')).join() === '2,3,4,5' &&
+      bellRows[1].querySelector('.schedule-bell-start').value === '10:00', bellRows.map(r => r.getAttribute('data-period')).join());
+    const count = sent.length;
+    bellRows[0].querySelector('.schedule-bell-start').value = '09:00';
+    bellRows[0].querySelector('.schedule-bell-start').onchange();
+    ok('...half typed, nothing is saved yet', sent.length === count);
+    bellRows[0].querySelector('.schedule-bell-end').value = '09:50';
+    bellRows[0].querySelector('.schedule-bell-end').onchange();
+    const b = decoded(last()).bells;
+    ok('...both typed, saved, keeping period 1 (no longer on the list)', b && b[2].start === '09:00' && b[2].end === '09:50' && b[3].start === '10:00' && b[1] && b[1].start === '08:00',
+      JSON.stringify(b));
+    reply(last());
+  }
   const typeSelect = d.getElementById('schedule-settings').querySelector('select');
   typeSelect.value = 'ab'; typeSelect.onchange();
   ok('switching to A/B saves it', decoded(last()).type === 'ab');

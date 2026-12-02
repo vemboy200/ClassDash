@@ -11,6 +11,10 @@
 //     ab: { anchor: 'YYYY-MM-DD', anchorDay: 'A' | 'B', flipMode: 'day' | 'shift' },
 //     flips: ['YYYY-MM-DD', …],
 //     classes: [{ class, period, days: 'all' | 'A' | 'B' }],
+//     bells: { '1': { start: 'HH:MM', end: 'HH:MM' }, … }   when each period
+//            starts and ends (24-hour, the computer's time), every school day.
+//            For the iPhone's Live Activity: what class you're in and how
+//            long until the bell.
 //     notified: { 'flip:YYYY-MM-DD' | 'repeat:YYYY-MM-DD': iso },
 //     dismissed: { same keys: iso } }   heads-ups dismissed from the page's banner
 //
@@ -50,7 +54,7 @@ const other = day => (day === 'A' ? 'B' : 'A');
 const asDate = date => (typeof date === 'string' ? fromKey(date) : new Date(date.getFullYear(), date.getMonth(), date.getDate()));
 
 function emptySchedule() {
-  return { type: 'none', ab: { anchor: null, anchorDay: 'A', flipMode: 'day' }, flips: [], classes: [], notified: {}, dismissed: {} };
+  return { type: 'none', ab: { anchor: null, anchorDay: 'A', flipMode: 'day' }, flips: [], classes: [], bells: {}, notified: {}, dismissed: {} };
 }
 
 function readSchedule() {
@@ -66,6 +70,7 @@ function writeSchedule(sched) {
 }
 
 const validDate = v => typeof v === 'string' && DATE.test(v) && dayKey(fromKey(v)) === v;
+const validTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 /**
  * Saves what the page sends: any of { type, ab: {anchor, anchorDay,
@@ -98,6 +103,20 @@ function saveSchedule(choices = {}) {
     const order = c => (c.period === null ? 99 : c.period);
     sched.classes = list.map(c => ({ class: c.class.trim(), period: c.period, days: c.days }))
       .map((c, i) => [c, i]).sort((a, b) => order(a[0]) - order(b[0]) || a[1] - b[1]).map(([c]) => c);
+  }
+  if ('bells' in choices) {
+    // Replaces them all: { period: { start, end } }, start before end.
+    const bells = choices.bells;
+    if (!bells || typeof bells !== 'object' || Array.isArray(bells)) return { ok: false, why: 'bad bell times' };
+    const out = {};
+    for (const [period, b] of Object.entries(bells)) {
+      const n = Number(period);
+      if (!Number.isInteger(n) || n < 0 || n > 20 || String(n) !== period) return { ok: false, why: 'bad period for bell times' };
+      if (!b || !validTime(b.start) || !validTime(b.end)) return { ok: false, why: `period ${n}: times are HH:MM` };
+      if (b.start >= b.end) return { ok: false, why: `period ${n}: it has to start before it ends` };
+      out[period] = { start: b.start, end: b.end };
+    }
+    sched.bells = out;
   }
   writeSchedule(sched);
   return { ok: true };
@@ -318,7 +337,10 @@ function dayView(date, sched, cal) {
     schoolDay: isSchoolDay(asDate(date), cal),
     day: type ? type.day : null,
     flipped: type ? type.flipped : false,
-    classes: classesOn(date, sched, cal).map(c => ({ class: c.class, period: c.period })),
+    classes: classesOn(date, sched, cal).map(c => {
+      const bell = c.period !== null && c.period !== undefined && (sched.bells || {})[String(c.period)];
+      return { class: c.class, period: c.period, ...(bell ? { start: bell.start, end: bell.end } : {}) };
+    }),
   };
 }
 

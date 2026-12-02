@@ -1,0 +1,119 @@
+// The school day as a Live Activity: the class you're in and how long until
+// the bell, then the next one, on the Lock Screen and in the Dynamic Island.
+// Shared by the app (which starts and updates it) and ClassLive (which draws it).
+//
+// Bell times come from the computer (Settings → Schedule → Bell times,
+// /api/schedule). Class names and the work due in them never go through the
+// push relay: a Live Activity push can't be sealed, since iOS hands its
+// content straight to the Live Activity. So a pushed update only says which
+// period and when, and the names come from the DayPlan the app saved on this
+// phone at its last sync. One started from the app carries the names itself.
+
+import ActivityKit
+import Foundation
+import Security
+
+struct ClassDayAttributes: ActivityAttributes {
+    /// The school day, "YYYY-MM-DD".
+    var date: String
+
+    struct ContentState: Codable, Hashable {
+        /// The period now, or the next one while waiting for it (before
+        /// school, between classes).
+        var period: Int?
+        /// When that period starts and ends.
+        var start: Date
+        var end: Date
+        /// In it now; false while waiting for it to start.
+        var inClass: Bool
+        /// The one after it, if any.
+        var nextPeriod: Int?
+        var nextStart: Date?
+        /// Only when started on the phone, never pushed.
+        var name: String?
+        var nextName: String?
+        var due: [DayPlan.Due]?
+    }
+}
+
+/// What this phone knows about today's and the next school day's classes,
+/// saved where the Live Activity can read it.
+struct DayPlan: Codable, Equatable {
+    struct Due: Codable, Hashable {
+        var title: String
+        /// Days until it's due: 0 today, 1 tomorrow, negative overdue.
+        var days: Int?
+    }
+    struct Entry: Codable, Hashable {
+        var period: Int?
+        var name: String
+        /// "HH:MM", the computer's clock.
+        var start: String
+        var end: String
+        var due: [Due]
+    }
+    /// By date, "YYYY-MM-DD".
+    var days: [String: [Entry]]
+
+    func entry(on date: String, period: Int?) -> Entry? {
+        guard let period else { return nil }
+        return days[date]?.first { $0.period == period }
+    }
+
+    /// A date and an "HH:MM" as a moment, on this phone's clock.
+    static func moment(_ date: String, _ hm: String) -> Date? {
+        let d = date.split(separator: "-").compactMap { Int($0) }, t = hm.split(separator: ":").compactMap { Int($0) }
+        guard d.count == 3, t.count == 2 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: d[0], month: d[1], day: d[2], hour: t[0], minute: t[1]))
+    }
+
+    static func key(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// Where the day is at `now`: in a class, or waiting for the next one.
+    /// Nil once the last class is over, or on a day without bell times.
+    func state(on date: String, at now: Date, names: Bool) -> ClassDayAttributes.ContentState? {
+        let timed = (days[date] ?? []).compactMap { e -> (Entry, Date, Date)? in
+            guard let s = Self.moment(date, e.start), let f = Self.moment(date, e.end), s < f else { return nil }
+            return (e, s, f)
+        }.sorted { $0.1 < $1.1 }
+        guard let i = timed.firstIndex(where: { now < $0.2 }) else { return nil }
+        let (e, s, f) = timed[i]
+        let next = i + 1 < timed.count ? timed[i + 1] : nil
+        return .init(period: e.period, start: s, end: f, inClass: now >= s, nextPeriod: next?.0.period, nextStart: next?.1,
+                     name: names ? e.name : nil, nextName: names ? next?.0.name : nil, due: names ? e.due : nil)
+    }
+}
+
+/// The DayPlan in the keychain group the app shares with its extensions,
+/// readable after the first unlock (the Lock Screen draws it).
+enum PlanStore {
+    static let service = "ClassDash day plan"
+
+    static func save(_ plan: DayPlan) {
+        guard let data = try? JSONEncoder().encode(plan) else { return }
+        let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+        SecItemDelete(match as CFDictionary)
+        var add = match
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        if let g = Bundle.main.object(forInfoDictionaryKey: "ClassDashSharedKeychain") as? String, !g.hasPrefix(".") {
+            add[kSecAttrAccessGroup as String] = g
+        }
+        if SecItemAdd(add as CFDictionary, nil) != errSecSuccess {
+            // No shared group in this build (the simulator without a team).
+            add.removeValue(forKey: kSecAttrAccessGroup as String)
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+
+    static func load() -> DayPlan? {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var out: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return try? JSONDecoder().decode(DayPlan.self, from: data)
+    }
+}

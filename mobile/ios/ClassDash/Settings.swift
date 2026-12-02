@@ -16,6 +16,7 @@ struct SettingsView: View {
                 SectionTitle(text: "This phone")
                 NavigationLink { ConnectionPage() } label: { row("server", "Connection", connectionLine) }
                 NavigationLink { NotificationsPage() } label: { row("bell", "Notifications", notificationsLine) }
+                NavigationLink { LiveActivityPage() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
                 NavigationLink {
                     Page { BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
                 } label: { row("display", "Display", "Follows the phone") }

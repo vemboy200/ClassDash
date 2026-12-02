@@ -4031,10 +4031,13 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
   .grades-hidden .grade-mark::after { content: '•••'; color: var(--dim); letter-spacing: 2px; }
   .schedule-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin: 0 0 10px; }
   .schedule-day.flipped b { color: var(--new); }
-  .schedule-classes, .schedule-flips { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .schedule-classes, .schedule-flips, .schedule-bells { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .schedule-class { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; align-self: stretch; }
   .schedule-class .schedule-period, .schedule-class .schedule-class-name { width: 100%; box-sizing: border-box; min-width: 0; }
   .schedule-class select { min-width: 0; }
+  .schedule-bell { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; align-self: stretch; font-size: 13px; }
+  .schedule-bell-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .schedule-bell input { width: auto; color-scheme: light dark; }
   .schedule-flip, .schedule-flip-add { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   .schedule-flip-add input { width: auto; color-scheme: light dark; }
   .schedule-banner { display: flex; flex-direction: column; gap: 4px; }
@@ -4522,6 +4525,7 @@ const WORDS = ${JSON.stringify({
   scheduleFlipModes: { day: t('scheduleFlipModeDay'), shift: t('scheduleFlipModeShift') },
   scheduleClasses: t('scheduleClasses'), schedulePeriod: t('schedulePeriod'), scheduleEveryDay: t('scheduleEveryDay'),
   scheduleAddClass: t('scheduleAddClass'), scheduleRemove: t('scheduleRemove'),
+  scheduleBells: t('scheduleBells'), scheduleBellsHint: t('scheduleBellsHint'), scheduleBellsNoPeriods: t('scheduleBellsNoPeriods'),
   scheduleFlips: t('scheduleFlips'), scheduleFlipsHint: t('scheduleFlipsHint'), scheduleAddFlip: t('scheduleAddFlip'),
   scheduleOdd: t('scheduleOdd'), scheduleEven: t('scheduleEven'), scheduleOddShort: t('scheduleOddShort'), scheduleEvenShort: t('scheduleEvenShort'),
   scheduleToday: t('scheduleToday'), scheduleFlipped: t('scheduleFlipped'), scheduleNothing: t('scheduleNothing'),
@@ -7553,6 +7557,7 @@ function renderScheduleSettings() {
   }
   classes.appendChild(buttons);
   box.appendChild(classes);
+  box.appendChild(scheduleBellRows(saved));
   if (!scheduleRotates()) return;
 
   // Flipped days: added by date, upcoming ones listed with Remove.
@@ -7580,6 +7585,49 @@ function renderScheduleSettings() {
   adder.appendChild(addFlip);
   flips.appendChild(adder);
   box.appendChild(flips);
+}
+
+// Bell times: when each period on the class list starts and ends, the same
+// every school day. Saved once a row has both times; emptying both removes
+// it. Bells for periods no longer on the list are kept, in case it comes back.
+function scheduleBellRows(saved) {
+  var bells = calendarElement('div', 'schedule-bells');
+  bells.appendChild(calendarElement('div', 'calendar-pages-title', WORDS.scheduleBells));
+  bells.appendChild(calendarElement('span', 'field-hint', WORDS.scheduleBellsHint));
+  var byPeriod = {};
+  saved.classes.forEach(function (c) {
+    if (c.period === null || c.period === undefined) return;
+    (byPeriod[c.period] = byPeriod[c.period] || []).push(c.class);
+  });
+  var periods = Object.keys(byPeriod).map(Number).sort(function (a, b) { return a - b; });
+  if (!periods.length) { bells.appendChild(calendarElement('span', 'field-hint', WORDS.scheduleBellsNoPeriods)); return bells; }
+  var have = saved.bells || {};
+  var save = function () {
+    var out = {};
+    Object.keys(have).forEach(function (p) { if (!byPeriod[p]) out[p] = have[p]; });
+    var rows = bells.querySelectorAll('.schedule-bell');
+    for (var i = 0; i < rows.length; i++) {
+      var start = rows[i].querySelector('.schedule-bell-start').value, end = rows[i].querySelector('.schedule-bell-end').value;
+      if (start && end) out[rows[i].getAttribute('data-period')] = { start: start, end: end };
+      else if (start || end) return; // half typed: wait for the other one
+    }
+    saveSchedule({ bells: out });
+  };
+  periods.forEach(function (p) {
+    var row = calendarElement('div', 'schedule-bell');
+    row.setAttribute('data-period', String(p));
+    row.appendChild(calendarElement('span', 'schedule-bell-name', WORDS.schedulePeriod + ' ' + p + ' · ' + byPeriod[p].join(' / ')));
+    ['start', 'end'].forEach(function (which, i) {
+      if (i) row.appendChild(calendarElement('span', '', '–'));
+      var input = document.createElement('input');
+      input.type = 'time'; input.className = 'schedule-bell-' + which;
+      input.value = have[p] ? have[p][which] : '';
+      input.onchange = save;
+      row.appendChild(input);
+    });
+    bells.appendChild(row);
+  });
+  return bells;
 }
 
 function renderSchedule() {

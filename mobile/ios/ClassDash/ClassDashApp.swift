@@ -38,6 +38,9 @@ struct ClassDashApp: App {
         .onChange(of: phase) {
             if phase == .active {
                 store.forgetRoute()
+                // The Live Activity moves on to the class that's on now, even
+                // before (or without) a sync.
+                Task { await LiveDay.shared.update() }
                 Task { await store.sync(); await Push.shared.refresh(store: store) }
                 store.listen()
             }

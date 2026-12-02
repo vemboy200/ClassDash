@@ -144,7 +144,8 @@ struct APIGradeDetail: Codable {
 
 struct APISchedule: Codable {
     struct Day: Codable {
-        struct Entry: Codable { var `class`: String?; var period: Loose? }
+        /// start and end: "HH:MM" from Settings → Schedule → Bell times, when typed in.
+        struct Entry: Codable { var `class`: String?; var period: Loose?; var start: String?; var end: String? }
         var date: String?
         var schoolDay: Bool?
         var day: Loose?
@@ -794,6 +795,7 @@ final class Store {
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
             try? JSONEncoder().encode(s).write(to: Self.copyURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            LiveDay.shared.synced(s)
         }
     }
 
