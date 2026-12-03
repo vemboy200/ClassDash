@@ -127,7 +127,7 @@ footer p { margin: 0 0 6px; max-width: 640px; }
   .hero { padding-top: 48px; }
 }
 @media (max-width: 520px) {
-  .wrap { padding: 0 16px; }
+  .wrap { padding-left: 16px; padding-right: 16px; }
   header.top .wrap { gap: 12px; }
   .brand img { width: 120px; height: 24px; }
   nav.links { gap: 14px; font-size: 14px; }
