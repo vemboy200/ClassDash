@@ -186,8 +186,10 @@
       el.setAttribute('aria-hidden', pos === 'center' ? 'false' : 'true');
     });
     caption.textContent = slides[at].dataset.caption;
-    thumb.style.width = (100 / slides.length) + '%';
-    thumb.style.left = (100 * at / slides.length) + '%';
+    // The thumb spans the track's outer edge, 6px of border on each side,
+    // like its top: -6px does vertically.
+    thumb.style.width = `calc((100% + 12px) / ${slides.length})`;
+    thumb.style.left = `calc((100% + 12px) * ${at} / ${slides.length} - 6px)`;
     fit();
   }
   // On a phone each frame hugs its picture, and the stage is as tall as the
