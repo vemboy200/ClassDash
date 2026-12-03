@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
-<link rel="stylesheet" href="frames.css?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="frames.css?v=7">
+<link rel="stylesheet" href="style.css?v=7">
 <script>
 // Phones and tablets get their own "Get it" section: ClassDash itself runs
 // on a Mac or Windows computer, so a download there would go nowhere.
@@ -188,7 +188,15 @@
     caption.textContent = slides[at].dataset.caption;
     thumb.style.width = (100 / slides.length) + '%';
     thumb.style.left = (100 * at / slides.length) + '%';
+    fit();
   }
+  // On a phone each frame hugs its picture, and the stage is as tall as the
+  // tallest one, so the arrows below stay put while the pictures change.
+  const narrow = matchMedia('(max-width: 760px)');
+  function fit() { stage.style.height = narrow.matches ? Math.max(...slides.map(el => el.offsetHeight)) + 'px' : ''; }
+  narrow.addEventListener('change', fit);
+  addEventListener('resize', fit);
+  slides.forEach(el => el.querySelector('img').addEventListener('load', fit));
   document.getElementById('flow-prev').onclick = () => show(at - 1);
   document.getElementById('flow-next').onclick = () => show(at + 1);
   slides.forEach(el => el.addEventListener('click', () => {
