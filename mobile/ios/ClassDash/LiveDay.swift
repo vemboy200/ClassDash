@@ -69,12 +69,14 @@ final class LiveDay {
         else if let s = store.snapshot { plan = Self.plan(from: s); sample = nil }
         else { problem = "Sync with your computer first."; return }
         let today = DayPlan.key(.now)
-        guard let state = plan.state(on: today, at: .now, names: true) else {
+        guard var state = plan.state(on: today, at: .now, names: true) else {
             problem = (plan.days[today] ?? []).isEmpty
                 ? "No classes with bell times today. Add bell times on your computer: Settings → Schedule → Bell times."
                 : "Today's classes are over."
             return
         }
+        state.minutesOnly = Self.minutesOnly
+        state.branded = Self.branded
         await stop()
         do {
             _ = try Activity.request(attributes: ClassDayAttributes(date: today),
@@ -90,13 +92,25 @@ final class LiveDay {
         for activity in Activity<ClassDayAttributes>.activities {
             guard let plan = plan ?? sample ?? PlanStore.load() else { continue }
             let use = sample ?? plan
-            if let state = use.state(on: activity.attributes.date, at: .now, names: true) {
+            if var state = use.state(on: activity.attributes.date, at: .now, names: true) {
+                state.minutesOnly = Self.minutesOnly
+                state.branded = Self.branded
                 await activity.update(.init(state: state, staleDate: state.inClass ? state.end : state.start))
             } else {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
     }
+
+    /// Count in minutes while an hour or more is left, 65:00 rather than
+    /// 1:05:00 (on by default: the wider clock pushes the status icons out
+    /// of the way of the Dynamic Island).
+    static let minutesOnlyKey = "liveActivityMinutesOnly"
+    static var minutesOnly: Bool { UserDefaults.standard.object(forKey: minutesOnlyKey) as? Bool ?? true }
+
+    /// The ClassDash icon in place of the clock, and on the Lock Screen (off by default).
+    static let brandedKey = "liveActivityBranding"
+    static var branded: Bool { UserDefaults.standard.bool(forKey: brandedKey) }
 
     func stop() async {
         for activity in Activity<ClassDayAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -107,6 +121,8 @@ struct LiveActivityPage: View {
     @Environment(Store.self) private var store
     @State private var live = LiveDay.shared
     @State private var tick = 0
+    @AppStorage(LiveDay.minutesOnlyKey) private var minutesOnly = true
+    @AppStorage(LiveDay.brandedKey) private var branded = false
 
     var body: some View {
         Page {
@@ -120,6 +136,26 @@ struct LiveActivityPage: View {
                 if live.running {
                     Button("Stop") { Task { await live.stop(); tick += 1 } }.buttonStyle(PixelButtonStyle())
                 }
+                Toggle(isOn: $minutesOnly) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Count in minutes over an hour").font(.system(size: 15, weight: .semibold))
+                        Text("Shows 65:00 instead of 1:05:00, so the Dynamic Island stays narrow.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    }
+                }
+                .tint(Theme.new)
+                .pixelCard()
+                .onChange(of: minutesOnly) { Task { await live.update() } }
+                Toggle(isOn: $branded) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add branding").font(.system(size: 15, weight: .semibold))
+                        Text("The ClassDash icon in place of the clock in the Dynamic Island, and in the top left on the Lock Screen.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    }
+                }
+                .tint(Theme.new)
+                .pixelCard()
+                .onChange(of: branded) { Task { await live.update() } }
                 if let p = live.problem {
                     Text(p).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.hot)
                 }

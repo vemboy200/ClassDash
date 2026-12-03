@@ -33,6 +33,10 @@ struct ClassDayAttributes: ActivityAttributes {
         var name: String?
         var nextName: String?
         var due: [DayPlan.Due]?
+        /// The phone's "count in minutes over an hour" setting.
+        var minutesOnly: Bool?
+        /// The phone's "add branding" setting: the ClassDash icon in place of the clock.
+        var branded: Bool?
     }
 }
 

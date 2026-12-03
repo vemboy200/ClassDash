@@ -40,13 +40,38 @@ func dueWord(_ days: Int?) -> String {
     }
 }
 
+/// The clock, or with "add branding" on, the ClassDash icon (without its
+/// cyan tile).
+struct Mark: View {
+    let s: ClassDayAttributes.ContentState
+    let size: CGFloat
+    var body: some View {
+        if s.branded == true {
+            Image("brand").interpolation(.none).resizable().frame(width: size, height: size)
+        } else {
+            Image("schedule").renderingMode(.template).interpolation(.none).resizable().frame(width: size, height: size)
+                .foregroundStyle(Theme.new)
+        }
+    }
+}
+
 /// Counting down to the bell (or to the start, while waiting).
+/// A timer text fills all the width it's offered, so it gets a fixed
+/// width: wider while an hour or more is left (1:05:00), since the view is
+/// only redrawn when the activity is updated.
 struct Countdown: View {
     let s: ClassDayAttributes.ContentState
+    let short: CGFloat, long: CGFloat
     var body: some View {
         let to = s.inClass ? s.end : s.start
-        Text(timerInterval: min(Date.now, to)...to, countsDown: true)
-            .monospacedDigit()
+        // Wider for 1:05:00, or for 100:00 and up when counting in minutes.
+        let wide = to.timeIntervalSinceNow >= (s.minutesOnly == true ? 6000 : 3600)
+        // In minutes, 92:00 rather than 1:32:00, keeps it as narrow as 59:59.
+        // (A live clock can't drop just the seconds: without them iOS
+        // writes "1 hour, 32 minutes".)
+        Text(timerInterval: min(Date.now, to)...to, countsDown: true, showsHours: s.minutesOnly != true)
+            .monospacedDigit().lineLimit(1)
+            .frame(width: wide ? long : short, alignment: .trailing)
     }
 }
 
@@ -60,22 +85,25 @@ struct ClassDayLive: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
-                        Image("schedule").renderingMode(.template).interpolation(.none).resizable().frame(width: 20, height: 20)
-                            .foregroundStyle(Theme.new)
+                        Mark(s: s, size: 20)
                         if let p = s.period { Text("P\(p)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.new) }
                     }
+                    .fixedSize()
+                    .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s).font(.system(size: 17, weight: .heavy)).frame(maxWidth: 70, alignment: .trailing)
+                    Countdown(s: s, short: 56, long: 76).font(.system(size: 17, weight: .heavy))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(s.inClass ? shown.title : "Next: \(shown.title)").font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(s.inClass ? shown.title : "Next: \(shown.title)").font(.system(size: 15, weight: .semibold))
+                        .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         if s.inClass { ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(Theme.new) }
                         if let d = shown.due.first {
-                            Text("Due \(dueWord(d.days)): \(d.title)").font(.system(size: 12)).lineLimit(1)
+                            Text(d.days.map { $0 < 0 } == true ? "Overdue: \(d.title)" : "Due \(dueWord(d.days)): \(d.title)").font(.system(size: 12)).lineLimit(1)
                         } else if let n = shown.next, s.inClass {
                             Text("Then \(n)").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -84,15 +112,13 @@ struct ClassDayLive: Widget {
                 }
             } compactLeading: {
                 HStack(spacing: 3) {
-                    Image("schedule").renderingMode(.template).interpolation(.none).resizable().frame(width: 16, height: 16)
-                    if let p = s.period { Text("\(p)").font(.system(size: 13, weight: .heavy)) }
+                    Mark(s: s, size: 16)
+                    if let p = s.period { Text("\(p)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.new) }
                 }
-                .foregroundStyle(Theme.new)
             } compactTrailing: {
-                Countdown(s: s).font(.system(size: 13, weight: .heavy)).frame(maxWidth: 46)
+                Countdown(s: s, short: 42, long: 58).font(.system(size: 13, weight: .heavy))
             } minimal: {
-                Image("schedule").renderingMode(.template).interpolation(.none).resizable().frame(width: 16, height: 16)
-                    .foregroundStyle(Theme.new)
+                Mark(s: s, size: 16)
             }
         }
     }
@@ -122,17 +148,20 @@ struct LockScreen: View {
         let shown = Shown(date, s)
         let c = Palette(scheme)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .top) {
+                if s.branded == true {
+                    Image("brand").interpolation(.none).resizable().frame(width: 30, height: 30)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(s.inClass ? (s.period.map { "PERIOD \($0)" } ?? "NOW") : "NEXT UP")
+                    let label = s.inClass ? (s.period.map { "PERIOD \($0)" } ?? "NOW") : "NEXT UP"
+                    Text(s.branded == true ? "CLASSDASH - \(label)" : label)
                         .font(.system(size: 11, weight: .heavy)).foregroundStyle(c.accent)
-                    Text(shown.title).font(.system(size: 18, weight: .bold)).foregroundStyle(c.text).lineLimit(1)
+                    Text(shown.title).font(.system(size: 18, weight: .bold)).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.85)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(s.inClass ? "BELL IN" : "STARTS IN").font(.system(size: 11, weight: .heavy)).foregroundStyle(c.dim)
-                    Countdown(s: s).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
-                        .multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
+                    Countdown(s: s, short: 70, long: 96).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
                 }
             }
             if s.inClass {
