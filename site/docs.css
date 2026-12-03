@@ -37,7 +37,7 @@ nav.links { align-items: center; }
 .secs ul a { display: block; padding: 4px 8px; color: var(--new); }
 .secs ul li.sub a { padding-left: 22px; font-size: 14px; }
 .secs ul a[aria-current] { color: var(--text); font-weight: 700; box-shadow: inset 4px 0 0 var(--new); }
-.side-nav a:hover { text-decoration: underline; }
+@media (hover: hover) { .side-nav a:hover { text-decoration: underline; } }
 .side-toggle { display: none; }
 
 /* Info box (services and AIs), like an HA integration page's */
@@ -66,13 +66,13 @@ nav.links { align-items: center; }
 .info-row { display: flex; gap: 6px; align-items: flex-start; }
 .info-row .pxi { margin-top: 1px; color: var(--text); }
 .info-links a { display: inline-flex; gap: 6px; align-items: flex-start; text-decoration: none; }
-.info-links a:hover span { text-decoration: underline; }
+@media (hover: hover) { .info-links a:hover span { text-decoration: underline; } }
 .info-links .pxi { margin-top: 1px; }
 .info-title { display: flex; align-items: center; gap: 6px; }
 .owners { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .doc .owners { padding: 0; }
 .owners a { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
-.owners a:hover span { text-decoration: underline; }
+@media (hover: hover) { .owners a:hover span { text-decoration: underline; } }
 .owners img { width: 36px; height: 36px; border: 3px solid var(--ink); background: var(--card); }
 .owners-box .info-title { margin-top: 0 !important; color: var(--text); }
 
@@ -80,14 +80,14 @@ nav.links { align-items: center; }
 .toc ul { list-style: none; padding: 0; margin: 0; font-size: 14px; }
 .toc li a { display: block; padding: 3px 0 3px 10px; color: var(--dim); text-decoration: none; border-left: 2px solid var(--line); }
 .toc li.l3 a { padding-left: 22px; font-size: 13px; }
-.toc li a:hover { color: var(--text); }
+@media (hover: hover) { .toc li a:hover { color: var(--text); } }
 .toc li a.active { color: var(--new); border-left-color: var(--new); font-weight: 700; }
 
 /* The page */
 .doc { min-width: 0; max-width: 820px; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--dim); margin-bottom: 8px; }
 .crumbs a { color: var(--dim); text-decoration: none; }
-.crumbs a:hover { color: var(--text); text-decoration: underline; }
+@media (hover: hover) { .crumbs a:hover { color: var(--text); text-decoration: underline; } }
 .crumbs span { font-size: 10px; }
 .doc h1 { font-size: clamp(34px, 5vw, 52px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; margin: 0 0 20px; }
 .doc .lede { font-size: 20px; line-height: 1.6; margin: 0 0 28px; }
@@ -96,7 +96,8 @@ nav.links { align-items: center; }
 .doc h4 { font-size: 17px; margin: 24px 0 6px; }
 .doc :is(h1, h2, h3, h4) { position: relative; scroll-margin-top: 84px; }
 .doc .anchor { position: absolute; left: -24px; padding-right: 8px; color: var(--dim); text-decoration: none; opacity: 0; font-weight: 400; }
-.doc :is(h2, h3, h4):hover .anchor, .doc .anchor:focus { opacity: 1; }
+.doc .anchor:focus { opacity: 1; }
+@media (hover: hover) { .doc :is(h2, h3, h4):hover .anchor { opacity: 1; } }
 .doc p, .doc li { line-height: 1.7; overflow-wrap: anywhere; }
 .doc a { color: var(--new); }
 .doc ul, .doc ol { padding-left: 24px; }
@@ -135,7 +136,7 @@ nav.links { align-items: center; }
 .hub { margin-top: 44px; }
 .hub h2 { margin: 0 0 14px; }
 .hub h2 a { display: inline-flex; align-items: center; gap: 14px; color: var(--new); text-decoration: none; }
-.hub h2 a:hover .hub-arrow { transform: translateX(4px); }
+@media (hover: hover) { .hub h2 a:hover .hub-arrow { transform: translateX(4px); } }
 .hub-badge { display: inline-flex; padding: 6px; border-width: 6px; color: var(--text); }
 .hub-badge .icon-img { width: 32px; height: 32px; }
 .hub-arrow { font-size: 16px; transition: transform .15s; }
@@ -143,11 +144,11 @@ nav.links { align-items: center; }
 /* auto-fit: two or three pages share the whole row instead of leaving empty columns */
 .hub-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
 .hub-link { font-weight: 700; font-size: 17px; text-decoration: none; }
-.hub-link:hover { text-decoration: underline; }
+@media (hover: hover) { .hub-link:hover { text-decoration: underline; } }
 .hub-item p { margin: 4px 0 0; color: var(--dim); font-size: 14px; line-height: 1.5; }
 .hub-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 40%), 1fr)); gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--line); }
 .doc a.hub-sub { display: flex; align-items: center; gap: 10px; border-width: 6px; padding: 4px 8px; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; }
-.doc a.hub-sub:hover span { text-decoration: underline; }
+@media (hover: hover) { .doc a.hub-sub:hover span { text-decoration: underline; } }
 .hub-sub img { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 .hub-sub .icon { width: 24px; height: 24px; -webkit-mask-size: 24px 24px; mask-size: 24px 24px; }
 
@@ -160,7 +161,8 @@ dialog.search::backdrop { background: rgba(0, 0, 0, .45); }
 .search-results { list-style: none; margin: 10px 0 0; padding: 0; max-height: calc(min(640px, 100vh - 80px) - 80px); overflow-y: auto; background: var(--bg); }
 .search-results:empty { display: none; }
 .search-results a { display: block; padding: 10px 14px; text-decoration: none; color: var(--text); border-bottom: 2px solid var(--line); }
-.search-results a:hover, .search-results a.sel { background: var(--card); box-shadow: inset 4px 0 0 var(--new); }
+.search-results a.sel { background: var(--card); box-shadow: inset 4px 0 0 var(--new); }
+@media (hover: hover) { .search-results a:hover { background: var(--card); box-shadow: inset 4px 0 0 var(--new); } }
 .search-results b { display: block; }
 .search-results .where { font-size: 13px; color: var(--new); }
 .search-results .snip { display: block; font-size: 14px; color: var(--dim); margin-top: 2px; }

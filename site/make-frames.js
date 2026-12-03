@@ -21,14 +21,18 @@ function sprite(size, edge, fill) {
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${W}' shape-rendering='crispEdges'>${body}</svg>`)}")`;
 }
 const geo = s => { const n = CORNERS[s].length * CELL; return `border-style:solid;border-radius:0;background:transparent;border-image-slice:${n} fill;border-image-width:${n}px;border-image-repeat:stretch;`; };
+// Hover looks sit behind (hover: hover): on a touch screen a tap leaves
+// :hover stuck on, so a tapped button would stay hollow.
 const themed = t => `
 .tile{border-image-source:${sprite('large', t.ink, t.card)}}
-a.tile:hover{border-image-source:${sprite('large', t.new, t.card)}}
 .tile.warn{border-image-source:${sprite('large', t.ink, t.warnbg)}}
 .btn{border-image-source:${sprite('medium', t.ink, t.card)}}
-.btn:hover{border-image-source:${sprite('medium', t.new, t.card)}}
 .btn.primary{border-image-source:${sprite('medium', t.ink, t.new)}}
+@media (hover: hover){
+a.tile:hover{border-image-source:${sprite('large', t.new, t.card)}}
+.btn:hover{border-image-source:${sprite('medium', t.new, t.card)}}
 .btn.primary:hover{border-image-source:${sprite('medium', t.ink, t.card)}}
+}
 .pill{border-image-source:${sprite('pill', t.ink, t.line)}}
 .track{border-image-source:${sprite('pill', t.ink, t.bg)}}
 .thumb{border-image-source:${sprite('pill', t.ink, t.new)}}`;
