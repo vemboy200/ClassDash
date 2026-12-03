@@ -113,6 +113,11 @@ nav.links { align-items: center; }
 .doc .alert { border-width: 12px; padding: 6px 12px; margin: 20px 0; }
 .doc .alert p { margin: 6px 0; font-size: 15px; }
 .doc .alert .alert-title { font-weight: 800; margin-bottom: 2px; }
+/* The pixel warning sign (38 rows with its clear border) at a whole number
+   of screen pixels per pixel, or its edges come out uneven: 1 per pixel on a
+   3x phone (about HA's icon size), and on a 2x screen. */
+.doc .alert-icon { height: 19px; width: auto; vertical-align: -4px; margin-right: 5px; }
+@media (min-resolution: 2.5dppx) { .doc .alert-icon { height: calc(38px / 3); vertical-align: -2px; } }
 .doc .alert.warn .alert-title { color: var(--warn); }
 
 .doc .table-wrap { overflow-x: auto; margin: 16px 0; }

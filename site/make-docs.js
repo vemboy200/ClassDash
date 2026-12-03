@@ -141,7 +141,12 @@ function markdown(rel) {
         if (!m) return `<blockquote>\n${body}</blockquote>\n`;
         const kind = m[1];
         const rest = body.slice(m[0].length).replace(/^<\/p>\s*/, '');
-        return `<div class="tile alert${kind === 'WARNING' || kind === 'CAUTION' ? ' warn' : ''}"><p class="alert-title">${ALERTS[kind]}</p>\n<p>${rest}</div>\n`.replace('<p><p>', '<p>');
+        const warn = kind === 'WARNING' || kind === 'CAUTION';
+        // Warnings get the app's own pixel warning sign (src/icons/warning-icon.png,
+        // its blank bottom rows trimmed and a 1px clear border added, so rounding
+        // on the screen only ever shaves off clear pixels), as tall as the title like HA's docs.
+        const sign = warn ? `<img class="px alert-icon" src="${ICON_ROOT}img/icons/warning-sign.png" alt="">` : '';
+        return `<div class="tile alert${warn ? ' warn' : ''}"><p class="alert-title">${sign}${ALERTS[kind]}</p>\n<p>${rest}</div>\n`.replace('<p><p>', '<p>');
       },
       link({ href, title, tokens }) {
         const text = this.parser.parseInline(tokens);
