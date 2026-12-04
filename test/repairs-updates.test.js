@@ -22,9 +22,9 @@ ok(r.length === 0, 'a failure that isn\'t yours to fix (the site broke) isn\'t a
 r = repairs(`{ settings: { gradesProvider: 'q' }, status: {}, grades: { rejected: true, newPassword: true, why: 'Q said so', triedAt: '${AT}' } }`);
 ok(r.length === 1 && r[0].kind === 'qNewPassword' && r[0].open === 'svc-q' && r[0].said === 'Q said so', 'Q wanting a new password (saved as rejected too, the way a real check saves it) is that, not "turned down", with Q\'s words: ' + JSON.stringify(r));
 r = repairs(`{ status: { canvas: { status: 'fallback', at: '${AT}', detail: "Fallback: the API (access token) didn't work (Canvas refused the access token (expired or deleted?) — make a new one), so Google sign-in was used instead" } } }`);
-ok(r.length === 1 && r[0].kind === 'canvasToken' && r[0].severity === 'warning' && r[0].open === 'svc-canvas', 'a refused Canvas token the sign-in covered for: a warning: ' + JSON.stringify(r));
+ok(r.length === 1 && r[0].kind === 'canvasToken' && r[0].severity === 'warning' && r[0].open === 'svc-canvas' && r[0].by.length === 0, 'a refused Canvas token the sign-in covered for: a warning that stops nothing: ' + JSON.stringify(r));
 r = repairs(`{ status: { canvas: { status: 'problem', detail: 'Canvas refused the access token (expired or deleted?)' } } }`);
-ok(r.length === 1 && r[0].severity === 'error', 'and with nothing covering for it: an error');
+ok(r.length === 1 && r[0].severity === 'error' && r[0].by.join() === 'Canvas', 'and with nothing covering for it: an error that stops Canvas');
 
 // ── On the page ──
 fs.writeFileSync(path.join(proj, 'check-status.json'), JSON.stringify({
