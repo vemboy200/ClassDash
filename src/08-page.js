@@ -491,6 +491,19 @@ function syncIndicator() {
   return `<button type="button" class="check-status sync-status" id="sync-status" data-state="${escapeHtml(status.state)}" title="${escapeHtml(title)}" onclick="openSyncSettings()"><span class="nav-icon pixel-icon ${connected ? 'icon-line' : 'icon-line-broken'}" aria-hidden="true"></span><span class="reload-label">${escapeHtml(text)}</span></button>`;
 }
 
+/** While a follower is copying what changed on the computer it follows (after
+ *  connecting, until the first copy is done): what's shown is its own copy,
+ *  which may be behind. The sidebar says Syncing… too, but it's easy to miss. */
+function syncingBanner() {
+  const status = require('./58-sync.js').readStatus();
+  if (!status || status.state !== 'syncing') return '';
+  const when = status.lastSync
+    ? new Date(status.lastSync).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '';
+  const text = t(when ? 'syncingBanner' : 'syncingBannerFirst').split('{name}').join(status.name).split('{when}').join(when);
+  return `  <div class="warn syncing-banner"><span>${escapeHtml(text)}</span></div>`;
+}
+
 /** The other computer asking this one to follow it. */
 function syncOfferBanner() {
   const proposal = require('./58-sync.js').readProposal();
@@ -2706,7 +2719,7 @@ function setupAndSignInBanners() {
   }
   const noInternetBanner = !noInternet ? '' : `  <div class="warn no-internet-banner"><span>${escapeHtml(lastCopy ? t('noInternet').split('{when}').join(lastCopy) : t('noInternetNoCopy'))}</span></div>`;
 
-  return noInternetBanner + setupBanner + syncOfferBanner();
+  return noInternetBanner + syncingBanner() + setupBanner + syncOfferBanner();
 }
 
 /** The banners under them: a setting waiting for a check, schedule heads-ups. */

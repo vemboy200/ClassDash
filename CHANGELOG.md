@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Syncing banner:** while a computer that follows another is catching up after connecting, a banner at the top says it's syncing and that what you see may be out of date until it's done, with when it last synced. It goes away once the copy is finished. Before, only the sidebar's small "Syncing…" said so.
 - **iPhone: notifications from a laptop on school Wi-Fi:** the notification relay no longer refuses phones when many students' laptops share one school network. It used to allow 300 an hour from one network address in total, which a school's Wi-Fi could use up at a single bell; each phone still has its own limit of 30 an hour.
 - **Canvas token repair wording:** when Canvas refuses the access token but the Google sign-in still carries the check, the repair no longer says "stops Canvas", since Canvas keeps working.
 - **AI icon is a sparkle:** the AI row in Settings (and everywhere else AI has an icon) shows a pixel sparkle instead of a pixel Claude Code mascot, since the AI can be any of the supported ones.
