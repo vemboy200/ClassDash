@@ -61,12 +61,14 @@ struct Mark: View {
 }
 
 /// Counting down to the bell (or to the start, while waiting).
-/// A timer text fills all the width it's offered, so it gets a fixed
-/// width: wider while an hour or more is left (1:05:00), since the view is
-/// only redrawn when the activity is updated.
+/// A timer text fills all the width it's offered, so in the Dynamic Island
+/// it gets a fixed width: wider while an hour or more is left (1:05:00),
+/// since the view is only redrawn when the activity is updated. The lock
+/// screen has room, so it passes no widths and lines the digits up on the
+/// right edge under its label instead (a fixed width there moved them off it).
 struct Countdown: View {
     let s: ClassDayAttributes.ContentState
-    let short: CGFloat, long: CGFloat
+    var short: CGFloat? = nil, long: CGFloat? = nil
     var body: some View {
         let to = s.inClass ? s.end : s.start
         // Wider for 1:05:00, or for 100:00 and up when counting in minutes.
@@ -187,7 +189,8 @@ struct LockScreen: View {
                         Text("Tap").font(.system(size: 22, weight: .heavy)).foregroundStyle(c.hot)
                     } else {
                         Text(s.inClass ? "BELL IN" : "STARTS IN").font(.system(size: 11, weight: .heavy)).foregroundStyle(c.dim)
-                        Countdown(s: s, short: 70, long: 96).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
+                        Countdown(s: s).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
+                            .multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
                     }
                 }
             }
