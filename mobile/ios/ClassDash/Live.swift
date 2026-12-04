@@ -632,6 +632,7 @@ final class Store {
         listen()
         // So the computer can start the Live Activity before the first class.
         await LiveDay.shared.sendSettings()
+        await Push.shared.paired(store: self)
     }
 
     /// Saves (or with nil, removes) the address for away from home, once it

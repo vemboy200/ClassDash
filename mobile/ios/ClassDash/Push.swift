@@ -142,12 +142,27 @@ final class Push {
     }
 
     /// Forgetting the computer: it's told to stop (if it can be reached), and
-    /// the key goes, so a new pairing starts with a new one.
+    /// the key goes, so a new pairing starts with a new one. Whether they were
+    /// on is kept, so pairing again (often the same computer, to fix the
+    /// connection) turns them back on instead of leaving them quietly off.
     func forget() {
+        UserDefaults.standard.set(on, forKey: Self.onAgainKey)
         on = false
         refreshed = false
         save()
         SealKey.remove()
+    }
+
+    private static let onAgainKey = "notificationsOnAgain"
+
+    /// Just paired: on again if they were on before the last Forget. iOS
+    /// already said yes once, so there's no prompt; if it's been turned off
+    /// in the phone's Settings since, the Notifications page says so.
+    func paired(store: Store) async {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: Self.onAgainKey) else { return }
+        d.removeObject(forKey: Self.onAgainKey)
+        await setOn(true, store: store)
     }
 }
 

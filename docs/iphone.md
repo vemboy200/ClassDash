@@ -56,7 +56,7 @@ Sign-in trouble and schedule heads-ups stay on the computer.
 
 They come from your computer, so it has to be on, with ClassDash running and online. Your computer seals each one with a key your phone made and only the two of them have, and sends it through ClassDash's push relay to Apple, which delivers it to your phone; the phone opens it there. The relay and Apple see that a notification went to your phone, but not what it says. More in [Your data](data-handling.md#the-iphone-and-ipad-app).
 
-Turning notifications off, **Forget this computer**, or removing the phone under Settings → API → Devices on your computer stops them.
+Turning notifications off, **Forget this computer**, or removing the phone under Settings → API → Devices on your computer stops them. After **Forget this computer**, they come back on by themselves when you pair again, if they were on before.
 
 ## Live Activity
 
