@@ -42,6 +42,8 @@ A wrong code or key from another device counts toward a limit of 10 a minute per
 
 A paired phone turns its notifications on with `POST /api/push` and `{"token": "<hex push token>", "key": "<32 bytes, base64>", "sandbox": false, "kinds": ["new", "due", "grades"]}`, and off with `{"off": true}`; `GET /api/push` answers `{"on", "kinds"}`. Only a paired device's own key can do this (403 for the access key), and it's kept with that device, so removing the device ends it. Settings → API's device list says which devices have notifications on, never their token or key.
 
+A paired iPhone's Live Activity (`src/69-live-activity.js`) works the same way: `POST /api/live` with any of `{"startToken": "<hex push-to-start token>", "activity": {"date": "YYYY-MM-DD", "token": "<hex>"}, "sandbox": false, "auto": true, "lead": 30, "minutesOnly": true, "branded": false}`, or `{"off": true}`; `GET /api/live` answers `{"on", "auto", "lead", "startToken", "running"}` (whether there's a start token, never the token). Every 20 seconds the computer starts it `lead` minutes before the first class with bell times (when `auto`), updates it at each bell and ends it after the last class, through the relay's `/v1/live` with only period numbers and Unix-second times.
+
 When a check shows a notification on the computer, the same title, subtitle and text go to each phone that wants that kind, sealed with its key (AES-256-GCM: 12-byte nonce, ciphertext, 16-byte tag, base64, which is CryptoKit's `SealedBox` combined layout), through the push relay (`relay/push-relay.js`, at `https://sussynotifications.clottie.com/v1/push`; `CLASSDASH_PUSH_RELAY` points elsewhere). If Apple says the token is gone, the computer forgets that phone's notifications.
 
 ## Sync between two computers

@@ -414,6 +414,10 @@ private final class Once: @unchecked Sendable {
 final class Store {
     enum Mode: String { case none, demo, live }
 
+    /// The one store: the app's screens, and LiveDay when iOS wakes the app
+    /// in the background to hand over a Live Activity's token.
+    static let shared = Store()
+
     var mode: Mode
     var pairing: Pairing?
     var snapshot: Snapshot?
@@ -587,6 +591,15 @@ final class Store {
         _ = try await client(p, key, try await findRoute()).post("/api/push", json: json, as: Answer.self)
     }
 
+    /// The Live Activity's tokens and settings, to the computer
+    /// (src/69-live-activity.js). LiveDay.swift calls it.
+    func setLive(_ body: [String: Any]) async throws {
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { throw LinkError.http(401, "Not paired.") }
+        struct Answer: Decodable { var on: Bool }
+        let json = try JSONSerialization.data(withJSONObject: body)
+        _ = try await client(p, key, try await findRoute()).post("/api/live", json: json, as: Answer.self)
+    }
+
     func useDemo() { setMode(.demo) }
 
     private func setMode(_ m: Mode) {
@@ -617,6 +630,8 @@ final class Store {
         setMode(.live)
         await sync()
         listen()
+        // So the computer can start the Live Activity before the first class.
+        await LiveDay.shared.sendSettings()
     }
 
     /// Saves (or with nil, removes) the address for away from home, once it
@@ -655,6 +670,13 @@ final class Store {
             let off = (try? JSONSerialization.data(withJSONObject: ["off": true])) ?? Data()
             struct Answer: Decodable {}
             Task { _ = try? await c.post("/api/push", json: off, as: Answer.self) }
+        }
+        // Nor start the Live Activity here.
+        if mode == .live, let p = pairing, let key = KeyStore.load() {
+            let c = client(p, key, route ?? p.url)
+            let off = (try? JSONSerialization.data(withJSONObject: ["off": true])) ?? Data()
+            struct Answer: Decodable {}
+            Task { _ = try? await c.post("/api/live", json: off, as: Answer.self) }
         }
         Push.shared.forget()
         stopListening()

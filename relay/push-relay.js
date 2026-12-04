@@ -21,6 +21,11 @@
  *     200 {ok:true}
  *     400 bad request, 410 the phone's token is no longer valid (forget it),
  *     413 too big, 429 too many, 502 Apple said something else
+ *   POST /v1/live  {"token": "<hex>", "sandbox": false, "event": "start" |
+ *                  "update" | "end", "date": "YYYY-MM-DD", "state": {…}}
+ *                  the school day's Live Activity (livePayload): numbers
+ *                  only, no names, built into Apple's payload here.
+ *                  Same answers as /v1/push.
  *   GET /health    200 ok
  *   GET /stats     the counts: total and per day (UTC), by outcome. Only
  *                  from the home network: through the Cloudflare tunnel
@@ -98,12 +103,17 @@ function session(env) {
 
 /** Sends one notification. Resolves {status, reason}. */
 function toApple({ token, sandbox, data }) {
-  const payload = JSON.stringify({
+  return sendApple(token, sandbox, 'alert', TOPIC, {
     // What shows if the phone can't open the box (the extension failed or
     // ran out of time). The extension replaces both.
     aps: { alert: { title: 'ClassDash', body: 'Something new. Open ClassDash to see it.' }, sound: 'default', 'mutable-content': 1 },
     e: data,
   });
+}
+
+/** Sends one payload to a token. Resolves {status, reason}. */
+function sendApple(token, sandbox, pushType, topic, body) {
+  const payload = JSON.stringify(body);
   return new Promise(resolve => {
     let req;
     try {
@@ -111,8 +121,8 @@ function toApple({ token, sandbox, data }) {
         ':method': 'POST',
         ':path': `/3/device/${token}`,
         authorization: `bearer ${bearer()}`,
-        'apns-topic': TOPIC,
-        'apns-push-type': 'alert',
+        'apns-topic': topic,
+        'apns-push-type': pushType,
         'apns-priority': '10',
         'content-type': 'application/json',
       });
@@ -132,6 +142,56 @@ function toApple({ token, sandbox, data }) {
     req.on('error', e => resolve({ status: 0, reason: e.message }));
     req.end(payload);
   });
+}
+
+// ---- the school day's Live Activity ----
+//
+// Its content goes to the phone as it is (iOS hands it straight to the Live
+// Activity, so it can't be sealed). So this builds it from numbers only:
+// which period, and when. Class names never come through here; the phone
+// fills them in from what it saved at its last sync.
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const period = v => v === null || v === undefined || (Number.isInteger(v) && v >= 0 && v <= 99);
+// Unix seconds, within a day or two of now.
+const when = (v, now) => Number.isInteger(v) && Math.abs(v - now / 1000) < 2 * 86400;
+
+/** The Live Activity's state from a request, checked: only the fields the
+ *  app's ClassDayAttributes.ContentState has, and none of them text. */
+function liveState(s, now = Date.now()) {
+  if (!s || typeof s !== 'object') return null;
+  if (!period(s.period) || !period(s.nextPeriod)) return null;
+  if (!when(s.start, now) || !when(s.end, now) || s.start >= s.end) return null;
+  if (s.nextStart !== undefined && s.nextStart !== null && !when(s.nextStart, now)) return null;
+  for (const k of ['inClass', 'minutesOnly', 'branded']) if (s[k] !== undefined && typeof s[k] !== 'boolean') return null;
+  const out = { start: s.start, end: s.end, inClass: s.inClass === true };
+  if (s.period !== undefined && s.period !== null) out.period = s.period;
+  if (s.nextPeriod !== undefined && s.nextPeriod !== null) out.nextPeriod = s.nextPeriod;
+  if (s.nextStart) out.nextStart = s.nextStart;
+  if (s.minutesOnly !== undefined) out.minutesOnly = s.minutesOnly;
+  if (s.branded !== undefined) out.branded = s.branded;
+  return out;
+}
+
+/** The payload Apple wants for a Live Activity event, or null if the
+ *  request doesn't make one:
+ *    start   {date, state}  starts one (the token is the app's push-to-start token)
+ *    update  {state}        moves it on (the token is the activity's own)
+ *    end     {state}        ends it, gone from the Lock Screen right away */
+function livePayload(body, now = Date.now()) {
+  const timestamp = Math.floor(now / 1000);
+  const state = liveState(body.state, now);
+  if (!state) return null;
+  // An end needs its final state too: without one, Apple took it and the
+  // phone kept the activity (seen in the simulator).
+  if (body.event === 'end') return { aps: { timestamp, event: 'end', 'content-state': state, 'dismissal-date': timestamp } };
+  const aps = { timestamp, event: body.event, 'content-state': state, 'stale-date': state.inClass ? state.end : state.start };
+  if (body.event === 'update') return { aps };
+  if (body.event !== 'start' || !DAY.test(String(body.date))) return null;
+  // Apple wants an alert with a start; it shows on a paired watch, and the
+  // Lock Screen lights up with the activity rather than a banner.
+  return { aps: { ...aps, 'attributes-type': 'ClassDayAttributes', attributes: { date: body.date },
+    alert: { title: 'ClassDash', body: state.inClass ? 'Class is on.' : 'Your next class is coming up.' } } };
 }
 
 // ---- rate limits: counts per hour, in memory only ----
@@ -236,7 +296,7 @@ async function handle(req, res) {
       days,
     });
   }
-  if (req.url !== '/v1/push') return reply(res, 404, { error: 'not found' });
+  if (req.url !== '/v1/push' && req.url !== '/v1/live') return reply(res, 404, { error: 'not found' });
   if (req.method !== 'POST') return reply(res, 405, { error: 'POST only' });
 
   let raw = '';
@@ -248,7 +308,9 @@ async function handle(req, res) {
   try { body = JSON.parse(raw); } catch { return reply(res, 400, { error: 'not JSON' }); }
   const token = String(body.token || '');
   const data = String(body.data || '');
-  if (!/^[0-9a-f]{64,200}$/i.test(token)) { count('refused'); return reply(res, 400, { error: 'bad token' }); }
+  // Up to 512: a Live Activity's push-to-start token is longer than a device's.
+  if (!/^[0-9a-f]{64,512}$/i.test(token)) { count('refused'); return reply(res, 400, { error: 'bad token' }); }
+  if (req.url === '/v1/live') return live(req, res, body, token);
   if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) { count('refused'); return reply(res, 400, { error: 'bad data' }); }
   if (data.length > MAX_DATA) { count('refused'); return reply(res, 413, { error: 'too big' }); }
 
@@ -258,8 +320,26 @@ async function handle(req, res) {
   }
 
   const sent = await toApple({ token, sandbox: body.sandbox === true, data });
+  return answer(res, sent, { bytes: Buffer.byteLength(data), sandbox: body.sandbox === true, token });
+}
+
+/** POST /v1/live {token, sandbox, event, date?, state?}: a Live Activity
+ *  start, update or end (livePayload). */
+async function live(req, res, body, token) {
+  const payload = livePayload(body);
+  if (!payload) { count('refused'); return reply(res, 400, { error: 'bad live activity' }); }
+  if (!allow('a:' + address(req), PER_ADDRESS_HOUR) || !allow('t:' + token, PER_TOKEN_HOUR)) {
+    count('limited');
+    return reply(res, 429, { error: 'too many' });
+  }
+  const sent = await sendApple(token, body.sandbox === true, 'liveactivity', `${TOPIC}.push-type.liveactivity`, payload);
+  return answer(res, sent, { bytes: Buffer.byteLength(JSON.stringify(payload)), sandbox: body.sandbox === true, token });
+}
+
+/** Replies with how Apple's answer went, and counts it. */
+function answer(res, sent, what) {
   if (sent.status === 200) {
-    count('sent', { bytes: Buffer.byteLength(data), sandbox: body.sandbox === true, token });
+    count('sent', what);
     return reply(res, 200, { ok: true });
   }
   // The app was deleted, or the token is from another environment: the
@@ -285,4 +365,4 @@ if (require.main === module) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveStats(); process.exit(0); });
 }
 
-module.exports = { handle, bearer, allow, count };
+module.exports = { handle, bearer, allow, count, livePayload };

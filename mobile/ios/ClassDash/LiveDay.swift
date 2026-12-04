@@ -1,8 +1,14 @@
 // The school day on the Lock Screen (Shared/ClassDay.swift draws it in
 // ClassLive): after each sync the phone saves today's and the next school
 // day's classes, bell times and work due, and keeps a running Live
-// Activity up to date. For now it's started from Settings → Live Activity;
-// the computer starting it each morning and moving it on at each bell comes next.
+// Activity up to date.
+//
+// The computer starts it a set time before the first class (30 minutes by
+// default) and moves it on at each bell (src/69-live-activity.js), with
+// pushes through the relay: iOS only lets a push start one while the app is
+// closed. So this hands the computer the push-to-start token, each running
+// one's own token, and the settings. It can also be started from Settings →
+// Live Activity.
 
 import ActivityKit
 import Foundation
@@ -17,6 +23,66 @@ final class LiveDay {
     var running: Bool { !Activity<ClassDayAttributes>.activities.isEmpty }
     /// Set when sample data is shown, so the activity can be tried without a computer.
     private var sample: DayPlan?
+    private var watching = false
+    private var startToken: String?
+    /// The activities whose tokens are being watched.
+    private var watched: Set<String> = []
+
+    #if DEBUG
+    // Built from Xcode: Apple's test push service.
+    private static let sandbox = true
+    #else
+    private static let sandbox = false
+    #endif
+
+    private static func hex(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
+
+    /// From launch on (also a launch in the background): the tokens iOS
+    /// hands over go to the computer.
+    func watch() {
+        guard !watching else { return }
+        watching = true
+        Task {
+            for await token in Activity<ClassDayAttributes>.pushToStartTokenUpdates {
+                startToken = Self.hex(token)
+                await sendSettings()
+            }
+        }
+        Task {
+            for await activity in Activity<ClassDayAttributes>.activityUpdates { follow(activity) }
+        }
+        for activity in Activity<ClassDayAttributes>.activities { follow(activity) }
+    }
+
+    private func follow(_ activity: Activity<ClassDayAttributes>) {
+        guard !watched.contains(activity.id) else { return }
+        watched.insert(activity.id)
+        Task {
+            for await token in activity.pushTokenUpdates {
+                try? await Store.shared.setLive(["activity": ["date": activity.attributes.date, "token": Self.hex(token)], "sandbox": Self.sandbox])
+            }
+        }
+    }
+
+    private var pending: Task<Void, Never>?
+    /// For the minutes stepper: sent once it's been still for a second, so
+    /// stepping 30 → 10 doesn't start it on the way past 25.
+    func sendSettingsSoon() {
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await sendSettings() }
+        }
+    }
+
+    /// The settings (and the push-to-start token, once iOS has given one) to
+    /// the computer. Quietly: it's sent again on the next launch.
+    func sendSettings() async {
+        guard Store.shared.mode == .live else { return }
+        var body: [String: Any] = ["auto": Self.auto, "lead": Self.lead, "minutesOnly": Self.minutesOnly, "branded": Self.branded, "sandbox": Self.sandbox]
+        if let startToken { body["startToken"] = startToken }
+        try? await Store.shared.setLive(body)
+    }
 
     /// After a sync: what the Live Activity reads, and the running one moved on.
     func synced(_ s: Snapshot) {
@@ -81,7 +147,9 @@ final class LiveDay {
         do {
             _ = try Activity.request(attributes: ClassDayAttributes(date: today),
                                      content: .init(state: state, staleDate: state.inClass ? state.end : state.start),
-                                     pushType: nil)
+                                     // Its own token goes to the computer (watch), which moves
+                                     // it on at each bell. Not with sample data: no computer.
+                                     pushType: store.isDemo ? nil : .token)
         } catch {
             problem = "Couldn't start it: \(error.localizedDescription)"
         }
@@ -112,6 +180,14 @@ final class LiveDay {
     static let brandedKey = "liveActivityBranding"
     static var branded: Bool { UserDefaults.standard.bool(forKey: brandedKey) }
 
+    /// Started by the computer before the first class (on by default).
+    static let autoKey = "liveActivityAuto"
+    static var auto: Bool { UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true }
+
+    /// How many minutes before the first class.
+    static let leadKey = "liveActivityLead"
+    static var lead: Int { UserDefaults.standard.object(forKey: leadKey) as? Int ?? 30 }
+
     func stop() async {
         for activity in Activity<ClassDayAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
     }
@@ -123,6 +199,8 @@ struct LiveActivityPage: View {
     @State private var tick = 0
     @AppStorage(LiveDay.minutesOnlyKey) private var minutesOnly = true
     @AppStorage(LiveDay.brandedKey) private var branded = false
+    @AppStorage(LiveDay.autoKey) private var auto = true
+    @AppStorage(LiveDay.leadKey) private var lead = 30
 
     var body: some View {
         Page {
@@ -131,6 +209,29 @@ struct LiveActivityPage: View {
             if store.mode == .none {
                 EmptyCard(text: "Connect to your computer first, or try sample data.")
             } else {
+                if !store.isDemo {
+                    Toggle(isOn: $auto) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Start on its own").font(.system(size: 15, weight: .semibold))
+                            Text("Your computer starts it before your first class, moves it on at each bell and ends it after the last one. Until then nothing shows.")
+                                .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                        }
+                    }
+                    .tint(Theme.new)
+                    .pixelCard()
+                    .onChange(of: auto) { Task { await live.sendSettings() } }
+                    if auto {
+                        Stepper(value: $lead, in: 5...120, step: 5) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(lead) minutes before").font(.system(size: 15, weight: .semibold))
+                                Text("How long before the first class it shows up.")
+                                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                            }
+                        }
+                        .pixelCard()
+                        .onChange(of: lead) { live.sendSettingsSoon() }
+                    }
+                }
                 Button(live.running ? "Restart today's" : "Show today's") { Task { await live.start(store: store); tick += 1 } }
                     .buttonStyle(PixelButtonStyle())
                 if live.running {
@@ -145,7 +246,7 @@ struct LiveActivityPage: View {
                 }
                 .tint(Theme.new)
                 .pixelCard()
-                .onChange(of: minutesOnly) { Task { await live.update() } }
+                .onChange(of: minutesOnly) { Task { await live.update(); await live.sendSettings() } }
                 Toggle(isOn: $branded) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Add branding").font(.system(size: 15, weight: .semibold))
@@ -155,13 +256,13 @@ struct LiveActivityPage: View {
                 }
                 .tint(Theme.new)
                 .pixelCard()
-                .onChange(of: branded) { Task { await live.update() } }
+                .onChange(of: branded) { Task { await live.update(); await live.sendSettings() } }
                 if let p = live.problem {
                     Text(p).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.hot)
                 }
                 Text(store.isDemo
                      ? "With sample data it shows a made-up day."
-                     : "Bell times come from your computer: Settings → Schedule → Bell times. For now it moves on to the next class when you open the app; your computer starting it each morning and moving it on at the bell is coming.")
+                     : "Bell times come from your computer: Settings → Schedule → Bell times. Your computer has to be on (or wake up) to start it and move it on. The pushes go through ClassDash's push relay and Apple with only period numbers and times; class names stay on this phone.")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
         }

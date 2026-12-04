@@ -7,7 +7,8 @@
 // push relay: a Live Activity push can't be sealed, since iOS hands its
 // content straight to the Live Activity. So a pushed update only says which
 // period and when, and the names come from the DayPlan the app saved on this
-// phone at its last sync. One started from the app carries the names itself.
+// phone at its last sync. One started from the app carries the names itself
+// until the first bell's push.
 
 import ActivityKit
 import Foundation
@@ -37,6 +38,52 @@ struct ClassDayAttributes: ActivityAttributes {
         var minutesOnly: Bool?
         /// The phone's "add branding" setting: the ClassDash icon in place of the clock.
         var branded: Bool?
+
+        init(period: Int?, start: Date, end: Date, inClass: Bool, nextPeriod: Int?, nextStart: Date?,
+             name: String? = nil, nextName: String? = nil, due: [DayPlan.Due]? = nil, minutesOnly: Bool? = nil, branded: Bool? = nil) {
+            self.period = period; self.start = start; self.end = end; self.inClass = inClass
+            self.nextPeriod = nextPeriod; self.nextStart = nextStart
+            self.name = name; self.nextName = nextName; self.due = due; self.minutesOnly = minutesOnly; self.branded = branded
+        }
+
+        // The times as Unix seconds, written out here rather than left to
+        // the decoder: a pushed one comes from the computer
+        // (src/69-live-activity.js), and how ActivityKit's own decoder reads a
+        // Date isn't something Apple documents.
+        enum CodingKeys: String, CodingKey { case period, start, end, inClass, nextPeriod, nextStart, name, nextName, due, minutesOnly, branded }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let at = { (k: CodingKeys) throws -> Date? in try c.decodeIfPresent(Double.self, forKey: k).map { Date(timeIntervalSince1970: $0) } }
+            period = try c.decodeIfPresent(Int.self, forKey: .period)
+            guard let s = try at(.start), let e = try at(.end) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "no start or end"))
+            }
+            start = s; end = e
+            inClass = try c.decodeIfPresent(Bool.self, forKey: .inClass) ?? false
+            nextPeriod = try c.decodeIfPresent(Int.self, forKey: .nextPeriod)
+            nextStart = try at(.nextStart)
+            name = try c.decodeIfPresent(String.self, forKey: .name)
+            nextName = try c.decodeIfPresent(String.self, forKey: .nextName)
+            due = try c.decodeIfPresent([DayPlan.Due].self, forKey: .due)
+            minutesOnly = try c.decodeIfPresent(Bool.self, forKey: .minutesOnly)
+            branded = try c.decodeIfPresent(Bool.self, forKey: .branded)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encodeIfPresent(period, forKey: .period)
+            try c.encode(start.timeIntervalSince1970, forKey: .start)
+            try c.encode(end.timeIntervalSince1970, forKey: .end)
+            try c.encode(inClass, forKey: .inClass)
+            try c.encodeIfPresent(nextPeriod, forKey: .nextPeriod)
+            try c.encodeIfPresent(nextStart?.timeIntervalSince1970, forKey: .nextStart)
+            try c.encodeIfPresent(name, forKey: .name)
+            try c.encodeIfPresent(nextName, forKey: .nextName)
+            try c.encodeIfPresent(due, forKey: .due)
+            try c.encodeIfPresent(minutesOnly, forKey: .minutesOnly)
+            try c.encodeIfPresent(branded, forKey: .branded)
+        }
     }
 }
 

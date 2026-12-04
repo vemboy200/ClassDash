@@ -391,6 +391,25 @@ function pushDevices() {
     .map(({ id, name, push }) => ({ id, name, push }));
 }
 
+/** Saves (or with null, removes) a device's Live Activity record
+ *  (69-live-activity.js): its tokens, its settings and what was last sent.
+ *  With a function, that's called with the current record (or null) and
+ *  what it returns is saved, in one read and write. */
+function setDeviceLive(id, live) {
+  const list = readDevices();
+  const found = list.find(d => d.id === id);
+  if (!found) return false;
+  const next = typeof live === 'function' ? live(found.live || null) : live;
+  if (next) found.live = next; else delete found.live;
+  writeDevices(list);
+  return true;
+}
+
+/** The devices with a Live Activity record. */
+function liveDevices() {
+  return readDevices().filter(d => d.live && typeof d.live === 'object').map(({ id, name, live }) => ({ id, name, live }));
+}
+
 /** The paired device a key belongs to, or null. */
 function deviceFor(given) {
   if (!given) return null;
@@ -496,7 +515,7 @@ module.exports = {
   COOKIE_NAME, isToken, isAuthorized, isServerRunning, readPid, writePid, clearPid, givenToken,
   DEVICES_FILE, PAIRING_FILE, PAIR_MINUTES, PAIR_TRIES, listDevices, makePairingCode, cancelPairingCode,
   pairingStatus, redeemPairingCode, revokeDevice, deviceFor, looksLikePairingCode, cleanName,
-  setDevicePush, pushDevices,
+  setDevicePush, pushDevices, setDeviceLive, liveDevices,
 };
 
 // `node 23-api-security.js --app-key`: the app key on stdout, for the

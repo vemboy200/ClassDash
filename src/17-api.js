@@ -1727,6 +1727,24 @@ function start() {
       }).catch(e => respond(400, { error: e.message }));
     }
 
+    // A paired iPhone's Live Activity (69-live-activity.js): its push
+    // tokens and settings. GET says what this computer has.
+    if (urlPath === '/api/live') {
+      const device = deviceFor(givenToken(req));
+      if (!device) return respond(403, { error: 'only a paired device has a Live Activity' });
+      const live = require('./69-live-activity.js');
+      if (req.method === 'GET') return respond(200, live.view(device.live || null));
+      if (req.method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
+        return respond(405, { error: 'GET or POST' });
+      }
+      return readJsonBody(req).then(body => {
+        const answer = live.register(device.id, body);
+        if (answer.error) return respond(400, { error: answer.error });
+        respond(200, answer);
+      }).catch(e => respond(400, { error: e.message }));
+    }
+
     if (urlPath === '/api/action') {
       if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST');
@@ -1963,6 +1981,9 @@ function start() {
     setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS).unref();
     setInterval(sendPing, PING_INTERVAL_MS).unref();
     setInterval(sendSyncPing, SYNC_PING_INTERVAL_MS).unref();
+    // Paired iPhones' Live Activity: started before the first class, moved
+    // on at each bell (69-live-activity.js).
+    require('./69-live-activity.js').startTicking();
     // Following another computer, if this one's been set to (58-sync.js).
     syncFollow.startFollowing({
       applied: () => { notifierActions.redrawCards(); pushDash(); broadcastIfChanged(); },

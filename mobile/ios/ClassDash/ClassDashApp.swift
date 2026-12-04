@@ -11,7 +11,7 @@ import SwiftUI
 @main
 struct ClassDashApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var store = Store()
+    @State private var store = Store.shared
     @State private var booting = true
     @Environment(\.scenePhase) private var phase
 
@@ -41,7 +41,7 @@ struct ClassDashApp: App {
                 // The Live Activity moves on to the class that's on now, even
                 // before (or without) a sync.
                 Task { await LiveDay.shared.update() }
-                Task { await store.sync(); await Push.shared.refresh(store: store) }
+                Task { await store.sync(); await Push.shared.refresh(store: store); await LiveDay.shared.sendSettings() }
                 store.listen()
             }
             else if phase == .background { store.stopListening() }

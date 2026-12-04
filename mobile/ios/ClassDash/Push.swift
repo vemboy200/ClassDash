@@ -203,6 +203,9 @@ enum SealKey {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Also on a launch in the background: iOS wakes the app when the
+        // computer starts the Live Activity, for its token.
+        Task { @MainActor in LiveDay.shared.watch() }
         return true
     }
 

@@ -58,11 +58,11 @@ const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n
 
 /** POSTs one sealed notification to the relay. Resolves the status (0 when
  *  it couldn't be reached). */
-function post(body) {
+function post(body, url = RELAY) {
   return new Promise(resolve => {
     const json = JSON.stringify(body);
     // http only for a test's stand-in relay on this computer.
-    const req = require(RELAY.startsWith('http:') ? 'http' : 'https').request(RELAY, {
+    const req = require(url.startsWith('http:') ? 'http' : 'https').request(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(json) },
       timeout: 15000,
@@ -92,4 +92,4 @@ async function send(kind, { title, subtitle, body }) {
   return results.filter(Boolean).length;
 }
 
-module.exports = { KINDS, RELAY, cleanRegistration, seal, open, send };
+module.exports = { KINDS, RELAY, cleanRegistration, seal, open, send, post };

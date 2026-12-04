@@ -39,6 +39,7 @@ The phone then picks whichever works: home first, the away address when home doe
 - **Schedule:** your class schedule and school calendar from ClassDash.
 - **Pull down to sync.** While the app is open, changes on your computer show up within a moment by themselves.
 - **Settings → Notifications:** see below.
+- **Settings → Live Activity:** see below.
 - **Settings → Display:** the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
@@ -57,9 +58,17 @@ They come from your computer, so it has to be on, with ClassDash running and onl
 
 Turning notifications off, **Forget this computer**, or removing the phone under Settings → API → Devices on your computer stops them.
 
+## Live Activity
+
+The class you're in on the Lock Screen and in the Dynamic Island: a countdown to the bell, a progress bar, up to two things due in that class, and what's next. It needs bell times on your computer (Settings → Schedule → Bell times).
+
+With **Start on its own** (on unless you turn it off), your computer starts it a set time before your first class, 30 minutes unless you change it, moves it on at each bell, and ends it after the last class. Before then nothing shows, and on a day without school it doesn't start. If you swipe it away it stays away until the next school day. Your computer has to be on (or wake up) for this: one that was asleep starts it when it wakes, if classes aren't over. **Show today's** starts it by hand at any time.
+
+The pushes go through ClassDash's push relay and Apple like notifications do, but a Live Activity's push can't be sealed (iOS hands it straight to the Live Activity), so they carry only period numbers and bell times. Class names and work due stay on your phone, which fills them in from its last sync.
+
 ## Not built yet
 
-- Widgets and the Lock Screen.
+- Widgets.
 - Changing your computer's settings from the phone.
 - The workspace.
 
