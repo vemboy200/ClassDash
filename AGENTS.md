@@ -2,7 +2,7 @@
 
 This file is for AI tools working on ClassDash (Claude Code, Codex, Cursor, Copilot and the like). People should read [CONTRIBUTING.md](CONTRIBUTING.md), which explains how and why things are built. This file is the short list of rules and commands, with links into CONTRIBUTING.md for the detail, so the two don't drift apart.
 
-CONTRIBUTING.md links to the user docs on the website (class.clottie.com/docs/). Read those in the repo instead: the website is built from the Markdown in `docs/`, so `class.clottie.com/docs/api.html#some-section` is `docs/api.md`, same heading. The files there match the code you're working on, while the website only updates when it's redeployed.
+CONTRIBUTING.md links to the user docs on the website (class.clottie.com/docs/). Read those in the repo instead: the website is built from the Markdown in `docs/`, so `class.clottie.com/docs/api.html#some-section` is `docs/api.md`, same heading. The files there match the code you're working on, while the website shows `main`.
 
 ## The checkout may be someone's real ClassDash
 
@@ -24,7 +24,7 @@ npm test              # the whole suite, one line per file
 npm test -- canvas    # only test files whose name contains "canvas"
 ```
 
-Building, signing and releases are in [Building from source](CONTRIBUTING.md#building-from-source). The iPhone app is in `mobile/ios/` (SwiftUI, Xcode). The website is `site/`, and its docs pages are generated from `docs/` by `site/make-docs.js`.
+Building, signing and releases are in [Building from source](CONTRIBUTING.md#building-from-source). The iPhone app is in `mobile/ios/` (SwiftUI, Xcode). The website is `site/`, and its docs pages are generated from `docs/` by `site/make-docs.js`. The website updates itself within about 5 minutes of a change reaching `main`, so whatever is merged there goes live: landing page, images and docs.
 
 ## Tests
 
