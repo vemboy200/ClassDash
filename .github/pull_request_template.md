@@ -33,6 +33,7 @@
 - [ ] There is no commented-out code <!-- Code switched off by commenting it out. Comments that explain the code are welcome. -->
 - [ ] A line under **Unreleased** in CHANGELOG.md if people using ClassDash will notice it
 - [ ] Docs updated if it changes how something works
+- [ ] Commits are signed off (`git commit -s`) and I agree to license this under MIT (see "Sending a change" in CONTRIBUTING.md)
 - [ ] No personal details in code, tests, screenshots or this description (real teacher or classmate names, emails, class names, grades, tokens)
 
 ## Development and testing

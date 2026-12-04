@@ -4,6 +4,16 @@ This is the technical companion to [README.md](README.md) and the [docs](docs/) 
 
 ---
 
+## Sending a change: sign-off and license
+
+ClassDash is released under the GNU AGPL v3.0 or later (see [LICENSE](LICENSE)). Two things apply to every pull request:
+
+**Sign off your commits.** Commit with `git commit -s`. It adds a line like `Signed-off-by: Your Name <you@example.com>` to the commit message, which means you agree to the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or otherwise have the right to submit it, and you're contributing it under the license below. Forgot? `git commit --amend -s` fixes the last commit, `git rebase --signoff main` fixes all of them.
+
+**Your contribution is licensed under the MIT License.** By submitting a pull request, you license your contribution to the project under the [MIT License](https://opensource.org/license/mit), while ClassDash as a whole stays AGPL. In practice nothing changes for you: your code ships as part of ClassDash under the AGPL like everything else. The difference is that MIT lets the maintainer change ClassDash's license in the future without having to track down every past contributor. If you'd rather your code stay AGPL-only, say so in the pull request before it's merged, and we'll talk about it.
+
+---
+
 ## Platform support
 
 Each service's own docs page has a **Code** section with its files and how it's read from the code's side, next to the user-facing How it's read and Known limitations: see [Services](docs/services.md). A new service gets a page of its own the same way.
