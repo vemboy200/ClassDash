@@ -2,6 +2,8 @@
 
 This is the technical companion to [README.md](README.md) and the [docs](docs/) — the "why," not the "how do I use it." Read this if you want to modify the code, understand a design decision, or build against the home API.
 
+Using an AI coding tool? Its rules are in [AGENTS.md](AGENTS.md) (Claude Code reads it through [CLAUDE.md](CLAUDE.md)).
+
 ---
 
 ## Sending a change: sign-off and license
