@@ -59,10 +59,12 @@ const ORIGINS = {
 // A whole APNs payload can be 4 KB; the sealed box is most of it.
 const MAX_DATA = 3000;
 const MAX_BODY = 4096;
-// Per phone, and per address sending (one computer usually has one or two
-// phones). Plenty for a few checks an hour, not enough to spam someone.
+// Per phone: plenty for a few checks and a day's bells an hour, not enough
+// to spam someone. Per address sending, only against floods: a school's
+// Wi-Fi puts thousands of students' laptops behind one address, and they all
+// send at the same bells, so this one is set high on purpose.
 const PER_TOKEN_HOUR = 30;
-const PER_ADDRESS_HOUR = 300;
+const PER_ADDRESS_HOUR = 5000;
 
 // ---- the token Apple wants (a JWT signed with the key, ES256) ----
 

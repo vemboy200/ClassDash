@@ -163,10 +163,17 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
   ok('...and nothing about which phones', !JSON.stringify(r.json).includes(goodToken) && !JSON.stringify(r.json).includes('cd'.repeat(32)));
   r = await toRelay(undefined, 'GET', '/stats', { 'cf-connecting-ip': '203.0.113.9' });
   ok('...but not through the tunnel (only from home)', r.status === 404);
+  // A school's Wi-Fi: hundreds of laptops behind one address, all at the same bell.
+  let refused = 0;
+  for (let i = 0; i < 400; i++) {
+    const s = await toRelay({ token: i.toString(16).padStart(64, 'e'), data: sealed }, 'POST', '/v1/push', { 'cf-connecting-ip': '198.51.100.7' });
+    if (s.status !== 200) refused++;
+  }
+  ok('400 phones behind one school address all get through', refused === 0, `${refused} refused`);
   relayProc.kill('SIGTERM');
   for (let i = 0; i < 40 && !fs.existsSync(path.join(proj, 'relay-stats.json')); i++) await sleep(50);
   let saved = null; try { saved = JSON.parse(fs.readFileSync(path.join(proj, 'relay-stats.json'), 'utf8')); } catch {}
-  ok('stopping it saves the counts, so a restart keeps them', saved && saved.total.sent === 32, JSON.stringify(saved && saved.total));
+  ok('stopping it saves the counts, so a restart keeps them', saved && saved.total.sent === 432, JSON.stringify(saved && saved.total));
 
   relayProc.kill('SIGKILL');
   appleServer.close();
