@@ -152,6 +152,8 @@ function sendApple(token, sandbox, pushType, topic, body) {
 // fills them in from what it saved at its last sync.
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// Seconds after a bell before the Live Activity counts as out of date.
+const STALE_GRACE = 120;
 const period = v => v === null || v === undefined || (Number.isInteger(v) && v >= 0 && v <= 99);
 // Unix seconds, within a day or two of now.
 const when = (v, now) => Number.isInteger(v) && Math.abs(v - now / 1000) < 2 * 86400;
@@ -185,7 +187,10 @@ function livePayload(body, now = Date.now()) {
   // An end needs its final state too: without one, Apple took it and the
   // phone kept the activity (seen in the simulator).
   if (body.event === 'end') return { aps: { timestamp, event: 'end', 'content-state': state, 'dismissal-date': timestamp } };
-  const aps = { timestamp, event: body.event, 'content-state': state, 'stale-date': state.inClass ? state.end : state.start };
+  // Out of date two minutes after the next bell if no push has moved it on
+  // by then (the phone then says to tap it); the bell's own push comes
+  // within seconds, so it doesn't flash at every bell.
+  const aps = { timestamp, event: body.event, 'content-state': state, 'stale-date': (state.inClass ? state.end : state.start) + STALE_GRACE };
   if (body.event === 'update') return { aps };
   if (body.event !== 'start' || !DAY.test(String(body.date))) return null;
   // Apple wants an alert with a start; it shows on a paired watch, and the

@@ -2,6 +2,11 @@
 // you're in with a countdown to the bell and a bar, the work due in it, and
 // what's next. The countdown and the bar move on their own; the class
 // changes when the app or the computer updates it.
+//
+// If the bell's update doesn't come (the computer off or offline, the relay
+// or Apple holding it back), it's out of date two minutes after the bell
+// (ContentState.staleDate): rather than a clock stuck at 0:00 it says to
+// tap it. Tapping opens the app, which moves it on itself.
 
 import ActivityKit
 import SwiftUI
@@ -75,13 +80,21 @@ struct Countdown: View {
     }
 }
 
+/// What an out-of-date one says, in place of the clock.
+struct TapWord: View {
+    var body: some View { Text("Tap").foregroundStyle(Theme.hot).lineLimit(1).fixedSize() }
+}
+
+let staleWords = "The bell's update didn't arrive. Tap to open ClassDash and catch up."
+
 struct ClassDayLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassDayAttributes.self) { context in
-            LockScreen(date: context.attributes.date, s: context.state)
+            LockScreen(date: context.attributes.date, s: context.state, stale: context.isStale)
         } dynamicIsland: { context in
             let s = context.state
             let shown = Shown(context.attributes.date, s)
+            let stale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
@@ -92,8 +105,11 @@ struct ClassDayLive: Widget {
                     .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s, short: 56, long: 76).font(.system(size: 17, weight: .heavy))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Group {
+                        if stale { TapWord() } else { Countdown(s: s, short: 56, long: 76) }
+                    }
+                    .font(.system(size: 17, weight: .heavy))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(s.inClass ? shown.title : "Next: \(shown.title)").font(.system(size: 15, weight: .semibold))
@@ -101,7 +117,9 @@ struct ClassDayLive: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        if s.inClass { ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(Theme.new) }
+                        if stale {
+                            Text(staleWords).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                        } else if s.inClass { ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(Theme.new) }
                         if let d = shown.due.first {
                             Text(d.days.map { $0 < 0 } == true ? "Overdue: \(d.title)" : "Due \(dueWord(d.days)): \(d.title)").font(.system(size: 12)).lineLimit(1)
                         } else if let n = shown.next, s.inClass {
@@ -116,7 +134,10 @@ struct ClassDayLive: Widget {
                     if let p = s.period { Text("\(p)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.new) }
                 }
             } compactTrailing: {
-                Countdown(s: s, short: 42, long: 58).font(.system(size: 13, weight: .heavy))
+                Group {
+                    if stale { TapWord() } else { Countdown(s: s, short: 42, long: 58) }
+                }
+                .font(.system(size: 13, weight: .heavy))
             } minimal: {
                 Mark(s: s, size: 16)
             }
@@ -142,6 +163,7 @@ struct Palette {
 struct LockScreen: View {
     let date: String
     let s: ClassDayAttributes.ContentState
+    var stale = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -153,18 +175,25 @@ struct LockScreen: View {
                     Image("brand").interpolation(.none).resizable().frame(width: 30, height: 30)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    let label = s.inClass ? (s.period.map { "PERIOD \($0)" } ?? "NOW") : "NEXT UP"
+                    let label = stale ? "OUT OF DATE" : s.inClass ? (s.period.map { "PERIOD \($0)" } ?? "NOW") : "NEXT UP"
                     Text(s.branded == true ? "CLASSDASH - \(label)" : label)
-                        .font(.system(size: 11, weight: .heavy)).foregroundStyle(c.accent)
+                        .font(.system(size: 11, weight: .heavy)).foregroundStyle(stale ? c.hot : c.accent)
                     Text(shown.title).font(.system(size: 18, weight: .bold)).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.85)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(s.inClass ? "BELL IN" : "STARTS IN").font(.system(size: 11, weight: .heavy)).foregroundStyle(c.dim)
-                    Countdown(s: s, short: 70, long: 96).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
+                    if stale {
+                        Text("OPEN TO UPDATE").font(.system(size: 11, weight: .heavy)).foregroundStyle(c.dim)
+                        Text("Tap").font(.system(size: 22, weight: .heavy)).foregroundStyle(c.hot)
+                    } else {
+                        Text(s.inClass ? "BELL IN" : "STARTS IN").font(.system(size: 11, weight: .heavy)).foregroundStyle(c.dim)
+                        Countdown(s: s, short: 70, long: 96).font(.system(size: 22, weight: .heavy)).foregroundStyle(c.text)
+                    }
                 }
             }
-            if s.inClass {
+            if stale {
+                Text(staleWords).font(.system(size: 12)).foregroundStyle(c.dim).lineLimit(2)
+            } else if s.inClass {
                 ProgressView(timerInterval: s.start...s.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                     .tint(c.accent)
             }
@@ -177,7 +206,7 @@ struct LockScreen: View {
                     Text(dueWord(d.days)).font(.system(size: 12)).foregroundStyle(c.dim)
                 }
             }
-            if let n = shown.next, let at = s.nextStart, s.inClass {
+            if let n = shown.next, let at = s.nextStart, s.inClass, !stale {
                 Text("Then \(n) at \(at.formatted(date: .omitted, time: .shortened))").font(.system(size: 12)).foregroundStyle(c.dim).lineLimit(1)
             }
         }

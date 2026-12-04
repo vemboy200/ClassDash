@@ -146,7 +146,7 @@ final class LiveDay {
         await stop()
         do {
             _ = try Activity.request(attributes: ClassDayAttributes(date: today),
-                                     content: .init(state: state, staleDate: state.inClass ? state.end : state.start),
+                                     content: .init(state: state, staleDate: state.staleDate),
                                      // Its own token goes to the computer (watch), which moves
                                      // it on at each bell. Not with sample data: no computer.
                                      pushType: store.isDemo ? nil : .token)
@@ -163,7 +163,7 @@ final class LiveDay {
             if var state = use.state(on: activity.attributes.date, at: .now, names: true) {
                 state.minutesOnly = Self.minutesOnly
                 state.branded = Self.branded
-                await activity.update(.init(state: state, staleDate: state.inClass ? state.end : state.start))
+                await activity.update(.init(state: state, staleDate: state.staleDate))
             } else {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }

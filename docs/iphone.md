@@ -64,6 +64,8 @@ The class you're in on the Lock Screen and in the Dynamic Island: a countdown to
 
 With **Start on its own** (on unless you turn it off), your computer starts it a set time before your first class, 30 minutes unless you change it, moves it on at each bell, and ends it after the last class. Before then nothing shows, and on a day without school it doesn't start. If you swipe it away it stays away until the next school day. Your computer has to be on (or wake up) for this: one that was asleep starts it when it wakes, if classes aren't over. **Show today's** starts it by hand at any time.
 
+If a bell's update doesn't arrive (your computer is off or offline, or Apple held it back), two minutes after the bell it says **Tap** in red instead of a clock stuck at 0:00, and the Lock Screen card says it's out of date. Tapping it opens ClassDash, which moves it on to the class that's on now.
+
 The pushes go through ClassDash's push relay and Apple like notifications do, but a Live Activity's push can't be sealed (iOS hands it straight to the Live Activity), so they carry only period numbers and bell times. Class names and work due stay on your phone, which fills them in from its last sync.
 
 ## Not built yet

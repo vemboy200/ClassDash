@@ -39,6 +39,12 @@ struct ClassDayAttributes: ActivityAttributes {
         /// The phone's "add branding" setting: the ClassDash icon in place of the clock.
         var branded: Bool?
 
+        /// When it counts as out of date: two minutes after the next bell, if
+        /// nothing has moved it on by then (the computer's push comes within
+        /// seconds of the bell). ClassLive then says to tap it, which opens
+        /// the app, which moves it on. Same as the relay's stale-date.
+        var staleDate: Date { (inClass ? end : start).addingTimeInterval(120) }
+
         init(period: Int?, start: Date, end: Date, inClass: Bool, nextPeriod: Int?, nextStart: Date?,
              name: String? = nil, nextName: String? = nil, due: [DayPlan.Due]? = nil, minutesOnly: Bool? = nil, branded: Bool? = nil) {
             self.period = period; self.start = start; self.end = end; self.inClass = inClass
