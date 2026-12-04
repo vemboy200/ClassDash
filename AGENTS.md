@@ -2,6 +2,8 @@
 
 This file is for AI tools working on ClassDash (Claude Code, Codex, Cursor, Copilot and the like). People should read [CONTRIBUTING.md](CONTRIBUTING.md), which explains how and why things are built. This file is the short list of rules and commands, with links into CONTRIBUTING.md for the detail, so the two don't drift apart.
 
+CONTRIBUTING.md links to the user docs on the website (class.clottie.com/docs/). Read those in the repo instead: the website is built from the Markdown in `docs/`, so `class.clottie.com/docs/api.html#some-section` is `docs/api.md`, same heading. That works without internet access and is always the current version.
+
 ## The checkout may be someone's real ClassDash
 
 A ClassDash project keeps its settings, signed-in browser profile and school data next to its scripts, in the project folder itself. If `settings.json`, `browser-profile/` or files like `classes.json` sit in the repo root, this checkout is a live install with a real student's data. They're gitignored, but they're still there.
