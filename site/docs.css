@@ -155,6 +155,9 @@ nav.links { align-items: center; }
 .doc a.hub-sub { display: flex; align-items: center; gap: 10px; border-width: 6px; padding: 4px 8px; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; }
 @media (hover: hover) { .doc a.hub-sub:hover span { text-decoration: underline; } }
 .hub-sub img { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+/* AI logos are smooth artwork, not pixel art. A <picture> (logo with a dark variant) lays out as its <img>. */
+.doc img.brand { image-rendering: auto; }
+.doc picture { display: contents; }
 .hub-sub .icon { width: 24px; height: 24px; -webkit-mask-size: 24px 24px; mask-size: 24px 24px; }
 
 /* Search */

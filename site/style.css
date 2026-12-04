@@ -26,7 +26,7 @@ img.px { image-rendering: pixelated; }
 .i-grades { -webkit-mask-image: url(img/icons/grades-icon.png); mask-image: url(img/icons/grades-icon.png); }
 .i-calendar { -webkit-mask-image: url(img/icons/calendar-icon.png); mask-image: url(img/icons/calendar-icon.png); }
 .i-workspace { -webkit-mask-image: url(img/icons/workspace-icon.png); mask-image: url(img/icons/workspace-icon.png); }
-.i-ai { -webkit-mask-image: url(img/icons/ai-icon.png); mask-image: url(img/icons/ai-icon.png); }
+.i-ai { -webkit-mask-image: url(img/icons/sparkle-icon.png); mask-image: url(img/icons/sparkle-icon.png); }
 .i-api { -webkit-mask-image: url(img/icons/api-icon.png); mask-image: url(img/icons/api-icon.png); }
 
 /* Top bar */

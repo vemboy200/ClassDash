@@ -53,6 +53,26 @@ const SECTIONS = [
 
 // Service logos, by the folder name in src/services/.
 const LOGOS = { classroom: 'classroom.png', canvas: 'canvas.png', edpuzzle: 'edpuzzle.png', q: 'q.png' };
+// Each AI page's logo. Like HA's brands repo, a logo that doesn't read on a
+// dark background has a name-dark.png beside it, picked by the browser.
+const AI_LOGOS = {
+  'ai/apple-intelligence.md': 'apple-intelligence.png', 'ai/ollama.md': 'ollama.png', 'ai/lm-studio.md': 'lm-studio.png',
+  'ai/foundry-local.md': 'foundry-local.png', 'ai/codex.md': 'codex-cloud.png', 'ai/claude-code.md': 'claude-code.png',
+  'ai/openai-api.md': 'openai-api.png', 'ai/anthropic-api.md': 'anthropic-api.png', 'ai/gemini-api.md': 'gemini.png',
+};
+// A page's logo as [file, class, dark file or ''] or null.
+function logoOf(rel) {
+  if (LOGOS[serviceOf[rel]]) return [LOGOS[serviceOf[rel]], '', ''];
+  const ai = AI_LOGOS[rel];
+  if (!ai) return null;
+  const dark = ai.replace(/\.png$/, '-dark.png');
+  return [`ai/${ai}`, ' brand', fs.existsSync(path.join(__dirname, 'img/brands/ai', dark)) ? `ai/${dark}` : ''];
+}
+// The logo's <img>, wrapped in a <picture> when it has a dark variant.
+function logoImg(lg, up, cls, size) {
+  const img = `<img${cls + lg[1] ? ` class="${(cls + lg[1]).trim()}"` : ''} src="${up}img/brands/${lg[0]}" alt="" width="${size}" height="${size}">`;
+  return lg[2] ? `<picture><source srcset="${up}img/brands/${lg[2]}" media="(prefers-color-scheme: dark)">${img}</picture>` : img;
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -214,8 +234,9 @@ function infoBox(rel, details, from) {
   if (!details) return '';
   const svc = serviceOf[rel];
   const up = '../'.repeat(from.split('/').length);
-  const logo = svc && LOGOS[svc]
-    ? `<img class="info-logo" src="${up}img/brands/${LOGOS[svc]}" alt="" width="64" height="64">`
+  const lg = logoOf(rel);
+  const logo = lg
+    ? logoImg(lg, up, 'info-logo', 64)
     : `<span class="pill info-badge">${icon(svc ? 'calendar' : 'ai')}</span>`;
   const rows = details.filter(([k]) => k !== 'Introduced' && k !== 'Code owners');
   const intro = details.find(([k]) => k === 'Introduced');
@@ -411,8 +432,8 @@ function homePage() {
     // small tiles under the panel's items, services with their logo.
     const subs = s.pages.filter(([g]) => isSub(g));
     const subRow = subs.length ? `<div class="hub-subs">${subs.map(([g]) => {
-      const logo = LOGOS[serviceOf[g]];
-      const pic = logo ? `<img src="../img/brands/${logo}" alt="" width="24" height="24">` : icon(g.startsWith('ai/') ? 'ai' : 'calendar', 'sub-icon');
+      const lg = logoOf(g);
+      const pic = lg ? logoImg(lg, '../', '', 24) : icon(g.startsWith('ai/') ? 'ai' : 'calendar', 'sub-icon');
       return `<a class="pill hub-sub" href="${htmlName(g)}">${pic}<span>${esc(titleOf[g])}</span></a>`;
     }).join('')}</div>` : '';
     return `<section class="hub">
