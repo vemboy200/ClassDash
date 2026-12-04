@@ -235,4 +235,21 @@ if (process.platform === 'win32') {
   eq(kc.load(), {}, 'J keychain: and the test item is gone again');
 }
 
+// K. A demo project (test/demo-project.js leaves .classdash-demo) uses a
+// file, never the keychain, even started without CLASSDASH_SECRETS_STORE:
+// the keychain item is shared by every project on the Mac. Read-only, and
+// the child only says whether it got the file's marker, never what it read,
+// so a broken guard can neither write to nor print the real keychain.
+{
+  const demo = fs.mkdtempSync(path.join(os.tmpdir(), 'classdash-demo-'));
+  for (const f of fs.readdirSync(PROJ)) if (f.endsWith('.js') || f === 'package.json') fs.copyFileSync(path.join(PROJ, f), path.join(demo, f));
+  if (!fs.existsSync(path.join(demo, 'package.json'))) fs.writeFileSync(path.join(demo, 'package.json'), '{}');
+  fs.writeFileSync(path.join(demo, '.classdash-demo'), 'made up\n');
+  fs.writeFileSync(path.join(demo, 'api-tls-key.json'), JSON.stringify({ pem: 'demo-marker' }));
+  const env = { ...process.env }; delete env.CLASSDASH_SECRETS_STORE;
+  const out = require('child_process').execFileSync(process.execPath, ['-e', "let pem; try { pem = require('./16-secrets.js').itemStore('api-tls-key', 'api-tls-key').load().pem; } catch {} process.stdout.write(pem === 'demo-marker' ? 'file' : 'not file')"], { cwd: demo, env, encoding: 'utf8' });
+  eq(out, 'file', 'K a demo project keeps its secrets in a file, not the keychain');
+  fs.rmSync(demo, { recursive: true, force: true });
+}
+
 T.done();

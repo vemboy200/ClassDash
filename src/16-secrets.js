@@ -160,7 +160,11 @@ function store() {
  *  Home API certificate's private key, 23-api-security.js): another keychain
  *  account under the same service, or its own file. */
 function itemStore(account, fileBase) {
-  if (process.env.CLASSDASH_SECRETS_STORE === 'file') return plainFileStore(path.join(PROJECT_ROOT, fileBase + '.json'));
+  // A made-up demo project (test/demo-project.js leaves this file) never
+  // touches the keychain: the keychain item is shared by every project on
+  // the Mac, so a demo server started there once replaced the real
+  // project's Canvas token and certificate key with its own (2026-12-03).
+  if (process.env.CLASSDASH_SECRETS_STORE === 'file' || fs.existsSync(path.join(PROJECT_ROOT, '.classdash-demo'))) return plainFileStore(path.join(PROJECT_ROOT, fileBase + '.json'));
   if (process.platform === 'darwin') return keychainStore({ account });
   if (process.platform === 'win32') return protectedFileStore(path.join(PROJECT_ROOT, fileBase + '.dat'));
   return plainFileStore(path.join(PROJECT_ROOT, fileBase + '.json'));
