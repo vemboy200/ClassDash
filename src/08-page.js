@@ -4051,8 +4051,20 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
   .schedule-bell { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; align-self: stretch; font-size: 13px; }
   .schedule-bell-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .schedule-bell input { width: auto; color-scheme: light dark; }
-  .schedule-flip, .schedule-flip-add { display: flex; gap: 8px; align-items: center; font-size: 13px; }
-  .schedule-flip-add input { width: auto; color-scheme: light dark; }
+  .schedule-bell-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .schedule-bell-tab[aria-pressed="true"] { outline: 2px solid var(--text); font-weight: 600; }
+  .schedule-bell-rows { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
+  .schedule-bell-extra { grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
+  .schedule-bell-extra .schedule-bell-name { display: flex; gap: 6px; min-width: 0; }
+  #schedule-settings .schedule-bell-extra .schedule-bell-kind { width: auto; flex: none; }
+  #schedule-settings .schedule-bell-extra-name { width: auto; min-width: 5em; flex: 1; }
+  .schedule-bell-weekdays { display: flex; flex-wrap: wrap; gap: 6px; }
+  .schedule-bell-weekday[aria-pressed="true"] { outline: 2px solid var(--text); font-weight: 600; }
+  #schedule-settings .schedule-bell-day-add select { width: auto; }
+  .schedule-bell-days { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .schedule-bell-day { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .schedule-flip, .schedule-flip-add, .schedule-bell-day-add { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .schedule-flip-add input, .schedule-bell-day-add input { width: auto; color-scheme: light dark; }
   .schedule-banner { display: flex; flex-direction: column; gap: 4px; }
   .schedule-banner[hidden] { display: none; }
   .schedule-heads-up { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -4539,6 +4551,9 @@ const WORDS = ${JSON.stringify({
   scheduleClasses: t('scheduleClasses'), schedulePeriod: t('schedulePeriod'), scheduleEveryDay: t('scheduleEveryDay'),
   scheduleAddClass: t('scheduleAddClass'), scheduleRemove: t('scheduleRemove'),
   scheduleBells: t('scheduleBells'), scheduleBellsHint: t('scheduleBellsHint'), scheduleBellsNoPeriods: t('scheduleBellsNoPeriods'),
+  bellRegular: t('bellRegular'), bellMinimum: t('bellMinimum'), bellAddSchedule: t('bellAddSchedule'), bellNewSchedule: t('bellNewSchedule'), bellScheduleName: t('bellScheduleName'), bellWords: t('bellWords'), bellWordsHint: t('bellWordsHint'), bellWordsExample: t('bellWordsExample'), bellWeekdays: t('bellWeekdays'), bellWeekdaysHint: t('bellWeekdaysHint'), bellRegularHint: t('bellRegularHint'), bellMinimumHint: t('bellMinimumHint'), bellAddExtra: t('bellAddExtra'), bellCopyRegular: t('bellCopyRegular'), bellEmpty: t('bellEmpty'), bellRemoveSchedule: t('bellRemoveSchedule'), bellRemoveConfirm: t('bellRemoveConfirm'), bellDays: t('bellDays'), bellDaysHint: t('bellDaysHint'), bellDaysNone: t('bellDaysNone'), bellDaySet: t('bellDaySet'),
+  bellKinds: { break: t('bellKindBreak'), lunch: t('bellKindLunch'), other: t('bellKindOther') },
+  bellWhy: { set: t('bellWhySet'), calendar: t('bellWhyCalendar'), weekday: t('bellWhyWeekday'), minimumDay: t('bellWhyMinimumDay') },
   scheduleFlips: t('scheduleFlips'), scheduleFlipsHint: t('scheduleFlipsHint'), scheduleAddFlip: t('scheduleAddFlip'),
   scheduleOdd: t('scheduleOdd'), scheduleEven: t('scheduleEven'), scheduleOddShort: t('scheduleOddShort'), scheduleEvenShort: t('scheduleEvenShort'),
   scheduleToday: t('scheduleToday'), scheduleFlipped: t('scheduleFlipped'), scheduleNothing: t('scheduleNothing'),
@@ -7003,7 +7018,7 @@ function saveCalendarChoices() {
   }
   dispatchAction('saveCalendar', toBase64Url(JSON.stringify(payload)), function (res) {
     // School days changed, so A/B days may have: the answer carries them.
-    if (res && res.schedule && scheduleData) { scheduleData.days = res.schedule.days; scheduleData.view = res.schedule.view; renderScheduleLine(); renderCalendar(); }
+    if (res && res.schedule && scheduleData) { scheduleData.days = res.schedule.days; scheduleData.view = res.schedule.view; scheduleData.bellUpcoming = res.schedule.bellUpcoming; renderSchedule(); }
     if (res && res.ok) { setCalendarSaveState(WORDS.saved); return; }
     setCalendarSaveState('');
     showCalendarError(WORDS.calendarSaveFailed + (res && res.why ? ': ' + res.why : ''));
@@ -7382,7 +7397,7 @@ function setScheduleSaveState(text) {
 function saveSchedule(choices) {
   setScheduleSaveState(WORDS.saving);
   dispatchAction('saveSchedule', toBase64Url(JSON.stringify(choices)), function (res) {
-    if (res && res.schedule) scheduleData.days = res.schedule.days, scheduleData.view = res.schedule.view, scheduleData.saved = res.schedule.saved;
+    if (res && res.schedule) scheduleData.days = res.schedule.days, scheduleData.view = res.schedule.view, scheduleData.saved = res.schedule.saved, scheduleData.bellUpcoming = res.schedule.bellUpcoming;
     setScheduleSaveState(res && res.ok ? WORDS.saved : WORDS.saveFailed + (res && res.why ? ': ' + res.why : ''));
     renderSchedule();
   });
@@ -7395,6 +7410,7 @@ function scheduleDayLine(title, view) {
   line.appendChild(calendarElement('b', '', title + ':'));
   var bits = [];
   if (view.day) bits.push(scheduleLabel(view.day) + (view.flipped ? ' (' + WORDS.scheduleFlipped + ')' : ''));
+  if (view.bellSchedule && view.bellSchedule.id !== 'regular') bits.push(bellScheduleName(view.bellSchedule));
   var classes = view.classes.map(function (c) { return (c.period !== null && c.period !== undefined ? c.period + ' ' : '') + c.class; }).join(', ');
   if (classes) bits.push(classes);
   line.appendChild(document.createTextNode(' ' + (bits.join(' · ') || WORDS.scheduleNothing)));
@@ -7600,9 +7616,28 @@ function renderScheduleSettings() {
   box.appendChild(flips);
 }
 
-// Bell times: when each period on the class list starts and ends, the same
-// every school day. Saved once a row has both times; emptying both removes
-// it. Bells for periods no longer on the list are kept, in case it comes back.
+// Bell times: when each period on the class list starts and ends, and the
+// rows that aren't classes (breaks, lunch, office hours), on each bell
+// schedule: Regular, Minimum day and the school's own. One schedule shows
+// at a time (the tabs); an empty row doesn't happen on it. A row is saved
+// once it has both times; emptying both removes it. Times for periods no
+// longer on the list are kept, in case they come back.
+var scheduleBellTab = 'regular';
+
+function bellScheduleName(b) {
+  if (b.name) return b.name;
+  return b.id === 'minimum' ? WORDS.bellMinimum : WORDS.bellRegular;
+}
+
+function bellWhy(why) {
+  return (WORDS.bellWhy || {})[why] || '';
+}
+
+function scheduleNextId(prefix, list) {
+  var n = list.reduce(function (m, x) { var k = parseInt(String(x.id).slice(1), 10); return k > m ? k : m; }, 0);
+  return prefix + (n + 1);
+}
+
 function scheduleBellRows(saved) {
   var bells = calendarElement('div', 'schedule-bells');
   bells.appendChild(calendarElement('div', 'calendar-pages-title', WORDS.scheduleBells));
@@ -7614,33 +7649,218 @@ function scheduleBellRows(saved) {
   });
   var periods = Object.keys(byPeriod).map(Number).sort(function (a, b) { return a - b; });
   if (!periods.length) { bells.appendChild(calendarElement('span', 'field-hint', WORDS.scheduleBellsNoPeriods)); return bells; }
-  var have = saved.bells || {};
+  var own = saved.bellSchedules || [], extras = saved.extras || [], have = saved.bells || {};
+  var all = [{ id: 'regular' }, { id: 'minimum' }].concat(own);
+  if (!all.some(function (b) { return b.id === scheduleBellTab; })) scheduleBellTab = 'regular';
+  var tab = scheduleBellTab;
+
+  // The tabs, and one to add a schedule.
+  var tabs = calendarElement('div', 'schedule-bell-tabs');
+  all.forEach(function (b) {
+    var button = calendarElement('button', 'mini-btn schedule-bell-tab', bellScheduleName(b));
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(b.id === tab));
+    button.setAttribute('data-schedule', b.id);
+    button.onclick = function () { scheduleBellTab = b.id; renderScheduleSettings(); };
+    tabs.appendChild(button);
+  });
+  if (own.length < 10) {
+    var addSchedule = calendarElement('button', 'mini-btn schedule-bell-add', WORDS.bellAddSchedule);
+    addSchedule.type = 'button';
+    addSchedule.onclick = function () {
+      var id = scheduleNextId('s', own);
+      scheduleBellTab = id;
+      saveSchedule({ bellSchedules: own.concat([{ id: id, name: WORDS.bellNewSchedule, words: [], weekdays: [] }]) });
+    };
+    tabs.appendChild(addSchedule);
+  }
+  bells.appendChild(tabs);
+
+  // The user's own schedule: its name, the words that pick it from the
+  // school calendar, the weekdays it's always on.
+  var mine = own.filter(function (b) { return b.id === tab; })[0];
+  var saveOwn = function (change) {
+    saveSchedule({ bellSchedules: own.map(function (b) { return b.id === tab ? Object.assign({}, b, change) : b; }) });
+  };
+  if (mine) {
+    var name = document.createElement('input');
+    name.type = 'text'; name.className = 'schedule-bell-schedule-name'; name.value = mine.name; name.maxLength = 40;
+    name.onchange = function () { if (name.value.trim()) saveOwn({ name: name.value.trim() }); else name.value = mine.name; };
+    bells.appendChild(scheduleRow(WORDS.bellScheduleName, name));
+    var words = document.createElement('input');
+    words.type = 'text'; words.className = 'schedule-bell-words'; words.value = (mine.words || []).join(', ');
+    words.placeholder = WORDS.bellWordsExample;
+    words.onchange = function () {
+      saveOwn({ words: words.value.split(',').map(function (w) { return w.trim().slice(0, 40); }).filter(Boolean).slice(0, 10) });
+    };
+    bells.appendChild(scheduleRow(WORDS.bellWords, words, WORDS.bellWordsHint));
+    // Mon to Fri, each a button that stays pressed (Nov 2 2026 is a Monday).
+    var weekdays = calendarElement('div', 'schedule-bell-weekdays');
+    var picked = mine.weekdays || [];
+    [1, 2, 3, 4, 5].forEach(function (d) {
+      var on = picked.indexOf(d) !== -1;
+      var day = calendarElement('button', 'mini-btn schedule-bell-weekday', new Date(2026, 10, 1 + d).toLocaleDateString(WORDS.calendarLocale, { weekday: 'short' }));
+      day.type = 'button';
+      day.setAttribute('data-weekday', String(d));
+      day.setAttribute('aria-pressed', String(on));
+      day.onclick = function () {
+        saveOwn({ weekdays: on ? picked.filter(function (x) { return x !== d; }) : picked.concat([d]) });
+      };
+      weekdays.appendChild(day);
+    });
+    bells.appendChild(scheduleRow(WORDS.bellWeekdays, weekdays, WORDS.bellWeekdaysHint));
+  } else {
+    bells.appendChild(calendarElement('span', 'field-hint', tab === 'minimum' ? WORDS.bellMinimumHint : WORDS.bellRegularHint));
+  }
+
+  // The rows: periods and the rest, in Regular's order (rows without a
+  // Regular time last), so they don't jump about between tabs.
+  var rows = periods.map(function (p) { return { key: String(p), label: WORDS.schedulePeriod + ' ' + p + ' · ' + byPeriod[p].join(' / ') }; })
+    .concat(extras.map(function (x) { return { key: x.id, extra: x }; }));
+  var regularStart = function (r) { return have[r.key] && have[r.key].regular ? have[r.key].regular.start : '99'; };
+  rows.forEach(function (r, i) { r.order = i; });
+  rows.sort(function (a, b) { return regularStart(a) < regularStart(b) ? -1 : regularStart(a) > regularStart(b) ? 1 : a.order - b.order; });
+
+  var list = calendarElement('div', 'schedule-bell-rows');
   var save = function () {
     var out = {};
-    Object.keys(have).forEach(function (p) { if (!byPeriod[p]) out[p] = have[p]; });
-    var rows = bells.querySelectorAll('.schedule-bell');
-    for (var i = 0; i < rows.length; i++) {
-      var start = rows[i].querySelector('.schedule-bell-start').value, end = rows[i].querySelector('.schedule-bell-end').value;
-      if (start && end) out[rows[i].getAttribute('data-period')] = { start: start, end: end };
+    Object.keys(have).forEach(function (k) { out[k] = Object.assign({}, have[k]); });
+    var els = list.querySelectorAll('.schedule-bell');
+    for (var i = 0; i < els.length; i++) {
+      var start = els[i].querySelector('.schedule-bell-start').value, end = els[i].querySelector('.schedule-bell-end').value;
+      var key = els[i].getAttribute('data-period');
+      if (out[key]) delete out[key][tab];
+      if (start && end) (out[key] = out[key] || {})[tab] = { start: start, end: end };
       else if (start || end) return; // half typed: wait for the other one
     }
+    Object.keys(out).forEach(function (k) { if (!Object.keys(out[k]).length) delete out[k]; });
     saveSchedule({ bells: out });
   };
-  periods.forEach(function (p) {
-    var row = calendarElement('div', 'schedule-bell');
-    row.setAttribute('data-period', String(p));
-    row.appendChild(calendarElement('span', 'schedule-bell-name', WORDS.schedulePeriod + ' ' + p + ' · ' + byPeriod[p].join(' / ')));
+  var saveExtras = function (next) { saveSchedule({ extras: next }); };
+  rows.forEach(function (r) {
+    var row = calendarElement('div', 'schedule-bell' + (r.extra ? ' schedule-bell-extra' : ''));
+    row.setAttribute('data-period', r.key);
+    if (r.extra) {
+      var x = r.extra;
+      var cell = calendarElement('span', 'schedule-bell-name');
+      var kind = scheduleSelect(['break', 'lunch', 'other'].map(function (k) { return [k, WORDS.bellKinds[k]]; }), x.kind, function (v) {
+        saveExtras(extras.map(function (e) { return e.id === x.id ? Object.assign({}, e, { kind: v }) : e; }));
+      });
+      kind.className = 'schedule-bell-kind';
+      var xname = document.createElement('input');
+      xname.type = 'text'; xname.className = 'schedule-bell-extra-name'; xname.value = x.name; xname.maxLength = 40;
+      xname.onchange = function () {
+        if (!xname.value.trim()) { xname.value = x.name; return; }
+        saveExtras(extras.map(function (e) { return e.id === x.id ? Object.assign({}, e, { name: xname.value.trim() }) : e; }));
+      };
+      cell.appendChild(kind);
+      cell.appendChild(xname);
+      row.appendChild(cell);
+    } else {
+      row.appendChild(calendarElement('span', 'schedule-bell-name', r.label));
+    }
+    var times = (have[r.key] || {})[tab];
     ['start', 'end'].forEach(function (which, i) {
       if (i) row.appendChild(calendarElement('span', '', '–'));
       var input = document.createElement('input');
       input.type = 'time'; input.className = 'schedule-bell-' + which;
-      input.value = have[p] ? have[p][which] : '';
+      input.value = times ? times[which] : '';
       input.onchange = save;
       row.appendChild(input);
     });
-    bells.appendChild(row);
+    if (r.extra) {
+      var remove = calendarElement('button', 'mini-btn', WORDS.scheduleRemove);
+      remove.type = 'button';
+      remove.onclick = function () { saveExtras(extras.filter(function (e) { return e.id !== r.extra.id; })); };
+      row.appendChild(remove);
+    }
+    list.appendChild(row);
   });
+  bells.appendChild(list);
+
+  var buttons = calendarElement('div', 'calendar-buttons');
+  if (extras.length < 15) {
+    var addExtra = calendarElement('button', 'mini-btn schedule-bell-add-extra', WORDS.bellAddExtra);
+    addExtra.type = 'button';
+    addExtra.onclick = function () { saveExtras(extras.concat([{ id: scheduleNextId('x', extras), kind: 'break', name: WORDS.bellKinds.break }])); };
+    buttons.appendChild(addExtra);
+  }
+  // A new schedule starts from Regular's times, to shorten rather than type
+  // out again.
+  var empty = !Object.keys(have).some(function (k) { return have[k][tab]; });
+  if (tab !== 'regular' && empty && Object.keys(have).some(function (k) { return have[k].regular; })) {
+    var copy = calendarElement('button', 'mini-btn schedule-bell-copy', WORDS.bellCopyRegular);
+    copy.type = 'button';
+    copy.onclick = function () {
+      var out = {};
+      Object.keys(have).forEach(function (k) { out[k] = Object.assign({}, have[k]); if (have[k].regular) out[k][tab] = have[k].regular; });
+      saveSchedule({ bells: out });
+    };
+    buttons.appendChild(copy);
+  }
+  if (tab !== 'regular') {
+    if (empty) bells.appendChild(calendarElement('span', 'field-hint schedule-bell-empty', WORDS.bellEmpty));
+    if (mine) {
+      var drop = calendarElement('button', 'mini-btn schedule-bell-remove', WORDS.bellRemoveSchedule);
+      drop.type = 'button';
+      drop.onclick = function () {
+        if (!confirm(WORDS.bellRemoveConfirm.split('{name}').join(mine.name))) return;
+        scheduleBellTab = 'regular';
+        saveSchedule({ bellSchedules: own.filter(function (b) { return b.id !== tab; }) });
+      };
+      buttons.appendChild(drop);
+    }
+  }
+  bells.appendChild(buttons);
+  bells.appendChild(scheduleBellDays(saved, all));
   return bells;
+}
+
+// Which bell schedule the next school days run on, when it isn't Regular,
+// and a date set by hand ("Dec 19 → Finals").
+function scheduleBellDays(saved, all) {
+  var box = calendarElement('div', 'schedule-bell-days');
+  box.appendChild(calendarElement('div', 'calendar-pages-title', WORDS.bellDays));
+  box.appendChild(calendarElement('span', 'field-hint', WORDS.bellDaysHint));
+  var set = saved.bellDays || {};
+  var today = calendarKey(new Date());
+  var options = all.map(function (b) { return [b.id, bellScheduleName(b)]; });
+  var nameOf = function (id) { var b = all.filter(function (x) { return x.id === id; })[0]; return b ? bellScheduleName(b) : id; };
+  var coming = (scheduleData.bellUpcoming || []).slice(0, 12);
+  coming.forEach(function (u) {
+    var row = calendarElement('div', 'schedule-bell-day');
+    row.setAttribute('data-date', u.date);
+    var why = bellWhy(u.why);
+    row.appendChild(calendarElement('span', '', scheduleDateLabel(u.date) + ' · ' + nameOf(u.id) + (why ? ' (' + why + ')' : '')));
+    if (u.why === 'set') {
+      var remove = calendarElement('button', 'mini-btn', WORDS.scheduleRemove);
+      remove.type = 'button';
+      remove.onclick = function () { var next = Object.assign({}, set); delete next[u.date]; saveSchedule({ bellDays: next }); };
+      row.appendChild(remove);
+    }
+    box.appendChild(row);
+  });
+  if (!coming.length) box.appendChild(calendarElement('span', 'field-hint', WORDS.bellDaysNone));
+  var adder = calendarElement('div', 'schedule-bell-day-add');
+  var date = document.createElement('input');
+  date.type = 'date'; date.min = today; date.className = 'schedule-bell-day-date';
+  var which = scheduleSelect(options, 'minimum', function () {});
+  which.className = 'schedule-bell-day-schedule';
+  var add = calendarElement('button', 'mini-btn', WORDS.bellDaySet);
+  add.type = 'button';
+  add.onclick = function () {
+    if (!date.value) return;
+    var next = {};
+    // Days set by hand that are long gone are dropped as new ones go in.
+    Object.keys(set).forEach(function (k) { if (k >= today) next[k] = set[k]; });
+    next[date.value] = which.value;
+    saveSchedule({ bellDays: next });
+  };
+  adder.appendChild(date);
+  adder.appendChild(which);
+  adder.appendChild(add);
+  box.appendChild(adder);
+  return box;
 }
 
 function renderSchedule() {

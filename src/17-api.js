@@ -377,11 +377,16 @@ function calendarView(now) {
 
 /** GET /api/schedule: the class schedule (Settings → Schedule) for today and
  *  the next school day, and its heads-ups. `day` is A or B (with odd/even,
- *  A is odd), `label` is how the page says it. */
+ *  A is odd), `label` is how the page says it. Each day's `bellSchedule`
+ *  ({ id, name, why, times }) is the bell schedule it runs on, with `name`
+ *  always filled in; `blocks` is the day's classes and breaks with times,
+ *  in order (see 35-school-schedule.js dayView). Both are new fields; the
+ *  rest is as it was. */
 function scheduleApiView(now) {
   const view = schoolSchedule.scheduleView(now);
   const label = day => (!day ? null : view.type === 'oddEven' ? t(day === 'A' ? 'scheduleOdd' : 'scheduleEven') : day);
-  const day = v => ({ ...v, label: label(v.day) });
+  const bellName = b => b.name || t(b.id === 'minimum' ? 'bellMinimum' : 'bellRegular');
+  const day = v => ({ ...v, label: label(v.day), bellSchedule: { ...v.bellSchedule, name: bellName(v.bellSchedule) } });
   return {
     type: view.type,
     today: day(view.today),

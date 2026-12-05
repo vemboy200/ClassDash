@@ -231,17 +231,19 @@ ok('/api/status gives today\'s label', api.HANDLERS['/api/status']({ ...api.gath
     (nextKey.slice(0, 7) !== todayKey.slice(0, 7) || (flippedCell && flippedCell.classList.contains('day-flipped'))), String(labels.length));
   {
     const bellRows = [...d.querySelectorAll('#schedule-settings .schedule-bell')];
-    ok('Bell times: a row per period on the list, with what was saved', bellRows.map(r => r.getAttribute('data-period')).join() === '2,3,4,5' &&
-      bellRows[1].querySelector('.schedule-bell-start').value === '10:00', bellRows.map(r => r.getAttribute('data-period')).join());
+    const bellRow = p => bellRows.find(r => r.getAttribute('data-period') === String(p));
+    ok('Bell times: a row per period on the list, in Regular\'s order (ones without a time after), with what was saved',
+      bellRows.map(r => r.getAttribute('data-period')).join() === '3,2,4,5' && bellRow(3).querySelector('.schedule-bell-start').value === '10:00',
+      bellRows.map(r => r.getAttribute('data-period')).join());
     const count = sent.length;
-    bellRows[0].querySelector('.schedule-bell-start').value = '09:00';
-    bellRows[0].querySelector('.schedule-bell-start').onchange();
+    bellRow(2).querySelector('.schedule-bell-start').value = '09:00';
+    bellRow(2).querySelector('.schedule-bell-start').onchange();
     ok('...half typed, nothing is saved yet', sent.length === count);
-    bellRows[0].querySelector('.schedule-bell-end').value = '09:50';
-    bellRows[0].querySelector('.schedule-bell-end').onchange();
+    bellRow(2).querySelector('.schedule-bell-end').value = '09:50';
+    bellRow(2).querySelector('.schedule-bell-end').onchange();
     const b = decoded(last()).bells;
-    ok('...both typed, saved, keeping period 1 (no longer on the list)', b && b[2].start === '09:00' && b[2].end === '09:50' && b[3].start === '10:00' && b[1] && b[1].start === '08:00',
-      JSON.stringify(b));
+    ok('...both typed, saved as Regular\'s, keeping period 1 (no longer on the list)', b && b[2].regular.start === '09:00' && b[2].regular.end === '09:50' &&
+      b[3].regular.start === '10:00' && b[1] && b[1].regular.start === '08:00', JSON.stringify(b));
     reply(last());
   }
   const typeSelect = d.getElementById('schedule-settings').querySelector('select');

@@ -390,6 +390,17 @@ function dayInfo(date, cal = readCalendar()) {
   return { date: key, kind, label, events, scheduleDay: scheduleDay || null };
 }
 
+/** Every title the calendar has for a date, whatever it was chosen to mean:
+ *  the feed's events (hidden ones too) and the PDF's legend text for its
+ *  marks. For matching a bell schedule's words (35-school-schedule.js). */
+function dayTexts(date, cal = readCalendar()) {
+  const key = typeof date === 'string' ? date : dayKey(date);
+  const out = icsOn(key, cal).map(e => e.summary);
+  const pdf = cal.pdf;
+  if (pdf && pdf.marks && pdf.marks[key]) for (const m of pdf.marks[key]) out.push(legendLabel(pdf, m));
+  return out.filter(Boolean);
+}
+
 function hasCalendar(cal = readCalendar()) {
   return !!((cal.pdf && cal.pdf.marks) || (cal.ics && cal.ics.events && cal.ics.events.length));
 }
@@ -470,5 +481,5 @@ module.exports = {
   readCalendar, guessMeanings, importRead, saveChoices, clearCalendar,
   icsGroup, guessIcsMeaning, saveIcs, saveIcsError, refreshFeed, clearIcs, icsStale,
   SCHEDULE_DAYS, guessScheduleDay, markedDays,
-  dayInfo, hasCalendar, isSchoolDay, nextSchoolDay, placeholderDue, upcoming, upcomingEvents, dayKey,
+  dayInfo, dayTexts, hasCalendar, isSchoolDay, nextSchoolDay, placeholderDue, upcoming, upcomingEvents, dayKey,
 };

@@ -11,10 +11,22 @@
 //     ab: { anchor: 'YYYY-MM-DD', anchorDay: 'A' | 'B', flipMode: 'day' | 'shift' },
 //     flips: ['YYYY-MM-DD', …],
 //     classes: [{ class, period, days: 'all' | 'A' | 'B' }],
-//     bells: { '1': { start: 'HH:MM', end: 'HH:MM' }, … }   when each period
-//            starts and ends (24-hour, the computer's time), every school day.
-//            For the iPhone's Live Activity: what class you're in and how
-//            long until the bell.
+//     bells: { row: { schedule: { start: 'HH:MM', end: 'HH:MM' } } }
+//            when each row starts and ends (24-hour, the computer's time) on
+//            each bell schedule. A row is a period ('1', '2', …) or one of
+//            `extras` (its id). A row missing from a schedule doesn't happen
+//            that day (an assembly drops a period, office hours only on
+//            regular days). Passing periods are the gaps between rows, so
+//            they aren't typed in. For the iPhone's Live Activity: what
+//            class you're in and how long until the bell. Saved before there
+//            were bell schedules: { '1': { start, end } }, read as Regular.
+//     bellSchedules: [{ id: 's1', name, words: ['assembly'], weekdays: [3] }]
+//            the school's other bell schedules, beside the two every school
+//            has: 'regular' and 'minimum' (Minimum day). See bellScheduleOn
+//            for which one a date gets.
+//     extras: [{ id: 'x1', kind: 'break' | 'lunch' | 'other', name }]
+//            rows that aren't classes: snack, recess, lunch, office hours.
+//     bellDays: { 'YYYY-MM-DD': schedule }   a bell schedule set by hand
 //     notified: { 'flip:YYYY-MM-DD' | 'repeat:YYYY-MM-DD': iso },
 //     dismissed: { same keys: iso } }   heads-ups dismissed from the page's banner
 //
@@ -44,6 +56,10 @@ const FILE = path.join(PROJECT_ROOT, 'school-schedule.json');
 const TYPES = ['none', 'daily', 'ab', 'oddEven'];
 const DAYS = ['all', 'A', 'B'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// The two bell schedules every school has; the others are the user's.
+const BUILT_IN = ['regular', 'minimum'];
+const EXTRA_KINDS = ['break', 'lunch', 'other'];
+const SCHEDULE_ID = /^s\d{1,3}$/, EXTRA_ID = /^x\d{1,3}$/;
 // The notification window opens at this hour on the last school day before
 // the day in question: after school, the evening before.
 const NOTICE_HOUR = 15;
@@ -54,7 +70,8 @@ const other = day => (day === 'A' ? 'B' : 'A');
 const asDate = date => (typeof date === 'string' ? fromKey(date) : new Date(date.getFullYear(), date.getMonth(), date.getDate()));
 
 function emptySchedule() {
-  return { type: 'none', ab: { anchor: null, anchorDay: 'A', flipMode: 'day' }, flips: [], classes: [], bells: {}, notified: {}, dismissed: {} };
+  return { type: 'none', ab: { anchor: null, anchorDay: 'A', flipMode: 'day' }, flips: [], classes: [], bells: {},
+    bellSchedules: [], extras: [], bellDays: {}, notified: {}, dismissed: {} };
 }
 
 function readSchedule() {
@@ -62,11 +79,23 @@ function readSchedule() {
   try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* none yet */ }
   const base = emptySchedule();
   if (!saved || typeof saved !== 'object') return base;
-  return { ...base, ...saved, ab: { ...base.ab, ...(saved.ab || {}) } };
+  return { ...base, ...saved, ab: { ...base.ab, ...(saved.ab || {}) }, bells: bellsByRow(saved.bells) };
 }
 
 function writeSchedule(sched) {
   fs.writeFileSync(FILE, JSON.stringify(sched, null, 2));
+}
+
+/** Bell times as { row: { schedule: times } }; a row saved before there
+ *  were bell schedules ({ start, end }) is Regular's. */
+function bellsByRow(bells) {
+  const out = {};
+  if (!bells || typeof bells !== 'object' || Array.isArray(bells)) return out;
+  for (const [row, v] of Object.entries(bells)) {
+    if (!v || typeof v !== 'object') continue;
+    out[row] = typeof v.start === 'string' ? { regular: { start: v.start, end: v.end } } : v;
+  }
+  return out;
 }
 
 const validDate = v => typeof v === 'string' && DATE.test(v) && dayKey(fromKey(v)) === v;
@@ -74,7 +103,7 @@ const validTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test
 
 /**
  * Saves what the page sends: any of { type, ab: {anchor, anchorDay,
- * flipMode}, flips, classes }. What's sent replaces what was there; a field
+ * flipMode}, flips, classes, bells, bellSchedules, extras, bellDays }. What's sent replaces what was there; a field
  * that doesn't check out refuses the whole save, so nothing half-saves.
  */
 function saveSchedule(choices = {}) {
@@ -104,20 +133,63 @@ function saveSchedule(choices = {}) {
     sched.classes = list.map(c => ({ class: c.class.trim(), period: c.period, days: c.days }))
       .map((c, i) => [c, i]).sort((a, b) => order(a[0]) - order(b[0]) || a[1] - b[1]).map(([c]) => c);
   }
+  if ('bellSchedules' in choices) {
+    const list = choices.bellSchedules;
+    const text = v => typeof v === 'string' && v.trim() && v.length <= 40;
+    const fine = b => b && SCHEDULE_ID.test(b.id) && text(b.name) &&
+      Array.isArray(b.words || []) && (b.words || []).length <= 10 && (b.words || []).every(text) &&
+      Array.isArray(b.weekdays || []) && (b.weekdays || []).every(d => Number.isInteger(d) && d >= 1 && d <= 5);
+    if (!Array.isArray(list) || list.length > 10 || !list.every(fine) || new Set(list.map(b => b.id)).size !== list.length) return { ok: false, why: 'bad bell schedules' };
+    sched.bellSchedules = list.map(b => ({
+      id: b.id, name: b.name.trim(),
+      words: [...new Set((b.words || []).map(w => w.trim().toLowerCase()))],
+      weekdays: [...new Set(b.weekdays || [])].sort(),
+    }));
+  }
+  if ('extras' in choices) {
+    const list = choices.extras;
+    const fine = x => x && EXTRA_ID.test(x.id) && EXTRA_KINDS.includes(x.kind) && typeof x.name === 'string' && x.name.trim() && x.name.length <= 40;
+    if (!Array.isArray(list) || list.length > 15 || !list.every(fine) || new Set(list.map(x => x.id)).size !== list.length) return { ok: false, why: 'bad breaks' };
+    sched.extras = list.map(x => ({ id: x.id, kind: x.kind, name: x.name.trim() }));
+  }
+  const scheduleIds = [...BUILT_IN, ...sched.bellSchedules.map(b => b.id)];
   if ('bells' in choices) {
-    // Replaces them all: { period: { start, end } }, start before end.
+    // Replaces them all: { row: { schedule: { start, end } } }, start before
+    // end. The old shape, { period: { start, end } }, is still taken as
+    // Regular (a computer following this one may be on an older version).
     const bells = choices.bells;
     if (!bells || typeof bells !== 'object' || Array.isArray(bells)) return { ok: false, why: 'bad bell times' };
     const out = {};
-    for (const [period, b] of Object.entries(bells)) {
-      const n = Number(period);
-      if (!Number.isInteger(n) || n < 0 || n > 20 || String(n) !== period) return { ok: false, why: 'bad period for bell times' };
-      if (!b || !validTime(b.start) || !validTime(b.end)) return { ok: false, why: `period ${n}: times are HH:MM` };
-      if (b.start >= b.end) return { ok: false, why: `period ${n}: it has to start before it ends` };
-      out[period] = { start: b.start, end: b.end };
+    for (const [row, byRow] of Object.entries(bellsByRow(bells))) {
+      const n = Number(row);
+      const isPeriod = Number.isInteger(n) && n >= 0 && n <= 20 && String(n) === row;
+      if (!isPeriod && !EXTRA_ID.test(row)) return { ok: false, why: 'bad period for bell times' };
+      const name = isPeriod ? `period ${n}` : row;
+      for (const [id, b] of Object.entries(byRow)) {
+        if (!scheduleIds.includes(id)) return { ok: false, why: `${name}: no bell schedule "${id}"` };
+        if (!b || !validTime(b.start) || !validTime(b.end)) return { ok: false, why: `${name}: times are HH:MM` };
+        if (b.start >= b.end) return { ok: false, why: `${name}: it has to start before it ends` };
+        (out[row] ||= {})[id] = { start: b.start, end: b.end };
+      }
     }
     sched.bells = out;
   }
+  if ('bellDays' in choices) {
+    const days = choices.bellDays;
+    if (!days || typeof days !== 'object' || Array.isArray(days) || Object.keys(days).length > 400) return { ok: false, why: 'bad bell schedule days' };
+    for (const [date, id] of Object.entries(days)) {
+      if (!validDate(date) || !scheduleIds.includes(id)) return { ok: false, why: 'bad bell schedule days' };
+    }
+    sched.bellDays = { ...days };
+  }
+  // A bell schedule or a break that's gone takes its times and days with it.
+  const extraIds = sched.extras.map(x => x.id);
+  for (const row of Object.keys(sched.bells)) {
+    if (EXTRA_ID.test(row) && !extraIds.includes(row)) { delete sched.bells[row]; continue; }
+    for (const id of Object.keys(sched.bells[row])) if (!scheduleIds.includes(id)) delete sched.bells[row][id];
+    if (!Object.keys(sched.bells[row]).length) delete sched.bells[row];
+  }
+  for (const [date, id] of Object.entries(sched.bellDays)) if (!scheduleIds.includes(id)) delete sched.bellDays[date];
   writeSchedule(sched);
   return { ok: true };
 }
@@ -329,19 +401,83 @@ function markNotified(list, now = new Date()) {
   writeSchedule(sched);
 }
 
-/** One day for the page and the API. */
+/**
+ * Which bell schedule a date runs on: { id, name, why }. `name` is the
+ * user's, null for the two built in (the page and the API say those in the
+ * user's language). Strongest first:
+ *   'set'       set for that date by hand (Settings → Schedule)
+ *   'calendar'  a title on the school calendar that day has one of a bell
+ *               schedule's words ("Minimum Day - Assembly" → "assembly"),
+ *               first in the list wins
+ *   'weekday'   a bell schedule for that weekday (a late start every
+ *               Wednesday)
+ *   'minimumDay' the school calendar marks a minimum day
+ *   null        Regular
+ */
+function bellScheduleOn(date, sched = readSchedule(), cal = calendar.readCalendar()) {
+  const d = asDate(date), key = dayKey(d);
+  const list = sched.bellSchedules || [];
+  const pick = (id, why) => {
+    const own = list.find(b => b.id === id);
+    return { id, name: own ? own.name : null, why };
+  };
+  const set = (sched.bellDays || {})[key];
+  if (set && (BUILT_IN.includes(set) || list.some(b => b.id === set))) return pick(set, 'set');
+  const texts = calendar.dayTexts(key, cal).map(t => t.toLowerCase());
+  const byWord = list.find(b => (b.words || []).some(w => texts.some(t => t.includes(w))));
+  if (byWord) return pick(byWord.id, 'calendar');
+  const byWeekday = list.find(b => (b.weekdays || []).includes(d.getDay()));
+  if (byWeekday) return pick(byWeekday.id, 'weekday');
+  if (calendar.dayInfo(key, cal).kind === 'minimumDay') return pick('minimum', 'minimumDay');
+  return pick('regular', null);
+}
+
+/** Does this bell schedule have any times typed in? */
+function hasTimes(id, sched) {
+  return Object.values(sched.bells || {}).some(byRow => byRow && byRow[id]);
+}
+
+/** One day for the page and the API. Classes get their times from the
+ *  day's bell schedule; `blocks` is every row with times that day, classes
+ *  and breaks, in order. */
 function dayView(date, sched, cal) {
   const type = dayType(date, sched, cal);
+  const bell = bellScheduleOn(date, sched, cal);
+  const timesOf = row => ((sched.bells || {})[row] || {})[bell.id] || null;
+  const classes = classesOn(date, sched, cal).map(c => {
+    const t = c.period !== null && c.period !== undefined && timesOf(String(c.period));
+    return { class: c.class, period: c.period, ...(t ? { start: t.start, end: t.end } : {}) };
+  });
+  const blocks = [
+    ...classes.filter(c => c.start).map(c => ({ kind: 'class', ...c })),
+    ...(sched.extras || []).map(x => ({ x, t: timesOf(x.id) })).filter(e => e.t)
+      .map(({ x, t }) => ({ kind: x.kind, name: x.name, start: t.start, end: t.end })),
+  ].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
   return {
     date: dayKey(asDate(date)),
     schoolDay: isSchoolDay(asDate(date), cal),
     day: type ? type.day : null,
     flipped: type ? type.flipped : false,
-    classes: classesOn(date, sched, cal).map(c => {
-      const bell = c.period !== null && c.period !== undefined && (sched.bells || {})[String(c.period)];
-      return { class: c.class, period: c.period, ...(bell ? { start: bell.start, end: bell.end } : {}) };
-    }),
+    bellSchedule: { ...bell, times: hasTimes(bell.id, sched) },
+    classes,
+    blocks,
   };
+}
+
+/** School days from tomorrow through `days` ahead that aren't on Regular:
+ *  [{ date, id, name, why }], for the page to show what's coming. Ones a
+ *  weekly schedule gives aren't listed: every Wednesday would fill it, and
+ *  that schedule's own tab says which day it is. */
+function bellScheduleUpcoming(now = new Date(), days = 60, sched = readSchedule(), cal = calendar.readCalendar()) {
+  const out = [];
+  for (let i = 1; i <= days; i++) {
+    const d = addDays(asDate(now), i);
+    if (!isSchoolDay(d, cal)) continue;
+    const bell = bellScheduleOn(d, sched, cal);
+    if (bell.why === 'weekday') continue;
+    if (bell.id !== 'regular' || bell.why === 'set') out.push({ date: dayKey(d), ...bell });
+  }
+  return out;
 }
 
 /** Today, the next school day and the heads-ups, for the page and /api/schedule. */
@@ -360,7 +496,10 @@ function schedulePayload(now = new Date()) {
   const sched = readSchedule();
   const cal = calendar.readCalendar();
   const { notified, dismissed, ...saved } = sched;
-  return { saved, days: dayTypes(addDays(now, -200), addDays(now, 400), sched, cal), view: scheduleView(now, sched, cal) };
+  return {
+    saved, days: dayTypes(addDays(now, -200), addDays(now, 400), sched, cal), view: scheduleView(now, sched, cal),
+    bellUpcoming: bellScheduleUpcoming(now, 60, sched, cal),
+  };
 }
 
 /**
@@ -387,6 +526,6 @@ function nextMeetings(now = new Date(), sched = readSchedule(), cal = calendar.r
 }
 
 module.exports = {
-  FILE, TYPES, readSchedule, saveSchedule, periodFromName, dayTypes, dayType, classesOn, previousSchoolDay,
+  FILE, TYPES, BUILT_IN, EXTRA_KINDS, readSchedule, bellScheduleOn, bellScheduleUpcoming, saveSchedule, periodFromName, dayTypes, dayType, classesOn, previousSchoolDay,
   headsUps, dueNotifications, markNotified, dismissHeadsUp, scheduleView, schedulePayload, nextMeetings,
 };
