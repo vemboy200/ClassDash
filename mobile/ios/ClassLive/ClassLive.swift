@@ -214,6 +214,10 @@ struct LockScreen: View {
             }
         }
         .padding(16)
+        // The card paints itself too: on iOS 27 the tint alone left a white
+        // card under the dark palette's light text.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(c.card)
         .activityBackgroundTint(c.card)
         .activitySystemActionForegroundColor(c.text)
     }
