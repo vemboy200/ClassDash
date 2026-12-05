@@ -1,7 +1,7 @@
 <img width="1920" alt="classdashlogo" src="https://github.com/user-attachments/assets/c8efe024-41ef-43de-9389-30289d888905" />
 
 > [!NOTE]
-> **ClassDash Companion, the iPhone and iPad app, is in public beta on TestFlight:** [join the beta](https://testflight.apple.com/join/p7stF6Rb). It needs ClassDash v3 on your computer; [setting it up](https://class.clottie.com/docs/iphone.html).
+> **ClassDash Companion, the iPhone app, is on the App Store:** [get it free](https://apps.apple.com/app/id6840798140), or try new versions early on [TestFlight](https://testflight.apple.com/join/p7stF6Rb). It needs ClassDash v3 on your computer; [setting it up](https://class.clottie.com/docs/iphone.html).
 
 **The all-in-one app for school.**
 
@@ -55,7 +55,7 @@ Also on the website, with search: [class.clottie.com/docs](https://class.clottie
 - [AI](https://class.clottie.com/docs/ai.html): a page for each AI, setting one up, picking a model, announcements, other AI apps
 - [Your data](https://class.clottie.com/docs/data-handling.html): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
 - [Using AI with ClassDash](https://class.clottie.com/docs/ai-use.html): what the AI will and won't do, and advice about AI and school
-- [iPhone and iPad](https://class.clottie.com/docs/iphone.html): the phone app, connecting it to your computer, away from home
+- [iPhone](https://class.clottie.com/docs/iphone.html): the phone app, connecting it to your computer, away from home
 - [API](https://class.clottie.com/docs/api.html)
 - [Troubleshooting](https://class.clottie.com/docs/troubleshooting.html)
 - [Changelog](CHANGELOG.md): what's new, including what's built but not released yet

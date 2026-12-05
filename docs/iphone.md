@@ -1,6 +1,6 @@
 # ClassDash on iPhone and iPad
 
-The iPhone and iPad app, **ClassDash Companion** on TestFlight (just ClassDash on your home screen), is a companion to ClassDash on your computer, like Home Assistant's companion app. It shows what ClassDash on your computer found: what's due, your reminders, your grades and your schedule. Your computer still does the checking and keeps your sign-ins and keys; the phone gets a copy of the results, so it also opens with no signal.
+The iPhone and iPad app, **ClassDash Companion** on the App Store (just ClassDash on your home screen), is a companion to ClassDash on your computer, like Home Assistant's companion app. It shows what ClassDash on your computer found: what's due, your reminders, your grades and your schedule. Your computer still does the checking and keeps your sign-ins and keys; the phone gets a copy of the results, so it also opens with no signal.
 
 It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 26 or newer.
 
@@ -8,12 +8,16 @@ For now it's an iPhone app: on an iPad it runs in iPhone mode, in a phone-sized 
 
 ## Getting it
 
-The app is in a public beta on TestFlight, Apple's app for trying apps before they're on the App Store:
+[Get ClassDash Companion on the App Store](https://apps.apple.com/app/id6840798140). It's free, with no account and no ads.
+
+### Trying new versions early
+
+New versions come out first in a public beta on TestFlight, Apple's app for trying apps before they're on the App Store:
 
 1. Install **TestFlight** from the App Store.
-2. Open [ClassDash Companion's TestFlight link](https://testflight.apple.com/join/p7stF6Rb) on your phone and tap **Accept**, then **Install**.
+2. Open [ClassDash Companion's TestFlight link](https://testflight.apple.com/join/p7stF6Rb) on your phone and tap **Accept**, then **Install**. It replaces the App Store version.
 
-TestFlight updates the app when a new build comes out. Each build lasts 90 days, and there's always a newer one before then.
+TestFlight updates the app when a new build comes out. Each build lasts 90 days, and there's always a newer one before then. To go back, install it from the App Store again.
 
 ## Connecting to your computer
 

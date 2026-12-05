@@ -2,6 +2,10 @@
 
 What's changed in each version of ClassDash. **Unreleased** is what's built and on `main` but not in a release yet: it becomes the next version's release notes. Earlier versions are on the [Releases page](https://github.com/vemboy200/ClassDash/releases).
 
+## Unreleased
+
+- **ClassDash Companion is on the App Store:** the iPhone app is now [on the App Store](https://apps.apple.com/app/id6840798140), free. TestFlight stays open for trying new versions early.
+
 ## v3.1.0 (2026-12-04)
 
 - **iPhone: Live Activity keeps its class names:** when your computer moved the Live Activity on at a bell, it could show just "Period 2" with no class name or due work until you opened the app, because the Live Activity couldn't read the class list the app had saved. The list is now kept where the Live Activity can always read it.
