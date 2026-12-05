@@ -144,33 +144,30 @@ struct DayPlan: Codable, Equatable {
     }
 }
 
-/// The DayPlan in the keychain group the app shares with its extensions,
-/// readable after the first unlock (the Lock Screen draws it).
+/// The DayPlan in the App Group folder the app shares with its extensions,
+/// readable after the first unlock (the Lock Screen draws it). Not the
+/// keychain: the Live Activity's extension gets no keychain at all
+/// (errSecNotAvailable) when a push from the computer wakes it to draw.
 enum PlanStore {
-    static let service = "ClassDash day plan"
+    static let group = "group.com.clottie.classdash"
+
+    static var file: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent("day-plan.json")
+    }
 
     static func save(_ plan: DayPlan) {
-        guard let data = try? JSONEncoder().encode(plan) else { return }
-        let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        SecItemDelete(match as CFDictionary)
-        var add = match
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        if let g = Bundle.main.object(forInfoDictionaryKey: "ClassDashSharedKeychain") as? String, !g.hasPrefix(".") {
-            add[kSecAttrAccessGroup as String] = g
-        }
-        if SecItemAdd(add as CFDictionary, nil) != errSecSuccess {
-            // No shared group in this build (the simulator without a team).
-            add.removeValue(forKey: kSecAttrAccessGroup as String)
-            SecItemAdd(add as CFDictionary, nil)
-        }
+        guard var url = file, let data = try? JSONEncoder().encode(plan) else { return }
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Rebuilt from the computer at every sync, so it stays on this phone.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        // Where builds before this one kept it.
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ClassDash day plan"] as CFDictionary)
     }
 
     static func load() -> DayPlan? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-        var out: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        guard let url = file, let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(DayPlan.self, from: data)
     }
 }

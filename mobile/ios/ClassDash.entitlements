@@ -13,5 +13,10 @@
 		<string>$(AppIdentifierPrefix)com.clottie.classdash</string>
 		<string>$(AppIdentifierPrefix)com.clottie.classdash.shared</string>
 	</array>
+	<!-- The day's class list for the Live Activity (Shared/ClassDay.swift, PlanStore). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.clottie.classdash</string>
+	</array>
 </dict>
 </plist>

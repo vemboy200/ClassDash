@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<!-- Reads the day's class names the app keeps there (Shared/ClassDay.swift, PlanStore). -->
-	<key>keychain-access-groups</key>
+	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)com.clottie.classdash.shared</string>
+		<string>group.com.clottie.classdash</string>
 	</array>
 </dict>
 </plist>
