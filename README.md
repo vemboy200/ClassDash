@@ -67,6 +67,8 @@ Also on the website, with search: [class.clottie.com/docs](https://class.clottie
 
 GNU Affero General Public License v3.0 — see [LICENSE](LICENSE). Versions up to v2.7.0 were released under the GNU General Public License v3.0, and stay under it.
 
+The iPhone and iPad app (`mobile/ios/`) has an [Apple App Store exception](mobile/ios/COPYING.iOS), the same kind the Nextcloud iOS app uses: the App Store's terms of service conflict with the AGPL, and the exception says that conflict alone won't be treated as a license violation, as long as everything else the AGPL asks for (source code, the license text) is followed.
+
     ClassDash — the all-in-one app for school Copyright (C) 2026 Artem
 
     This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.

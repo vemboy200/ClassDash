@@ -14,6 +14,8 @@ ClassDash is released under the GNU AGPL v3.0 or later (see [LICENSE](LICENSE)).
 
 **Your contribution is licensed under the MIT License.** By submitting a pull request, you license your contribution to the project under the [MIT License](https://opensource.org/license/mit), while ClassDash as a whole stays AGPL. In practice nothing changes for you: your code ships as part of ClassDash under the AGPL like everything else. The difference is that MIT lets the maintainer change ClassDash's license in the future without having to track down every past contributor. If you'd rather your code stay AGPL-only, say so in the pull request before it's merged, and we'll talk about it.
 
+**Changes to the iPhone app** (`mobile/ios/`) are also covered by its [App Store exception](mobile/ios/COPYING.iOS): by sending one, you agree that the conflict between the AGPL and Apple's App Store terms won't be treated as a license violation, so the app can keep shipping on the App Store and TestFlight.
+
 ---
 
 ## Platform support

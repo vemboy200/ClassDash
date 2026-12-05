@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **App Store exception for the iPhone app:** `mobile/ios/` now has an Apple App Store exception to the AGPL ([COPYING.iOS](mobile/ios/COPYING.iOS)), the same kind the Nextcloud iOS app uses, so the app can ship on the App Store. Nothing changes for the computer app.
 - **iPhone: Live Activity readable on the Lock Screen:** the Lock Screen card could show up white with light text, so the class name, countdown and what's due were nearly invisible. The card now draws its own dark background under its text.
 - **The AI fills in your bell times:** open your school's bell schedule PDF in the workspace and ask the AI pane to fill in your bell times. It reads it, saves each schedule in Settings → Schedule (Regular, Minimum day and any others like a late start, with breaks and lunch), and tells you what it saved. Bell times are the only thing the AI can change, only from ClassDash's own AI pane (not other AI apps), and Settings → Schedule then says the AI filled them in, with **Undo** (puts back everything that answer changed) and **Keep**. Needs an AI that can use tools (not Apple Intelligence).
 - **Calendar ⇄ Schedule:** Settings → **Calendar** and Settings → **Schedule** each have a button in their header that goes straight to the other.
