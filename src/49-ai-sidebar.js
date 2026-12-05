@@ -73,6 +73,7 @@ const NO_PDF = `No PDF is open right now, so there's no page below: they're aski
 const NO_WEB = `You can't see web pages they have open in their workspace (Google Docs, Desmos and the like): if they ask about one, say so, and that they can let you see it (the AI button on that page) or paste the part they mean.`;
 const WEB = (n, picture) => `They've let you see ${n === 1 ? 'a web page' : `${n} web pages`} open in their workspace, with read_web_page` +
   `${picture ? ' (and look_at_web_page for a picture of what\'s showing, when the words aren\'t enough, like a graph)' : ''}. Look at it when the question is about it (or might be), not otherwise.`;
+const BELLS = `You can also fill in their bell schedule in ClassDash when they ask (for example from a bell schedule PDF they gave you): read it, check what's saved with get_bell_schedules, then save each schedule with set_bell_schedule, one call each (Regular, Minimum day, and any others like Late start), and tell them what you saved. Don't change it unless they asked.`;
 const NO_PDF_NO_TOOLS = `No PDF is open and you have no tools this time, so you can't see their schoolwork: say so, and answer only what you can without it.`;
 
 function chatFile(doc) { return doc ? path.join(workspace().DIR, doc, 'chat.json') : path.join(workspace().DIR, 'chat.json'); }
@@ -165,7 +166,9 @@ async function ask(question, { doc, page, hints, live, web, s = settings(), comp
   let pictures = [];
   try { pictures = fs.readdirSync(tools.webDir()).filter(f => f.endsWith('.png') && pictured.has(f.slice(0, -4))); } catch {}
   const allowed = { grades: can.grades, web: can.tools && shared.length > 0, webImage: can.tools && shared.length > 0 && pictures.length > 0,
-    webPanes: shared.map(f => f.slice(0, -5)), webPictures: pictures.map(f => f.slice(0, -4)) };
+    webPanes: shared.map(f => f.slice(0, -5)), webPictures: pictures.map(f => f.slice(0, -4)),
+    // Bell times are the one thing it can change (set_bell_schedule in 47-ai-tools.js).
+    schedule: can.tools };
   let runCode = null, runDir = null, offered = null;
   if (can.tools) {
     offered = {
@@ -183,7 +186,7 @@ async function ask(question, { doc, page, hints, live, web, s = settings(), comp
     }
   }
   const system = [BASE, chat.hints ? HINTS : FULL, doc ? (can.tools ? '' : NO_TOOLS) : (can.tools ? NO_PDF : NO_PDF_NO_TOOLS),
-    allowed.web ? WEB(shared.length, allowed.webImage) : NO_WEB].filter(Boolean).join('\n\n');
+    allowed.web ? WEB(shared.length, allowed.webImage) : NO_WEB, allowed.schedule ? BELLS : ''].filter(Boolean).join('\n\n');
   const shown = typeof live === 'string' && /^[a-z0-9]{1,40}$/i.test(live) ? require('./41-grades-center.js').liveWriter(live) : null;
   if (shown && offered) offered.onUse = name => shown.use(name);
   const run = complete || ((a, settingsNow) => require('./37-ai.js').complete(a, settingsNow, { timeoutMs: TIMEOUT_MS }));

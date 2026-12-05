@@ -27,6 +27,9 @@
 //     extras: [{ id: 'x1', kind: 'break' | 'lunch' | 'other', name }]
 //            rows that aren't classes: snack, recess, lunch, office hours.
 //     bellDays: { 'YYYY-MM-DD': schedule }   a bell schedule set by hand
+//     aiUndo: { at, before: { bellSchedules, extras, bells } }   what the
+//            bell times were before the AI pane changed them (setBellsFromAi),
+//            until the user undoes or keeps it
 //     notified: { 'flip:YYYY-MM-DD' | 'repeat:YYYY-MM-DD': iso },
 //     dismissed: { same keys: iso } }   heads-ups dismissed from the page's banner
 //
@@ -174,6 +177,14 @@ function saveSchedule(choices = {}) {
     }
     sched.bells = out;
   }
+  if ('aiUndo' in choices) {
+    // Settings → Schedule's answer to the AI having changed the bell times:
+    // 'undo' puts them back, 'keep' just forgets the old ones.
+    if (!['undo', 'keep'].includes(choices.aiUndo)) return { ok: false, why: 'undo or keep' };
+    const was = sched.aiUndo && sched.aiUndo.before;
+    if (choices.aiUndo === 'undo' && was) Object.assign(sched, { bellSchedules: was.bellSchedules, extras: was.extras, bells: was.bells });
+    delete sched.aiUndo;
+  }
   if ('bellDays' in choices) {
     const days = choices.bellDays;
     if (!days || typeof days !== 'object' || Array.isArray(days) || Object.keys(days).length > 400) return { ok: false, why: 'bad bell schedule days' };
@@ -190,8 +201,176 @@ function saveSchedule(choices = {}) {
     if (!Object.keys(sched.bells[row]).length) delete sched.bells[row];
   }
   for (const [date, id] of Object.entries(sched.bellDays)) if (!scheduleIds.includes(id)) delete sched.bellDays[date];
+  if ('bellSchedules' in choices) calendar.forgetSpecials(sched.bellSchedules.map(b => b.id));
   writeSchedule(sched);
   return { ok: true };
+}
+
+// ── The AI pane filling in bell times (set_bell_schedule, 47-ai-tools.js) ──
+
+// Changes within this long of each other undo together: one answer often
+// fills in several schedules, one call each.
+const AI_UNDO_JOIN_MS = 10 * 60000;
+
+/**
+ * "8:05", "08:05", "8.05", "8:05 AM", "1:05 pm", "13:05" → "HH:MM", or null.
+ * Without AM or PM, 1:00 to 6:59 is taken as the afternoon: bell schedules
+ * often leave it out, and no school day starts at 1 in the morning.
+ */
+function schoolTime(text) {
+  const m = /^\s*(\d{1,2})\s*[:.]\s*(\d{2})\s*([ap])?\.?\s*(m\.?)?\s*$/i.exec(String(text || ''));
+  if (!m) return null;
+  let h = Number(m[1]); const min = Number(m[2]);
+  if (min > 59 || h > 23) return null;
+  const half = m[3] && m[3].toLowerCase();
+  if (half) {
+    if (h < 1 || h > 12) return null;
+    if (half === 'p' && h < 12) h += 12;
+    if (half === 'a' && h === 12) h = 0;
+  } else if (h >= 1 && h <= 6) h += 12;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/** Which bell schedule a name means: 'regular', 'minimum', a saved one's id,
+ *  or null (a new one). */
+function scheduleByName(name, sched) {
+  const n = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (['regular', 'normal', 'regular day', 'normal day', 'regular schedule', 'normal schedule'].includes(n)) return 'regular';
+  if (['minimum', 'minimum day', 'min day', 'minimum day schedule', 'minimum schedule'].includes(n)) return 'minimum';
+  const own = (sched.bellSchedules || []).find(b => b.name.toLowerCase() === n);
+  return own ? own.id : null;
+}
+
+const TIME = '(\\d{1,2}\\s*[:.]\\s*\\d{2}\\s*(?:[ap]\\.?\\s*m?\\.?)?)';
+const RANGE = new RegExp(`${TIME}\\s*(?:-|–|—|to)\\s*${TIME}`, 'gi');
+
+/**
+ * One row as a line of the schedule, the way small models copy it:
+ * "Period 1 8:00 - 8:52", "P3: 10:06–10:58", "1st period 8:00 to 8:52",
+ * "Lunch 11:56 - 12:31". → { name, start, end } (the name says the period,
+ * see setBellsFromAi), or { error }.
+ */
+function rowFromLine(line) {
+  const text = String(line || '').trim();
+  const ranges = [...text.matchAll(RANGE)];
+  if (!ranges.length) return { error: `"${text.slice(0, 60)}": no start and end time in it` };
+  if (ranges.length > 1) return { error: `"${text.slice(0, 60)}": more than one time in it (one row per line, only this schedule's times)` };
+  const m = ranges[0];
+  let name = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/[:|,\-–—]+\s*$/, '').replace(/^\s*[:|,\-–—]+/, '').trim();
+  const nth = /^(\d{1,2})(?:st|nd|rd|th)?\s*(?:period)?$/i.exec(name);
+  if (nth) name = 'Period ' + nth[1];
+  return { name, start: m[1], end: m[2] };
+}
+
+const nextId = (prefix, list) => prefix + (list.reduce((m, x) => Math.max(m, parseInt(String(x.id).slice(1), 10) || 0), 0) + 1);
+// Brunch is the morning break at many schools, not lunch.
+const extraKind = name => (/break|snack|recess|nutrition|brunch/i.test(name) ? 'break' : /lunch/i.test(name) ? 'lunch' : 'other');
+
+/**
+ * The bell times one schedule as the AI read them (from a PDF, usually):
+ *   { schedule: 'Regular' | 'Minimum day' | another name (made if new),
+ *     words?, weekdays?, rows: [{ period?, name?, kind?, start, end }],
+ *     replace? (default true: rows left out don't happen on it) }
+ * A row is a period (a number, or a name like "Period 3") or a break,
+ * lunch or other row by name (made if new). Rows that don't check out are
+ * skipped and said so; the rest is saved. The first change in a while keeps
+ * what was there before, for Settings → Schedule's Undo.
+ */
+function setBellsFromAi(args = {}, now = new Date()) {
+  const sched = readSchedule();
+  const warnings = [];
+  const rows = Array.isArray(args.rows) ? args.rows.slice(0, 40) : [];
+  if (!String(args.schedule || '').trim()) return { error: 'Say which schedule: "Regular", "Minimum day", or a name for another one.' };
+  if (!rows.length) return { error: 'No rows: give each period (and break or lunch) with its start and end.' };
+
+  const own = [...(sched.bellSchedules || [])];
+  let id = scheduleByName(args.schedule, sched);
+  if (!id) {
+    if (own.length >= 10) return { error: 'There are already 10 schedules of the school\'s own; use one of their names.' };
+    id = nextId('s', own);
+    own.push({ id, name: String(args.schedule).trim().slice(0, 40), words: [], weekdays: [] });
+  }
+  const mine = own.find(b => b.id === id);
+  if (mine) {
+    if (Array.isArray(args.words)) mine.words = args.words.map(w => String(w).trim().slice(0, 40)).filter(Boolean).slice(0, 10);
+    if (Array.isArray(args.weekdays)) mine.weekdays = args.weekdays.map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 5);
+  }
+
+  const extras = [...(sched.extras || [])];
+  const bells = JSON.parse(JSON.stringify(sched.bells || {}));
+  if (args.replace !== false) for (const row of Object.keys(bells)) delete bells[row][id];
+  let saved = 0;
+  const periods = new Set();
+  for (let r of rows) {
+    if (typeof r === 'string') {
+      r = rowFromLine(r);
+      if (r.error) { warnings.push(r.error); continue; }
+    }
+    const start = schoolTime(r && r.start), end = schoolTime(r && r.end);
+    const label = r && (r.name || (r.period !== undefined ? `period ${r.period}` : '?'));
+    if (!start || !end) { warnings.push(`${label}: times not understood ("${r && r.start}", "${r && r.end}")`); continue; }
+    if (start >= end) { warnings.push(`${label}: starts after it ends (${start}–${end})`); continue; }
+    // Small models make up their own field names: "label" or "row" for the name.
+    const rowName = String(r.name || r.label || r.row || '').trim();
+    let period = r.period !== undefined && r.period !== null && r.period !== '' && Number.isInteger(Number(r.period)) ? Number(r.period) : null;
+    if (period === null) { const m = /^\s*(?:period|per\.?|pd\.?|p)\s*(\d{1,2})\s*$/i.exec(rowName) || /^\s*(\d{1,2})(?:st|nd|rd|th)?\s*(?:period)?\s*$/i.exec(rowName); if (m) period = Number(m[1]); }
+    let key;
+    if (period !== null) {
+      if (period < 0 || period > 20) { warnings.push(`period ${period}: periods go from 0 to 20`); continue; }
+      key = String(period);
+      periods.add(key);
+    } else {
+      const name = rowName.slice(0, 40);
+      if (!name) { warnings.push(`the row ${start}–${end} has neither "period" nor "name", so it was skipped`); continue; }
+      let x = extras.find(e => e.name.toLowerCase() === name.toLowerCase());
+      if (!x) {
+        if (extras.length >= 15) { warnings.push(`${name}: there are already 15 breaks and other rows`); continue; }
+        x = { id: nextId('x', extras), kind: EXTRA_KINDS.includes(r.kind) ? r.kind : extraKind(name), name };
+        extras.push(x);
+      }
+      key = x.id;
+    }
+    (bells[key] ||= {})[id] = { start, end };
+    saved++;
+  }
+  for (const row of Object.keys(bells)) if (!Object.keys(bells[row]).length) delete bells[row];
+  if (!saved) {
+    return { error: 'Nothing saved: ' + warnings.slice(0, 5).join('; ') + (warnings.length > 5 ? '; …' : '') +
+      '. Call set_bell_schedule again with each row as its line from the schedule, like "Period 1 8:00 - 8:52" and "Lunch 11:56 - 12:31".' };
+  }
+
+  const onList = new Set((sched.classes || []).map(c => c.period).filter(p => p !== null && p !== undefined).map(String));
+  const missing = [...periods].filter(p => !onList.has(p));
+  if (missing.length && onList.size) warnings.push(`period ${missing.join(', ')} isn't on the student's class list (saved anyway)`);
+
+  const before = { bellSchedules: sched.bellSchedules || [], extras: sched.extras || [], bells: sched.bells || {} };
+  const keepOld = sched.aiUndo && now - new Date(sched.aiUndo.at) < AI_UNDO_JOIN_MS;
+  const result = saveSchedule({ bellSchedules: own, extras, bells });
+  if (!result.ok) return { error: result.why };
+  const after = readSchedule();
+  after.aiUndo = keepOld ? { ...sched.aiUndo, at: now.toISOString() } : { at: now.toISOString(), before };
+  writeSchedule(after);
+  return { saved: `${saved} row${saved === 1 ? '' : 's'} on ${mine ? mine.name : id === 'minimum' ? 'Minimum day' : 'Regular'}`, ...(warnings.length ? { warnings } : {}) };
+}
+
+/** The bell schedules as the AI pane sees them (get_bell_schedules). */
+function bellsForAi(sched = readSchedule()) {
+  const name = id => (id === 'regular' ? 'Regular' : id === 'minimum' ? 'Minimum day' : ((sched.bellSchedules || []).find(b => b.id === id) || {}).name);
+  const rowOf = key => {
+    const x = (sched.extras || []).find(e => e.id === key);
+    return x ? { name: x.name, kind: x.kind } : { period: Number(key) };
+  };
+  const schedules = [...BUILT_IN, ...(sched.bellSchedules || []).map(b => b.id)].map(id => {
+    const own = (sched.bellSchedules || []).find(b => b.id === id);
+    const rows = Object.entries(sched.bells || {}).filter(([, v]) => v[id]).map(([k, v]) => ({ ...rowOf(k), start: v[id].start, end: v[id].end }))
+      .sort((a, b) => (a.start < b.start ? -1 : 1));
+    return { name: name(id), ...(own ? { words: own.words, weekdays: own.weekdays } : { builtIn: id === 'regular' ? 'every normal school day' : 'days the school calendar marks as minimum days' }), rows };
+  });
+  return {
+    classes: (sched.classes || []).map(c => ({ period: c.period, class: c.class, days: c.days })),
+    schedules,
+    note: (sched.classes || []).length ? undefined : 'The student has no classes on their schedule yet (Settings → Schedule): times can still be saved by period.',
+  };
 }
 
 /**
@@ -406,6 +585,9 @@ function markNotified(list, now = new Date()) {
  * user's, null for the two built in (the page and the API say those in the
  * user's language). Strongest first:
  *   'set'       set for that date by hand (Settings → Schedule)
+ *   'special'   the school calendar makes it a special day on that bell
+ *               schedule (a mark or a kind of event set to it, or the day
+ *               changed to it by hand, 33-school-calendar.js)
  *   'calendar'  a title on the school calendar that day has one of a bell
  *               schedule's words ("Minimum Day - Assembly" → "assembly"),
  *               first in the list wins
@@ -423,12 +605,14 @@ function bellScheduleOn(date, sched = readSchedule(), cal = calendar.readCalenda
   };
   const set = (sched.bellDays || {})[key];
   if (set && (BUILT_IN.includes(set) || list.some(b => b.id === set))) return pick(set, 'set');
+  const info = calendar.dayInfo(key, cal);
+  if (info.special && list.some(b => b.id === info.special)) return pick(info.special, 'special');
   const texts = calendar.dayTexts(key, cal).map(t => t.toLowerCase());
   const byWord = list.find(b => (b.words || []).some(w => texts.some(t => t.includes(w))));
   if (byWord) return pick(byWord.id, 'calendar');
   const byWeekday = list.find(b => (b.weekdays || []).includes(d.getDay()));
   if (byWeekday) return pick(byWeekday.id, 'weekday');
-  if (calendar.dayInfo(key, cal).kind === 'minimumDay') return pick('minimum', 'minimumDay');
+  if (info.kind === 'minimumDay') return pick('minimum', 'minimumDay');
   return pick('regular', null);
 }
 
@@ -495,7 +679,9 @@ function scheduleView(now = new Date(), sched = readSchedule(), cal = calendar.r
 function schedulePayload(now = new Date()) {
   const sched = readSchedule();
   const cal = calendar.readCalendar();
-  const { notified, dismissed, ...saved } = sched;
+  const { notified, dismissed, aiUndo, ...saved } = sched;
+  // Only when the AI changed the bell times, not what they were.
+  if (aiUndo) saved.aiChanged = aiUndo.at;
   return {
     saved, days: dayTypes(addDays(now, -200), addDays(now, 400), sched, cal), view: scheduleView(now, sched, cal),
     bellUpcoming: bellScheduleUpcoming(now, 60, sched, cal),
@@ -526,6 +712,6 @@ function nextMeetings(now = new Date(), sched = readSchedule(), cal = calendar.r
 }
 
 module.exports = {
-  FILE, TYPES, BUILT_IN, EXTRA_KINDS, readSchedule, bellScheduleOn, bellScheduleUpcoming, saveSchedule, periodFromName, dayTypes, dayType, classesOn, previousSchoolDay,
+  FILE, TYPES, BUILT_IN, EXTRA_KINDS, readSchedule, schoolTime, rowFromLine, setBellsFromAi, bellsForAi, bellScheduleOn, bellScheduleUpcoming, saveSchedule, periodFromName, dayTypes, dayType, classesOn, previousSchoolDay,
   headsUps, dueNotifications, markNotified, dismissHeadsUp, scheduleView, schedulePayload, nextMeetings,
 };

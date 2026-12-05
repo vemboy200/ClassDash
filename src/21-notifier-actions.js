@@ -1259,8 +1259,13 @@ function act(action, arg) {
       }
       // The web pages saved for it are gone afterwards, however it went.
       const forget = () => { try { fs.rmSync(require('./47-ai-tools.js').webDir(), { recursive: true, force: true }); } catch {} };
+      // Whether the AI filled in bell times (set_bell_schedule, here or through
+      // MCP): if so, Settings → Schedule shows them, with Undo.
+      const aiChanged = () => { try { return (require('./35-school-schedule.js').readSchedule().aiUndo || {}).at || null; } catch { return null; } };
+      const changedBefore = aiChanged();
       return require('./49-ai-sidebar.js').ask(payload.question, { doc: payload.doc, page: payload.page, hints: payload.hints, live: payload.live, web: payload.web }).then(result => {
         forget();
+        if (aiChanged() !== changedBefore) redrawCards();
         logAction(result.ok ? '  workspace question answered' : `  workspace question not answered: ${result.why}${result.detail ? ' (' + result.detail + ')' : ''}`);
         const { t } = require('./18-language.js');
         return result.ok ? { ...result, action } : { ...result, action, why: t('wsAiWhy_' + result.why) + (result.detail ? ' ' + result.detail : '') };

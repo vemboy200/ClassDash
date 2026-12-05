@@ -105,6 +105,25 @@ ok('removing a schedule takes its times and days with it', save({ bellSchedules:
   !schedule.readSchedule().bells['1'].s1 && !('2027-01-11' in schedule.readSchedule().bellDays) && schedule.readSchedule().bellDays['2027-01-14'] === 'regular');
 ok('removing a break takes its times with it', save({ extras: [] }).ok && !('x1' in schedule.readSchedule().bells));
 
+// ── special days on the school calendar ──
+{
+  const calendar = require(path.join(proj, '33-school-calendar.js'));
+  const cal = o => actions.main('saveCalendar', b64(o));
+  save({ bellSchedules: [...schedule.readSchedule().bellSchedules, { id: 's4', name: 'Rally' }], bellDays: {} });
+  ok('a kind of event can be a special day on a bell schedule', cal({ icsMeanings: { 'minimum day - assembly': 'special:s4' } }).ok &&
+    on('2027-01-14') === 's4/special' && calendar.dayInfo('2027-01-14').kind === null, on('2027-01-14'));
+  ok('...and so can a day changed by hand; "normal" by hand is Regular', cal({ overrides: { '2027-01-11': 'special:s4', '2027-01-15': 'normal' } }).ok &&
+    on('2027-01-11') === 's4/special' && on('2027-01-15') === 'regular/null', on('2027-01-11') + ' ' + on('2027-01-15'));
+  ok('...a date set in Schedule still wins', save({ bellDays: { '2027-01-11': 'minimum' } }).ok && on('2027-01-11') === 'minimum/set');
+  save({ bellDays: {} });
+  ok('something that isn\'t a special day isn\'t taken', cal({ icsMeanings: { 'minimum day': 'special:x' }, overrides: { '2027-01-11': 'special:s4', '2027-01-13': 'special:' } }).ok &&
+    calendar.readCalendar().ics.meanings['minimum day'] === 'minimumDay' && !('2027-01-13' in calendar.readCalendar().overrides));
+  ok('removing the bell schedule forgets its special days on the calendar', save({ bellSchedules: schedule.readSchedule().bellSchedules.filter(b => b.id !== 's4') }).ok &&
+    calendar.readCalendar().ics.meanings['minimum day - assembly'] === 'event' && !('2027-01-11' in calendar.readCalendar().overrides) && on('2027-01-14') === 'regular/null',
+    JSON.stringify(calendar.readCalendar().ics.meanings) + on('2027-01-14'));
+  cal({ icsMeanings: { 'minimum day - assembly': 'minimumDay' }, overrides: { [soonKey]: 'minimumDay', '2027-01-12': 'minimumDay' } });
+}
+
 // ── the page ──
 (async () => {
   save({ extras: [{ id: 'x1', kind: 'lunch', name: 'Lunch' }], bellDays: {} });
@@ -112,7 +131,7 @@ ok('removing a break takes its times with it', save({ extras: [] }).ok && !('x1'
   const errors = [], sent = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/navigation/i.test(e.message)) errors.push(String(e.message)); });
   const dom = await JSDOM.fromFile(path.join(proj, 'summary.html'), { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.Element.prototype.scrollIntoView = function () {}; w.confirm = () => true; w.webkit = { messageHandlers: { classdash: { postMessage: m => sent.push(m) } } }; } });
+    beforeParse(w) { w.Element.prototype.scrollIntoView = function () {}; w.scrollTo = () => {}; w.confirm = () => true; w.webkit = { messageHandlers: { classdash: { postMessage: m => sent.push(m) } } }; } });
   await sleep(300);
   const w = dom.window, d = w.document;
   const box = () => d.getElementById('schedule-settings');
@@ -167,6 +186,33 @@ ok('removing a break takes its times with it', save({ extras: [] }).ok && !('x1'
   ok('the school\'s own schedule can be removed', decoded(last()).bellSchedules.length === 1);
   reply(last());
   ok('...back on Regular', tabs()[0].getAttribute('aria-pressed') === 'true' && tabs().length === 3);
+  // Settings → Calendar: a kind of event can be a special day.
+  const feedSelect = () => d.querySelector('#calendar-settings-feed select[data-group="minimum day"]');
+  const calSent = () => sent.filter(m => m.action === 'saveCalendar').pop();
+  ok('the calendar offers each special day and a new one', feedSelect() && [...feedSelect().options].some(o => o.value === 'special:s2' && o.textContent === 'Special: Late start') &&
+    [...feedSelect().options].some(o => o.value === 'newSpecial'), feedSelect() && [...feedSelect().options].map(o => o.value).join());
+  feedSelect().value = 'newSpecial'; feedSelect().onchange();
+  const made = decoded(last()).bellSchedules;
+  ok('..."New special day…" makes a bell schedule named after the event', made.length === 2 && made[1].name === 'Minimum Day' && made[1].id === 's3', JSON.stringify(made));
+  reply(last());
+  ok('...and makes those events that special day', calSent() && decoded(calSent()).icsMeanings['minimum day'] === 'special:s3', calSent() && JSON.stringify(decoded(calSent()).icsMeanings));
+  w.classdashBridgeResult(calSent().id, actions.main('saveCalendar', calSent().arg));
+  ok('...and the computer agrees', schedule.bellScheduleOn('2027-01-15').id === 's3');
+  // Clicking a plain day goes through the special days too.
+  const plain = d.querySelector('#calendar-view .calendar-day.day-normal');
+  const date = plain.getAttribute('data-date');
+  const kinds = [];
+  for (let i = 0; i < 4; i++) {
+    d.querySelector(`#calendar-view .calendar-day[data-date="${date}"]`).click();
+    kinds.push(decoded(calSent()).overrides[date] || 'normal');
+  }
+  ok('clicking a day: no school, minimum day, each special day, normal', kinds.join() === 'noSchool,minimumDay,special:s2,special:s3', kinds.join());
+  ok('...drawn as a special day', d.querySelector(`#calendar-view .calendar-day[data-date="${date}"]`).classList.contains('day-special'));
+  const section = id => d.querySelector(`.settings-section[data-section="${id}"]`);
+  section('schedule').querySelector('.settings-swap').click();
+  ok('Schedule\'s header button goes to Calendar', !section('calendar').hidden && section('schedule').hidden);
+  section('calendar').querySelector('.settings-swap').click();
+  ok('...and Calendar\'s back to Schedule', !section('schedule').hidden && section('calendar').hidden);
   ok('the page script runs clean', errors.length === 0, errors.join('\n'));
   dom.window.close();
 })();

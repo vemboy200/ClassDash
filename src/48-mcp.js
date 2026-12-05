@@ -62,10 +62,10 @@ function writeRuns(runs) {
 }
 
 /** A code for one sidebar run: { grades, web, webImage, webPanes, webPictures }. Ended by endRun, or in an hour. */
-function issueRun({ grades = false, web = false, webImage = false, webPanes = [], webPictures = [] } = {}, now = Date.now()) {
+function issueRun({ grades = false, web = false, webImage = false, webPanes = [], webPictures = [], schedule = false } = {}, now = Date.now()) {
   const code = crypto.randomBytes(24).toString('hex');
   const ids = list => (Array.isArray(list) ? list : []).filter(id => /^[a-z0-9]{1,12}$/.test(id));
-  writeRuns([...readRuns(now), { hash: hash(code), grades: !!grades, web: !!web, webImage: !!webImage, webPanes: ids(webPanes), webPictures: ids(webPictures), until: now + RUN_MINUTES * 60000 }]);
+  writeRuns([...readRuns(now), { hash: hash(code), grades: !!grades, web: !!web, webImage: !!webImage, webPanes: ids(webPanes), webPictures: ids(webPictures), schedule: !!schedule, until: now + RUN_MINUTES * 60000 }]);
   return code;
 }
 function endRun(code) {
@@ -86,7 +86,7 @@ function access(env = process.env, argv = process.argv) {
   const code = runCode(env, argv);
   if (code) {
     const run = readRuns().find(r => r.hash === hash(code));
-    if (run) return { ok: true, internal: true, grades: run.grades, web: !!run.web, webImage: !!run.webImage, webPanes: run.webPanes || [], webPictures: run.webPictures || [] };
+    if (run) return { ok: true, internal: true, grades: run.grades, web: !!run.web, webImage: !!run.webImage, webPanes: run.webPanes || [], webPictures: run.webPictures || [], schedule: !!run.schedule };
   }
   const s = require('./19-settings.js').read();
   if (!s.aiMcpExternal) return { ok: false, why: 'ClassDash isn\'t letting other AI apps use it. Turn on "Let other AI apps use ClassDash" in ClassDash\'s Settings → AI.' };

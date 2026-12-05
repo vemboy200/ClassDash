@@ -10,7 +10,12 @@
 //     ics: { url, fetchedAt, error, events: [{ start, end, summary, group }],
 //            groups: { group: name }, meanings: { group: 'noSchool' | 'minimumDay' | 'event' | 'hide' },
 //            days: { group: 'odd' | 'even' | 'A' | 'B' | 'flip' } },
-//     overrides: { date: 'noSchool' | 'minimumDay' | 'normal' } }
+//     overrides: { date: 'noSchool' | 'minimumDay' | 'normal' | 'special:s1' } }
+//
+// A SPECIAL DAY runs on one of the school's own bell schedules (an
+// assembly, a rally, finals; Settings → Schedule, 35-school-schedule.js):
+// a mark or a kind of event can mean 'special:<schedule id>', and so can a
+// day changed by hand. It's still a school day. See dayInfo's `special`.
 //
 // The PDF's marks are kept as they were read, page by page, with what each
 // mark means next to them, so changing a meaning or the pages used later
@@ -42,6 +47,8 @@ const ICS_MEANINGS = [...KINDS, 'event', 'hide'];
 // nothing changes. 'flip' is for calendars that just say "flipped".
 // Stored as pdf.days { mark: … } and ics.days { group: … }; none = no key.
 const SCHEDULE_DAYS = ['odd', 'even', 'A', 'B', 'flip'];
+const SPECIAL = /^special:(s\d{1,3})$/;
+const specialOf = kind => { const m = SPECIAL.exec(String(kind || '')); return m ? m[1] : null; };
 const FLIP_WORDS = /\bflip(ped)?\b|\bswitch(ed)? day\b|\bday swap\b/;
 
 /** Which schedule day a legend line or event title names, or ''. */
@@ -160,7 +167,7 @@ function saveChoices(choices = {}) {
   if (cal.pdf && cal.pdf.marks) {
     const meanings = { ...cal.pdf.meanings };
     for (const [mark, kind] of Object.entries(choices.meanings || {})) {
-      if (mark in meanings && MEANINGS.includes(kind)) meanings[mark] = kind;
+      if (mark in meanings && (MEANINGS.includes(kind) || specialOf(kind))) meanings[mark] = kind;
     }
     const days = { ...cal.pdf.days };
     for (const [mark, day] of Object.entries(choices.days || {})) {
@@ -172,7 +179,7 @@ function saveChoices(choices = {}) {
   if (cal.ics && (choices.icsMeanings || choices.icsDays)) {
     const meanings = { ...cal.ics.meanings };
     for (const [group, kind] of Object.entries(choices.icsMeanings || {})) {
-      if (group in meanings && ICS_MEANINGS.includes(kind)) meanings[group] = kind;
+      if (group in meanings && (ICS_MEANINGS.includes(kind) || specialOf(kind))) meanings[group] = kind;
     }
     const days = { ...cal.ics.days };
     for (const [group, day] of Object.entries(choices.icsDays || {})) {
@@ -195,9 +202,27 @@ function saveChoices(choices = {}) {
 function cleanOverrides(raw) {
   const out = {};
   for (const [date, kind] of Object.entries(raw || {})) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && [...KINDS, 'normal'].includes(kind)) out[date] = kind;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && ([...KINDS, 'normal'].includes(kind) || specialOf(kind))) out[date] = kind;
   }
   return out;
+}
+
+/** When the school's own bell schedules change: marks and kinds of event
+ *  meaning one that's gone go back to plain (ignored, just an event), and
+ *  days changed by hand to one are changed back. */
+function forgetSpecials(keep) {
+  const cal = readCalendar();
+  const gone = kind => { const id = specialOf(kind); return id && !keep.includes(id); };
+  let changed = false;
+  const clean = (meanings, plain) => {
+    const out = { ...(meanings || {}) };
+    for (const [k, v] of Object.entries(out)) if (gone(v)) { out[k] = plain; changed = true; }
+    return out;
+  };
+  if (cal.pdf && cal.pdf.meanings) cal.pdf = { ...cal.pdf, meanings: clean(cal.pdf.meanings, 'ignore') };
+  if (cal.ics && cal.ics.meanings) cal.ics = { ...cal.ics, meanings: clean(cal.ics.meanings, 'event') };
+  for (const [date, kind] of Object.entries(cal.overrides || {})) if (gone(kind)) { delete cal.overrides[date]; changed = true; }
+  if (changed) writeCalendar(cal);
 }
 
 /** Forgets the PDF and any days changed by hand (the feed stays). */
@@ -358,7 +383,8 @@ function legendLabel(pdf, mark) {
 
 /**
  * One day: { date, kind: 'noSchool' | 'minimumDay' | null, label, events,
- *   scheduleDay: 'A' (odd or A) | 'B' (even or B) | 'flip' | null }.
+ *   scheduleDay: 'A' (odd or A) | 'B' (even or B) | 'flip' | null,
+ *   special: a bell schedule id ('s1') or null }.
  * No school beats a minimum day, from the PDF or the feed alike; events are
  * the titles of the feed's events that are just events.
  */
@@ -385,9 +411,15 @@ function dayInfo(date, cal = readCalendar()) {
     const hit = found.find(f => f.kind === want);
     if (hit) { kind = want; label = hit.label; break; }
   }
+  let special = null;
+  for (const f of found) special = special || specialOf(f.kind);
   const override = (cal.overrides || {})[key];
-  if (override) { kind = override === 'normal' ? null : override; label = ''; }
-  return { date: key, kind, label, events, scheduleDay: scheduleDay || null };
+  if (override) {
+    special = specialOf(override);
+    kind = override === 'normal' || special ? null : override;
+    label = '';
+  }
+  return { date: key, kind, label, events, scheduleDay: scheduleDay || null, special };
 }
 
 /** Every title the calendar has for a date, whatever it was chosen to mean:
@@ -480,6 +512,6 @@ module.exports = {
   FILE, KINDS, MEANINGS, ICS_MEANINGS, MARKS,
   readCalendar, guessMeanings, importRead, saveChoices, clearCalendar,
   icsGroup, guessIcsMeaning, saveIcs, saveIcsError, refreshFeed, clearIcs, icsStale,
-  SCHEDULE_DAYS, guessScheduleDay, markedDays,
+  SCHEDULE_DAYS, guessScheduleDay, markedDays, specialOf, forgetSpecials,
   dayInfo, dayTexts, hasCalendar, isSchoolDay, nextSchoolDay, placeholderDue, upcoming, upcomingEvents, dayKey,
 };

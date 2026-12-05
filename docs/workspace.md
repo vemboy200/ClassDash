@@ -49,6 +49,6 @@ The first time, the **AI** pane shows a short warning about what the AI is for a
   The page only goes to the AI when it decides your question needs it, and it says so under the answer; nothing about the page is kept after. While a web page is the pane in front, a note in the AI pane says whether the AI can see it.
 - It shows what it's looking at while it works, and what it looked at under each answer.
 - **Hints only** is on by default for each chat: the AI helps you get there yourself (explains the idea, points to where the answer is, asks a guiding question, checks your attempt) instead of giving answers. Turn it off where you just want explanations.
-- It can only read: it can't change, hide or turn in anything, and it never types into a page.
+- It can only read: it can't change, hide or turn in anything, and it never types into a page. The one exception is your bell times: ask it to fill them in from your school's bell schedule PDF and it saves them in Settings → Schedule, where you can check them and **Undo**.
 - The button under the question box picks the AI, the model and how hard it thinks, for this chat and the Grades center's (see [AI](ai.md#picking-the-ai-and-model)).
 - A local AI keeps all of this on your computer; a cloud one gets the page and whatever it looks up, after you've ticked its box in Settings → AI. Apple Intelligence only sees the page, since it can't look things up.

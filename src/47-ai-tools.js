@@ -11,12 +11,19 @@
  *     (Codex, Claude Code) and for other AI apps the person connects
  *     themselves (Antigravity, OpenCode, Claude Desktop...).
  *
- * ── Only looking ──
+ * ── Only looking, but for bell times ──
  *
- * Every tool only reads what ClassDash has already saved. None of them can
- * change, hide, mark done or turn in anything, write on a PDF, or start a
- * check, so whatever an AI is asked (or tricked into by text in an
- * assignment), the worst it can do is read. Grades are the most personal
+ * Every tool but one only reads what ClassDash has already saved. None of
+ * them can change, hide, mark done or turn in anything, write on a PDF, or
+ * start a check, so whatever an AI is asked (or tricked into by text in an
+ * assignment), the worst it can do is read.
+ *
+ * The one that writes is set_bell_schedule, so a student can hand the AI
+ * pane their school's bell schedule PDF and have it fill in Settings →
+ * Schedule. It's only there in the AI pane's own runs (ctx.schedule), never
+ * for other AI apps, it can only change bell times (not classes, the
+ * calendar or anything else), and Settings → Schedule then says the AI
+ * changed them, with Undo (setBellsFromAi in 35-school-schedule.js). Grades are the most personal
  * part, so get_grades is only there when the caller allows it (ctx.grades):
  * the sidebar for a local AI or one ticked in the Grades center's box, the
  * MCP server for other apps only with its own box ticked.
@@ -41,6 +48,7 @@ const MAX_PAGES = 10;
 
 const api = () => require('./17-api.js');
 const workspace = () => require('./46-workspace.js');
+const schedule = () => require('./35-school-schedule.js');
 // Where the Mac app saves the web pages allowed for this question.
 const webDir = () => path.join(workspace().DIR, 'web');
 
@@ -253,6 +261,36 @@ const TOOLS = [
     run: (args, ctx) => webPicture(args.pane ? String(args.pane) : '', ctx),
   },
   {
+    name: 'get_bell_schedules',
+    schedule: true,
+    description: 'The student\'s bell schedules as saved in ClassDash (Settings → Schedule): their classes by period, and for each schedule (Regular, Minimum day, and any of the school\'s own) when each period, break and lunch starts and ends.',
+    input: { type: 'object', properties: {} },
+    run: () => schedule().bellsForAi(),
+  },
+  {
+    name: 'set_bell_schedule',
+    schedule: true,
+    description: 'Saves the bell times of one schedule in ClassDash, ONLY when the student asked you to fill in or change their bell schedule (for example from a bell schedule PDF they gave you). ' +
+      'One call per schedule: "Regular" (normal days), "Minimum day", or another name for one of the school\'s own (made if new, like "Late start" or "Rally"). ' +
+      'In "rows", copy each row of that schedule as a line of text with its name and times, like "Period 1 8:00 - 8:52" or "Lunch 11:56 - 12:31", every row of that schedule and only its times. ' +
+      'Passing periods are the gaps between rows: leave them out. Rows you leave out don\'t happen on that schedule. The student can undo it in Settings → Schedule. Tell them what you saved.',
+    input: {
+      type: 'object',
+      properties: {
+        schedule: { type: 'string', description: 'Regular, Minimum day, or the name of another schedule.' },
+        rows: {
+          type: 'array',
+          description: 'Every row of this schedule, in order, each as a line: "Period 1 8:00 - 8:52", "Brunch 9:50 - 10:00", "Lunch 11:56 - 12:31".',
+          items: { type: 'string' },
+        },
+        words: { type: 'array', items: { type: 'string' }, description: 'Only for the school\'s own schedules: words on the school calendar for days on it (like "assembly").' },
+        weekdays: { type: 'array', items: { type: 'number' }, description: 'Only for the school\'s own schedules: weekdays it\'s on every week, 1 Monday to 5 Friday (a late start every Wednesday is [3]).' },
+      },
+      required: ['schedule', 'rows'],
+    },
+    run: args => schedule().setBellsFromAi(args),
+  },
+  {
     name: 'get_grades',
     grades: true,
     description: 'The student\'s grades: each class\'s grade and percent, or one class\'s graded assignments in full.',
@@ -269,9 +307,9 @@ const TOOLS = [
   },
 ];
 
-/** The tools this caller may use. ctx: { grades, web, webImage } (booleans) */
+/** The tools this caller may use. ctx: { grades, web, webImage, schedule } (booleans) */
 function toolsFor(ctx = {}) {
-  return TOOLS.filter(t => (!t.grades || ctx.grades) && (!t.web || ctx.web) && (!t.webImage || ctx.webImage));
+  return TOOLS.filter(t => (!t.grades || ctx.grades) && (!t.web || ctx.web) && (!t.webImage || ctx.webImage) && (!t.schedule || ctx.schedule));
 }
 
 /**

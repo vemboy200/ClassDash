@@ -1889,8 +1889,8 @@ ${classLinksField(s.classLinks)}
         <input type="checkbox" class="toggle" data-bool-key="assignmentLinksSameClass"${s.assignmentLinksSameClass ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsAssignmentLinksSameClassHint'))}</span>
       </label>` },
-    { id: 'calendar', label: t('settingsSectionCalendar'), desc: t('settingsDescCalendar'), body: calendarSettings() },
-    { id: 'schedule', label: t('settingsSectionSchedule'), desc: t('settingsDescSchedule'), body: `
+    { id: 'calendar', label: t('settingsSectionCalendar'), desc: t('settingsDescCalendar'), swap: 'schedule', body: calendarSettings() },
+    { id: 'schedule', label: t('settingsSectionSchedule'), desc: t('settingsDescSchedule'), swap: 'calendar', body: `
       <p class="hint">${escapeHtml(t('scheduleIntro'))}</p>
       <div id="schedule-settings"></div>
       <span class="hint schedule-save-state"></span>` },
@@ -2009,9 +2009,18 @@ ${field('passLimitMs', t('settingsPassLimit'), String(s.passLimitMs), t('setting
     `<span class="settings-row-text"><span class="settings-row-name">${escapeHtml(sec.label)}</span>` +
     `<span class="settings-row-desc">${escapeHtml(sec.desc)}</span></span><span class="settings-row-go" aria-hidden="true">›</span></button>`).join('\n');
 
+  // Sections that go together (Calendar and Schedule) have a button in the
+  // header straight to the other one.
+  const settingsSwapButton = (sec, all) => {
+    const other = sec.swap && all.find(x => x.id === sec.swap);
+    if (!other) return '';
+    return `<button type="button" class="mini-btn settings-swap" data-swap="${other.id}" onclick="showSettingsSection('${other.id}')">` +
+      `<span class="pixel-icon ${ROW_ICONS[other.id]}" aria-hidden="true"></span>${escapeHtml(other.label)} ›</button>`;
+  };
+
   const sectionBlocks = sections.map(sec =>
     `      <div class="settings-section" data-section="${sec.id}"${sec.parent ? ` data-parent="${sec.parent}"` : ''} hidden>
-        <div class="settings-section-head"><button type="button" class="settings-back" onclick="settingsBack()" title="${escapeHtml(t('settingsBack'))}" aria-label="${escapeHtml(t('settingsBack'))}"><span class="pixel-icon icon-back"></span></button><h2>${escapeHtml(sec.label)}</h2></div>${sec.body}
+        <div class="settings-section-head"><button type="button" class="settings-back" onclick="settingsBack()" title="${escapeHtml(t('settingsBack'))}" aria-label="${escapeHtml(t('settingsBack'))}"><span class="pixel-icon icon-back"></span></button><h2>${escapeHtml(sec.label)}</h2>${settingsSwapButton(sec, sections)}</div>${sec.body}
       </div>`).join('\n');
 
   return `  <div class="settings-panel" id="settings-panel" hidden>
@@ -2344,6 +2353,8 @@ ${rows.length ? rows.join('\n') : `      <div class="check-status-row"><span cla
 // :root tokens in the stylesheet are built from these too, because an
 // SVG in a border-image can't read CSS variables, so the two have to be
 // generated from the same place or they'd drift apart.
+// Special days (a bell schedule of the school's own) on the calendar.
+const SPECIAL_DAY_COLOR = '#9b5de5';
 const PIXEL_THEME = {
   light: { bg: '#f6f7f9', card: '#ffffff', line: '#e5e7eb', dim: '#6b7280', warnbg: '#fffaeb', tipbg: '#dafbe1', ink: '#101018', new: '#0004ff', hot: '#d40000', amber: '#f2b600' },
   dark:  { bg: '#16181c', card: '#1f2226', line: '#2f3338', dim: '#9aa0a6', warnbg: '#2a2314', tipbg: '#12261a', ink: '#66718a', new: '#00ffff', hot: '#ff6b6b', amber: '#ffd23f' },
@@ -2610,7 +2621,7 @@ function pixelCornerCss() {
   // event is hovered below the month; otherwise it's the fill colour.
   const calendarSprites = (t) => {
     const amber = PIXEL_THEME.light.amber;
-    return [['', 'none'], ['.day-noSchool', t.hot], ['.day-minimumDay', amber]].map(([kind, fill]) => `
+    return [['', 'none'], ['.day-noSchool', t.hot], ['.day-minimumDay', amber], ['.day-special', SPECIAL_DAY_COLOR]].map(([kind, fill]) => `
   .calendar-day${kind} { border-image-source: ${pixelSprite('pill', fill, fill)}; }
   .calendar-day${kind}:hover { border-image-source: ${pixelSprite('pill', t.ink, fill)}; }
   .calendar-day${kind}.day-changed, .calendar-day${kind}.event-hover { border-image-source: ${pixelSprite('pill', t.new, fill)}; }
@@ -3632,6 +3643,8 @@ ${cardHtml[id]}
   .settings-row-go { font-size: 22px; color: var(--dim); line-height: 1; }
   .settings-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .settings-section-head h2 { margin: 0; }
+  .settings-swap { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .settings-swap .pixel-icon { width: 16px; height: 16px; }
   .settings-menu .settings-section-head { min-height: 32px; }
   .settings-back {
     display: flex; background: none; border: none; color: var(--text);
@@ -3910,6 +3923,7 @@ ${cardHtml[id]}
   .calendar-day.day-today { font-weight: 700; text-decoration: underline; }
   .day-noSchool { background: var(--hot); color: var(--card); }
   .day-minimumDay { background: ${PIXEL_THEME.light.amber}; color: #101018; }
+  .day-special { background: ${SPECIAL_DAY_COLOR}; color: #fff; }
   .calendar-day.day-changed, .calendar-swatch.day-changed { border-color: var(--new); }
   .calendar-key { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--dim); margin: 8px 0 4px; }
   .calendar-key-item { display: inline-flex; align-items: center; gap: 4px; }
@@ -3932,7 +3946,7 @@ ${cardHtml[id]}
   .calendar-ics-url { flex: 1 1 220px; min-width: 0; }
   .calendar-day { position: relative; }
   .calendar-day-type { position: absolute; top: 1px; left: calc(50% + 9px); font-size: 9px; line-height: 1.2; color: var(--dim); }
-  .day-noSchool .calendar-day-type, .day-minimumDay .calendar-day-type { color: inherit; opacity: .75; }
+  .day-noSchool .calendar-day-type, .day-minimumDay .calendar-day-type, .day-special .calendar-day-type { color: inherit; opacity: .75; }
   .calendar-day.day-flipped .calendar-day-type { color: var(--new); font-weight: 700; opacity: 1; }
   .grades-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .grade-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -4051,6 +4065,7 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
   .schedule-bell { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; align-self: stretch; font-size: 13px; }
   .schedule-bell-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .schedule-bell input { width: auto; color-scheme: light dark; }
+  .schedule-bell-ai { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; align-self: stretch; }
   .schedule-bell-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
   .schedule-bell-tab[aria-pressed="true"] { outline: 2px solid var(--text); font-weight: 600; }
   .schedule-bell-rows { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
@@ -4536,7 +4551,8 @@ const WORDS = ${JSON.stringify({
   calendarNoLegend: t('calendarNoLegend'),
   calendarScheduleDays: { none: t('calendarDayNone'), odd: t('calendarDayOdd'), even: t('calendarDayEven'), A: t('calendarDayA'), B: t('calendarDayB'), flip: t('calendarDayFlip') },
   calendarScheduleDayHint: t('calendarScheduleDayHint'),
-  calendarKinds: { noSchool: t('calendarNoSchool'), minimumDay: t('calendarMinimumDay'), ignore: t('calendarIgnore'), event: t('calendarEvent'), hide: t('calendarHide') },
+  calendarKinds: { noSchool: t('calendarNoSchool'), minimumDay: t('calendarMinimumDay'), ignore: t('calendarIgnore'), event: t('calendarEvent'), hide: t('calendarHide'), special: t('calendarSpecial') },
+  calendarSpecialOf: t('calendarSpecialOf'), calendarNewSpecial: t('calendarNewSpecial'),
   calendarSaveFailed: t('calendarSaveFailed'),
   calendarWarnings: t('calendarWarnings'),
   calendarChanged: t('calendarChanged'),
@@ -4552,8 +4568,9 @@ const WORDS = ${JSON.stringify({
   scheduleAddClass: t('scheduleAddClass'), scheduleRemove: t('scheduleRemove'),
   scheduleBells: t('scheduleBells'), scheduleBellsHint: t('scheduleBellsHint'), scheduleBellsNoPeriods: t('scheduleBellsNoPeriods'),
   bellRegular: t('bellRegular'), bellMinimum: t('bellMinimum'), bellAddSchedule: t('bellAddSchedule'), bellNewSchedule: t('bellNewSchedule'), bellScheduleName: t('bellScheduleName'), bellWords: t('bellWords'), bellWordsHint: t('bellWordsHint'), bellWordsExample: t('bellWordsExample'), bellWeekdays: t('bellWeekdays'), bellWeekdaysHint: t('bellWeekdaysHint'), bellRegularHint: t('bellRegularHint'), bellMinimumHint: t('bellMinimumHint'), bellAddExtra: t('bellAddExtra'), bellCopyRegular: t('bellCopyRegular'), bellEmpty: t('bellEmpty'), bellRemoveSchedule: t('bellRemoveSchedule'), bellRemoveConfirm: t('bellRemoveConfirm'), bellDays: t('bellDays'), bellDaysHint: t('bellDaysHint'), bellDaysNone: t('bellDaysNone'), bellDaySet: t('bellDaySet'),
+  bellAiChanged: t('bellAiChanged'), bellAiUndo: t('bellAiUndo'), bellAiKeep: t('bellAiKeep'), bellAiUndoConfirm: t('bellAiUndoConfirm'),
   bellKinds: { break: t('bellKindBreak'), lunch: t('bellKindLunch'), other: t('bellKindOther') },
-  bellWhy: { set: t('bellWhySet'), calendar: t('bellWhyCalendar'), weekday: t('bellWhyWeekday'), minimumDay: t('bellWhyMinimumDay') },
+  bellWhy: { set: t('bellWhySet'), special: t('bellWhyCalendar'), calendar: t('bellWhyCalendar'), weekday: t('bellWhyWeekday'), minimumDay: t('bellWhyMinimumDay') },
   scheduleFlips: t('scheduleFlips'), scheduleFlipsHint: t('scheduleFlipsHint'), scheduleAddFlip: t('scheduleAddFlip'),
   scheduleOdd: t('scheduleOdd'), scheduleEven: t('scheduleEven'), scheduleOddShort: t('scheduleOddShort'), scheduleEvenShort: t('scheduleEvenShort'),
   scheduleToday: t('scheduleToday'), scheduleFlipped: t('scheduleFlipped'), scheduleNothing: t('scheduleNothing'),
@@ -6981,18 +6998,67 @@ function calendarMonths() {
   return months.sort();
 }
 
-/** What the PDF's marks and the feed alone make a day: no school beats a minimum day. */
+// Special days: a bell schedule of the school's own (Settings → Schedule),
+// as 'special:s1'. One whose schedule is gone counts as nothing.
+function calendarSpecials() {
+  return (scheduleData && scheduleData.saved && scheduleData.saved.bellSchedules) || [];
+}
+function calendarSpecialName(kind) {
+  var id = String(kind || '').indexOf('special:') === 0 ? kind.slice(8) : null;
+  var b = id && calendarSpecials().filter(function (x) { return x.id === id; })[0];
+  return b ? b.name : null;
+}
+/** The class a kind of day draws with ('special:s1' is day-special). */
+function calendarKindClass(kind) {
+  return String(kind).indexOf('special:') === 0 ? 'special' : kind;
+}
+/** The choices for a mark or a kind of event: the plain ones, then a
+ *  special day per bell schedule and "New special day…", then the last ones. */
+function calendarKindOptions(last) {
+  var out = [['noSchool', WORDS.calendarKinds.noSchool], ['minimumDay', WORDS.calendarKinds.minimumDay]];
+  calendarSpecials().forEach(function (b) { out.push(['special:' + b.id, WORDS.calendarSpecialOf.split('{name}').join(b.name)]); });
+  if (calendarSpecials().length < 10) out.push(['newSpecial', WORDS.calendarNewSpecial]);
+  return out.concat(last.map(function (k) { return [k, WORDS.calendarKinds[k]]; }));
+}
+/** A choice select for a mark or kind of event. "New special day…" makes a
+ *  bell schedule named after it and picks that. */
+function calendarKindSelect(value, plain, last, name, onpick) {
+  if (String(value).indexOf('special:') === 0 && !calendarSpecialName(value)) value = plain;
+  var select = calendarElement('select');
+  calendarKindOptions(last).forEach(function (o) {
+    var option = calendarElement('option', '', o[1]);
+    option.value = o[0];
+    if (o[0] === value) option.selected = true;
+    select.appendChild(option);
+  });
+  select.onchange = function () {
+    if (select.value !== 'newSpecial') { onpick(select.value); return; }
+    var own = calendarSpecials();
+    var id = scheduleNextId('s', own);
+    var title = String(name || WORDS.bellNewSchedule).trim().slice(0, 40) || WORDS.bellNewSchedule;
+    saveSchedule({ bellSchedules: own.concat([{ id: id, name: title, words: [], weekdays: [] }]) }, function (res) {
+      if (res && res.ok) onpick('special:' + id);
+    });
+  };
+  return select;
+}
+
+/** What the PDF's marks and the feed alone make a day: no school beats a
+ *  special day, which beats a minimum day. */
 function calendarMarkedKind(date) {
   var read = calendarData.read;
   var kinds = ((read && read.marks[date]) || []).map(function (m) { return read.meanings[m]; });
   calendarIcsOn(date).forEach(function (e) { kinds.push(calendarIcsMeaning(e)); });
   if (kinds.indexOf('noSchool') !== -1) return 'noSchool';
+  var special = kinds.filter(function (k) { return calendarSpecialName(k); })[0];
+  if (special) return special;
   if (kinds.indexOf('minimumDay') !== -1) return 'minimumDay';
   return 'normal';
 }
 
 function calendarDayKind(date) {
-  return calendarData.overrides[date] || calendarMarkedKind(date);
+  var kind = calendarData.overrides[date] || calendarMarkedKind(date);
+  return String(kind).indexOf('special:') === 0 && !calendarSpecialName(kind) ? 'normal' : kind;
 }
 
 function setCalendarSaveState(text) {
@@ -7025,10 +7091,12 @@ function saveCalendarChoices() {
   });
 }
 
-// Click a day: no school → minimum day → normal → no school. Landing back
-// on what the marks say anyway removes the change instead of storing it.
+// Click a day: no school → minimum day → each special day → normal → no
+// school. Landing back on what the marks say anyway removes the change
+// instead of storing it.
 function cycleCalendarDay(date) {
-  var next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(calendarDayKind(date)) + 1) % CALENDAR_CYCLE.length];
+  var cycle = CALENDAR_CYCLE.slice(0, 2).concat(calendarSpecials().map(function (b) { return 'special:' + b.id; }), CALENDAR_CYCLE.slice(2));
+  var next = cycle[(cycle.indexOf(calendarDayKind(date)) + 1) % cycle.length];
   if (next === calendarMarkedKind(date)) delete calendarData.overrides[date];
   else calendarData.overrides[date] = next;
   renderCalendar();
@@ -7186,7 +7254,7 @@ function renderCalendarMonth(view) {
   view.appendChild(calendarMonthGrid(calendarMonth));
 
   var key = calendarElement('div', 'calendar-key');
-  ['noSchool', 'minimumDay'].forEach(function (kind) {
+  ['noSchool', 'minimumDay'].concat(calendarSpecials().length ? ['special'] : []).forEach(function (kind) {
     var item = calendarElement('span', 'calendar-key-item');
     item.appendChild(calendarElement('span', 'calendar-swatch day-' + kind));
     item.appendChild(document.createTextNode(WORDS.calendarKinds[kind]));
@@ -7260,15 +7328,8 @@ function renderCalendarFeedSetup(setup, ics) {
     var row = calendarElement('label', 'calendar-meaning calendar-feed-meaning');
     row.appendChild(calendarElement('span', 'calendar-legend', ics.groups[group] || group));
     row.appendChild(calendarElement('span', 'count', String(counts[group])));
-    var select = calendarElement('select');
+    var select = calendarKindSelect((ics.meanings || {})[group], 'event', ['event', 'hide'], ics.groups[group] || group, function (kind) { setCalendarIcsMeaning(group, kind); });
     select.setAttribute('data-group', group);
-    ['noSchool', 'minimumDay', 'event', 'hide'].forEach(function (kind) {
-      var option = calendarElement('option', '', WORDS.calendarKinds[kind]);
-      option.value = kind;
-      if ((ics.meanings || {})[group] === kind) option.selected = true;
-      select.appendChild(option);
-    });
-    select.onchange = function () { setCalendarIcsMeaning(group, select.value); };
     row.appendChild(select);
     row.appendChild(calendarScheduleDaySelect((ics.days || {})[group], (ics.meanings || {})[group], function (day) {
       calendarData.ics.days = calendarData.ics.days || {};
@@ -7298,15 +7359,8 @@ function renderCalendarSetup(setup, read) {
     row.appendChild(calendarElement('span', 'calendar-symbol', CALENDAR_MARK_SYMBOLS[mark] || mark));
     row.appendChild(calendarElement('span', legendText[mark] ? 'calendar-legend' : 'calendar-legend dim', legendText[mark] || WORDS.calendarNoLegend));
     row.appendChild(calendarElement('span', 'count', String(counts[mark] || 0)));
-    var select = calendarElement('select');
+    var select = calendarKindSelect(read.meanings[mark], 'ignore', ['ignore'], legendText[mark] || '', function (kind) { setCalendarMeaning(mark, kind); });
     select.setAttribute('data-mark', mark);
-    ['noSchool', 'minimumDay', 'ignore'].forEach(function (kind) {
-      var option = calendarElement('option', '', WORDS.calendarKinds[kind]);
-      option.value = kind;
-      if (read.meanings[mark] === kind) option.selected = true;
-      select.appendChild(option);
-    });
-    select.onchange = function () { setCalendarMeaning(mark, select.value); };
     row.appendChild(select);
     row.appendChild(calendarScheduleDaySelect((read.days || {})[mark], read.meanings[mark], function (day) {
       calendarData.read.days = calendarData.read.days || {};
@@ -7340,7 +7394,8 @@ function calendarMonthGrid(month) {
   var days = new Date(year, index + 1, 0).getDate();
   for (var d = 1; d <= days; d++) {
     var date = month + '-' + (d < 10 ? '0' + d : String(d));
-    var cell = calendarElement('button', 'calendar-day day-' + calendarDayKind(date) +
+    var kindNow = calendarDayKind(date);
+    var cell = calendarElement('button', 'calendar-day day-' + calendarKindClass(kindNow) +
       (calendarData.overrides[date] ? ' day-changed' : '') + (date === today ? ' day-today' : ''), String(d));
     cell.type = 'button';
     cell.setAttribute('data-date', date);
@@ -7352,7 +7407,8 @@ function calendarMonthGrid(month) {
       cell.onmouseleave = cell.onblur = (function (which) { return function () { markCalendarEvents(which, false); }; })(date);
     }
     cell.title = date + (marks.length ? ' ' + marks.map(function (m) { return CALENDAR_MARK_SYMBOLS[m] || m; }).join(' ') : '') +
-      calendarIcsOn(date).filter(function (e) { return calendarIcsMeaning(e) !== 'hide'; }).map(function (e) { return ' \u00b7 ' + e.summary; }).join('');
+      calendarIcsOn(date).filter(function (e) { return calendarIcsMeaning(e) !== 'hide'; }).map(function (e) { return ' \u00b7 ' + e.summary; }).join('') +
+      (calendarSpecialName(kindNow) ? ' \u00b7 ' + WORDS.calendarSpecialOf.split('{name}').join(calendarSpecialName(kindNow)) : '');
     var dayType = scheduleData && scheduleData.days && scheduleData.days[date];
     if (dayType) {
       cell.appendChild(calendarElement('span', 'calendar-day-type', scheduleLabel(dayType.day, true)));
@@ -7394,13 +7450,26 @@ function setScheduleSaveState(text) {
   for (var i = 0; i < states.length; i++) states[i].textContent = text;
 }
 
-function saveSchedule(choices) {
+function saveSchedule(choices, after) {
   setScheduleSaveState(WORDS.saving);
   dispatchAction('saveSchedule', toBase64Url(JSON.stringify(choices)), function (res) {
     if (res && res.schedule) scheduleData.days = res.schedule.days, scheduleData.view = res.schedule.view, scheduleData.saved = res.schedule.saved, scheduleData.bellUpcoming = res.schedule.bellUpcoming;
+    // A bell schedule removed: the calendar forgets special days on it (the
+    // computer did the same, forgetSpecials in 33-school-calendar.js).
+    if (res && res.ok && choices.bellSchedules && typeof calendarData !== 'undefined' && calendarData) forgetCalendarSpecials();
     setScheduleSaveState(res && res.ok ? WORDS.saved : WORDS.saveFailed + (res && res.why ? ': ' + res.why : ''));
     renderSchedule();
+    if (after) after(res);
   });
+}
+
+function forgetCalendarSpecials() {
+  var gone = function (kind) { return String(kind).indexOf('special:') === 0 && !calendarSpecialName(kind); };
+  [[calendarData.read, 'ignore'], [calendarData.ics, 'event']].forEach(function (pair) {
+    var meanings = pair[0] && pair[0].meanings;
+    if (meanings) Object.keys(meanings).forEach(function (k) { if (gone(meanings[k])) meanings[k] = pair[1]; });
+  });
+  Object.keys(calendarData.overrides || {}).forEach(function (d) { if (gone(calendarData.overrides[d])) delete calendarData.overrides[d]; });
 }
 
 // "Today: Odd · 1 Biology, 3 Math" and the same for the next school day,
@@ -7642,6 +7711,21 @@ function scheduleBellRows(saved) {
   var bells = calendarElement('div', 'schedule-bells');
   bells.appendChild(calendarElement('div', 'calendar-pages-title', WORDS.scheduleBells));
   bells.appendChild(calendarElement('span', 'field-hint', WORDS.scheduleBellsHint));
+  // The AI pane filled them in (set_bell_schedule): say so, with Undo.
+  if (saved.aiChanged) {
+    var note = calendarElement('div', 'warn schedule-bell-ai');
+    var when = new Date(saved.aiChanged).toLocaleString(WORDS.calendarLocale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    note.appendChild(calendarElement('span', '', WORDS.bellAiChanged.split('{when}').join(when)));
+    var undo = calendarElement('button', 'mini-btn schedule-bell-ai-undo', WORDS.bellAiUndo);
+    undo.type = 'button';
+    undo.onclick = function () { if (confirm(WORDS.bellAiUndoConfirm)) saveSchedule({ aiUndo: 'undo' }); };
+    var keep = calendarElement('button', 'mini-btn schedule-bell-ai-keep', WORDS.bellAiKeep);
+    keep.type = 'button';
+    keep.onclick = function () { saveSchedule({ aiUndo: 'keep' }); };
+    note.appendChild(undo);
+    note.appendChild(keep);
+    bells.appendChild(note);
+  }
   var byPeriod = {};
   saved.classes.forEach(function (c) {
     if (c.period === null || c.period === undefined) return;
