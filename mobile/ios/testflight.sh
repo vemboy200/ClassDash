@@ -23,6 +23,15 @@ cd "$HERE"
 UPLOAD=1
 [ "${1:-}" = "--no-upload" ] && UPLOAD=
 
+# App Review refuses builds made with a beta Xcode (TestFlight takes them),
+# and nothing in a beta Xcode's own files says it's a beta. So this builds
+# with /Applications/Xcode.app, where the App Store puts the released one,
+# whatever xcode-select points at. DEVELOPER_DIR picks another on purpose.
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app ]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+echo "→ building with $(xcodebuild -version | tr '\n' ' ')from ${DEVELOPER_DIR:-$(xcode-select -p)}"
+
 TEAM="$(sed -n 's/^DEVELOPMENT_TEAM *= *//p' Signing.xcconfig 2>/dev/null | tr -d ' ')"
 if [ -z "$TEAM" ]; then echo "No DEVELOPMENT_TEAM in mobile/ios/Signing.xcconfig (copy Signing.example.xcconfig)." >&2; exit 1; fi
 if [ -n "$UPLOAD" ] && [ -n "$(git status --porcelain -- .)" ]; then
