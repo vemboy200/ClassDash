@@ -30,6 +30,10 @@ const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); 
   s = live.stateAt(line, at(9, 50));
   ok('after period 2: waiting for period 4, nothing after it', s.period === 4 && s.inClass === false && s.nextPeriod === null && s.nextStart === null);
   ok('after the last class: over', live.stateAt(line, at(11, 31)) === null);
+  ok('next bell: the first class starting', live.nextBell(+at(7, 0), line) === +at(8, 0));
+  ok('...in class: its end', live.nextBell(+at(8, 20), line) === +at(8, 50));
+  ok('...between classes: the next start', live.nextBell(+at(9, 50), line) === +at(10, 40));
+  ok('...after the last bell: none', live.nextBell(+at(11, 31), line) === null);
 
   ok('registration: a bad token is refused', !!live.cleanRegistration({ startToken: 'nope' }).error);
   ok('...a lead over 4 hours is refused', !!live.cleanRegistration({ lead: 500 }).error);

@@ -4,6 +4,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **iPhone: Live Activity keeps its class names:** when your computer moved the Live Activity on at a bell, it could show just "Period 2" with no class name or due work until you opened the app, because the Live Activity couldn't read the class list the app had saved. The list is now kept where the Live Activity can always read it.
+- **Live Activity right on the bell:** your computer now sends each bell's update at the bell itself, instead of up to 20 seconds later. On Always On Display, iOS may still wait to redraw it until you wake the phone.
 - **iPhone app is iPhone-only for now:** on an iPad, ClassDash Companion runs in iPhone mode until it has a tested iPad layout.
 - **App Store exception for the iPhone app:** `mobile/ios/` now has an Apple App Store exception to the AGPL ([COPYING.iOS](mobile/ios/COPYING.iOS)), the same kind the Nextcloud iOS app uses, so the app can ship on the App Store. Nothing changes for the computer app.
 - **iPhone: Live Activity readable on the Lock Screen:** the Lock Screen card could show up white with light text, so the class name, countdown and what's due were nearly invisible. The card now draws its own dark background under its text.

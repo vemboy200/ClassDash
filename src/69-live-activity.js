@@ -199,16 +199,36 @@ async function tick(now = new Date(), { send = body => push.post(body, RELAY_LIV
   return done;
 }
 
-let running = false;
-/** Ticks every 20 seconds while the server runs. */
+/** When today's next bell rings after `now` (ms), or null. */
+function nextBell(now = Date.now(), line = timeline(new Date(now))) {
+  const times = line.flatMap(c => [c.start.getTime(), c.end.getTime()]).filter(t => t > now);
+  return times.length ? Math.min(...times) : null;
+}
+
+let running = false, again = false, bellTimer = null;
+/** Ticks every 20 seconds while the server runs, and right at each bell:
+ *  with only the 20 seconds, an update left up to 20 seconds after the bell
+ *  (Apple then delivers it within a second or two). */
 function startTicking(every = 20000) {
+  const aim = () => {
+    clearTimeout(bellTimer);
+    let at = null;
+    try { at = nextBell(); } catch { /* the 20 seconds still cover it */ }
+    if (at === null) return;
+    bellTimer = setTimeout(go, at - Date.now() + 200);
+    bellTimer.unref();
+  };
   const go = () => {
-    if (running) return;
+    // A bell during a slow tick still gets its own look right after.
+    if (running) { again = true; return; }
     running = true;
-    tick().catch(() => {}).finally(() => { running = false; });
+    tick().catch(() => {}).finally(() => {
+      running = false;
+      if (again) { again = false; go(); } else aim();
+    });
   };
   go();
   setInterval(go, every).unref();
 }
 
-module.exports = { LEAD, RELAY_LIVE, timeline, stateAt, phaseOf, cleanRegistration, register, view, tick, startTicking };
+module.exports = { LEAD, RELAY_LIVE, timeline, stateAt, phaseOf, nextBell, cleanRegistration, register, view, tick, startTicking };
