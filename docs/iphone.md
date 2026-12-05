@@ -4,6 +4,8 @@ The iPhone and iPad app, **ClassDash Companion** on TestFlight (just ClassDash o
 
 It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 26 or newer.
 
+For now it's an iPhone app: on an iPad it runs in iPhone mode, in a phone-sized window you can enlarge. A real iPad layout comes once it's been tested on one.
+
 ## Getting it
 
 The app is in a public beta on TestFlight, Apple's app for trying apps before they're on the App Store:
