@@ -1,3 +1,17 @@
-The ClassDash developers are aware that the terms of service that apply to apps distributed via Apple's App Store services may conflict with rights granted under the ClassDash license, the GNU Affero General Public License, version 3 or (at your option) any later version. The copyright holders of the ClassDash iOS app (everything under mobile/ios/) do not wish this conflict to prevent the otherwise-compliant distribution of the app, or apps derived from it, via the App Store. Therefore, we have committed not to pursue any license violation that results solely from the conflict between the GNU AGPLv3 or any later version and the Apple App Store terms of service. In other words, as long as you comply with the AGPL in all other respects, including its requirements to provide users with source code and the text of the license, we will not object to your distribution of the ClassDash iOS app through the App Store.
+The ClassDash developers are aware that the terms of service that apply
+to apps distributed via Apple's App Store services may conflict with
+rights granted under the ClassDash license, the GNU Affero General
+Public License, version 3 or (at your option) any later version. The
+copyright holders of the ClassDash iOS app (everything under
+mobile/ios/) do not wish this conflict to prevent the
+otherwise-compliant distribution of the app, or apps derived from it,
+via the App Store. Therefore, we have committed not to pursue any
+license violation that results solely from the conflict between the GNU
+AGPLv3 or any later version and the Apple App Store terms of service. In
+other words, as long as you comply with the AGPL in all other respects,
+including its requirements to provide users with source code and the
+text of the license, we will not object to your distribution of the
+ClassDash iOS app through the App Store.
 
-This exception is modeled on the one in the Nextcloud iOS app (https://github.com/nextcloud/ios/blob/master/COPYING.iOS).
+This exception is modeled on the one in the Nextcloud iOS app
+(https://github.com/nextcloud/ios/blob/master/COPYING.iOS).
