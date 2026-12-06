@@ -47,18 +47,19 @@ Both ways ask Canvas's official API for the same information, but sign in differ
 
 ## Known limitations
 
-- A token expires (Canvas says the longest is 90 days when you make one); then you make a new one.
+- A token expires. Your school sets how long a token can last: 90 or 120 days at some schools, only 30 at others. Make a new one when it runs out, or turn on **Renew the token by itself**.
 - Google sign-in only works for schools whose Canvas opens with "Sign in with Google", and Canvas's sign-in redirects sometimes need a retry.
 - Unpublished courses don't show, because Canvas hides them.
 
 ## Troubleshooting
 
-- **The status cloud is yellow and says Canvas only got through the backup way:** the token failed and Google sign-in filled in. Make a new token and paste it in.
+- **The status cloud is yellow and says Canvas only got through the backup way:** the token failed and Google sign-in filled in. Make a new token and paste it in. To stop this from happening every month, turn on **Renew the token by itself**.
+- **The Canvas status says it couldn't renew the token:** the reason is in the status. Your token keeps working until it runs out, and ClassDash tries again a day later. If your school doesn't let students make tokens, turn the renewal off and make new tokens yourself.
 - **Canvas is skipped:** check that the **Canvas address** is filled in.
 
 ## Turning it off
 
-**Turn off** on its page in Settings → Services. ClassDash stops reading Canvas and keeps what you typed, the token included, in case you turn it back on.
+**Turn off** on its page in Settings → Services. ClassDash stops reading Canvas and keeps what you typed, the token included, in case you turn it back on. To cut off its access to Canvas, also delete its tokens in Canvas → Account → Settings, including any called **ClassDash (renews itself)**.
 
 ## Code
 

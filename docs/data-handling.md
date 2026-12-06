@@ -6,7 +6,7 @@ ClassDash handles school accounts, grades and class information, so you should k
 
 ClassDash isn't made, approved or supported by Google, Instructure (Canvas), Aequitas or Edpuzzle, or by your school. Here's how it reads each one:
 
-- **Canvas** can use its official API with an access token you create yourself in Canvas. It can also read Canvas through your school sign-in, the same way as the services below.
+- **Canvas** can use its official API with an access token you create yourself in Canvas. It can also read Canvas through your school sign-in, the same way as the services below. If you turn on **Renew the token by itself**, ClassDash also makes new access tokens in your Canvas account and deletes the ones it made. That's the only thing it ever changes there.
 - **Google Classroom, Edpuzzle and Aequitas Q** have no API ClassDash can use, so it reads the same pages you see when you're signed in, in a browser on your computer. It only reads. It never turns in, changes or deletes anything.
 
 What that means for you:
@@ -90,4 +90,4 @@ The beta comes through Apple's TestFlight. TestFlight's crash reports, and feedb
 1. Quit ClassDash.
 2. Delete the ClassDash folder you picked on first run. That removes the sign-ins, the downloaded schoolwork and the settings.
 3. On a Mac, open Keychain Access and delete the "ClassDash secrets" items (there can be two) and "ClassDash Q grades", if they're there. On Windows, the saved keys are files in the ClassDash folder, so step 2 already removed them.
-4. To cut off ClassDash's access completely, also sign out of other sessions in your Google account, and delete the access token in Canvas under Account → Settings, if you made one.
+4. To cut off ClassDash's access completely, also sign out of other sessions in your Google account, and delete the access token in Canvas under Account → Settings, if you made one, along with any called **ClassDash (renews itself)**.
