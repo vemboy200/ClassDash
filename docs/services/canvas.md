@@ -24,7 +24,8 @@ On its page in Settings → Services:
 - **Canvas address**: needed for either way. Left empty, Canvas is skipped.
 - **Canvas — Google sign-in**: reads Canvas through the browser, signed in with your school Google account. With the API on and filled in, this is only the fallback, used when the API can't be read (an expired token, say).
 - **Canvas — API (access token)**: reads Canvas with the token, with no browser or sign-in.
-- **Canvas access token**: shown masked. Treat it like a password: it acts as you in Canvas. It's kept in `settings.json` on your computer and never logged.
+- **Canvas access token**: shown masked. Treat it like a password: it acts as you in Canvas. It's kept in your computer's keychain (Windows' own encryption on Windows) and never logged.
+- **Renew the token by itself**: off unless you turn it on. Canvas tokens expire (some schools allow only 30 days), so with this on, ClassDash uses the token to make a new one a few days before it runs out, and deletes the old one. The new ones are called **ClassDash (renews itself)** in Canvas → Account → Settings. Your school's limit still applies to each token. A token you pasted in yourself gets replaced at the next check and is left to run out by itself, since ClassDash can't find it to delete it. If your school doesn't let students make tokens, the renewal fails, the status says why, and it tries again a day later.
 
 ## What it reads
 
@@ -69,6 +70,7 @@ For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTR
 
 - **Google sign-in**: `askViaPage` calls it from inside the already-open, signed-in browser page, so the request rides its session cookies. Works fine headless. The API is official, but this isn't the documented way to authenticate: no OAuth app registration and no access token.
 - **API (access token)**: `askWithToken` sends the same paths from Node with `Authorization: Bearer`, with no browser and no sign-in. The documented way. Tokens expire and some schools don't let students create them, which is why the sign-in way stays as the fallback.
+- **Renewing the token**: [`20-token-renew.js`](../../src/services/canvas/20-token-renew.js), after a check that read Canvas with the token, when `canvasTokenRenew` is on. It posts to `/api/v1/users/self/tokens` with the token itself, which Canvas allows; the school's expiry limit still applies, and its refusal names the limit, which is then asked for. A token can't list tokens (404) but can delete one by id, so the ids of tokens ClassDash makes are kept in `canvas-token.json`.
 - **Materials** come from Canvas's Pages endpoint (`/api/v1/courses/:id/pages`), in the same shared item shape as Classroom's. Canvas Files aren't collected: every upload, the syllabus PDF included, is too broad and noisy to map onto "new material worth mentioning" the way a Page is.
 
 ## Details

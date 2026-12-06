@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Canvas token renews itself:** Canvas tokens now expire (after only 30 days at some schools). Turn on **Renew the token by itself** in Settings → Services → Canvas, and ClassDash makes a new token a few days before the old one runs out and deletes the old one, so you don't have to.
 - **ClassDash Companion is on the App Store:** the iPhone app is now [on the App Store](https://apps.apple.com/app/id6840798140), free. TestFlight stays open for trying new versions early.
 
 ## v3.1.0 (2026-12-04)

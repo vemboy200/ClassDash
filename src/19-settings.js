@@ -81,6 +81,12 @@ const DEFAULTS = {
   // "what was applied" record below keeps only a fingerprint of it).
   canvasToken: '',
 
+  // Renew that token before it runs out (services/canvas/20-token-renew.js):
+  // the token makes its own replacement and the old one is deleted. Off
+  // unless chosen, since it creates tokens in the person's Canvas account.
+  // Stays on each computer, like the token itself (not in 58-sync.js's list).
+  canvasTokenRenew: false,
+
   // Interface language: ru or en.
   language: 'ru',
 
@@ -377,7 +383,7 @@ const TYPES = {
   passLimitMs: 'number', apiPort: 'number',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
   freshCheckOnlyWhenCharging: 'boolean', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
-  canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
+  canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', canvasTokenRenew: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
   summaryHours: 'numbers', exclusions: 'strings', browserPath: 'string',
   diagnosticsForwardUrl: 'string', diagnosticsForwardToken: 'string',
   filterShowHidden: 'boolean', filterShowRemoved: 'boolean',

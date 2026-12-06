@@ -93,3 +93,4 @@ site/docs/
 release-builds/
 # testflight.sh --no-upload puts the exported .ipa here
 mobile/ios/build/
+canvas-token.json

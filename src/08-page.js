@@ -1790,7 +1790,8 @@ ${field('canvas', t('settingsCanvas'), s.canvas, t('settingsCanvasHint'), true)}
 ${toggleRow('canvasSsoEnabled', 'settingsCanvasSsoEnabled', 'settingsCanvasSsoEnabledHint', s.canvasSsoEnabled !== false)}
 ${toggleRow('canvasApiEnabled', 'settingsCanvasApiEnabled', 'settingsCanvasApiEnabledHint', s.canvasApiEnabled !== false)}
       <div data-needs="canvasApi"${needs.canvasApi ? '' : ' hidden'}>${masterOnly(`
-${field('canvasToken', t('settingsCanvasToken'), s.canvasToken, t('settingsCanvasTokenHint'), true)}`)}
+${field('canvasToken', t('settingsCanvasToken'), s.canvasToken, t('settingsCanvasTokenHint'), true)}
+${toggleRow('canvasTokenRenew', 'settingsCanvasTokenRenew', 'settingsCanvasTokenRenewHint', s.canvasTokenRenew === true)}`)}
       </div>
       <div data-needs="canvasSso"${needs.canvasSso ? '' : ' hidden'}>${signInStep('canvas')}
       </div>

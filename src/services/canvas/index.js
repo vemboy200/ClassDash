@@ -55,9 +55,20 @@ function addresses(bridge) {
 /** Reads Canvas, in the shape every service's read() has (61-services.js). */
 async function read(bridge) {
   const r = await require('./10-canvas.js').collectCanvasPlanned(plan(bridge.settings), bridge.openPage);
-  (bridge.log || (() => {}))(`  Canvas: courses ${r.courses.length}, items ${r.items.length}` +
+  const log = bridge.log || (() => {});
+  log(`  Canvas: courses ${r.courses.length}, items ${r.items.length}` +
     (r.pending.length ? `, waiting to publish: ${r.pending.join(', ')}` : ''));
-  return { items: r.items, status: { ok: true, detail: r.detail, fallback: !!r.fallback } };
+  // Only after the token just worked: a token that failed can't make another.
+  // A failed renewal doesn't fail the read, which went fine; it's said in the
+  // status detail, and the token goes on working until it runs out.
+  let detail = r.detail;
+  if (r.way === 'api') {
+    let renewal = null;
+    try { renewal = await require('./20-token-renew.js').renewIfDue(bridge.settings, { log }); } catch (e) { renewal = { renewed: false, why: e.message }; }
+    if (renewal && renewal.renewed) detail += ` · token renewed, good until ${renewal.expiresAt || 'unknown'}`;
+    else if (renewal) detail += ` · couldn't renew the token: ${renewal.why}`;
+  }
+  return { items: r.items, status: { ok: true, detail, fallback: !!r.fallback } };
 }
 
 /**
