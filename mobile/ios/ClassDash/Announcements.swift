@@ -309,7 +309,7 @@ private struct PhotoSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18) }.accessibilityLabel("Close")
+                        Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18).foregroundStyle(Theme.hot) }.accessibilityLabel("Close")
                     }
                     if let url = shown.attachment.link.flatMap(URL.init(string:)) {
                         ToolbarItem(placement: .primaryAction) {

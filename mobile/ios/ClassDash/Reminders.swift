@@ -60,7 +60,7 @@ struct ReminderSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18) }.accessibilityLabel("Cancel")
+                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18).foregroundStyle(Theme.hot) }.accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     let empty = title.trimmingCharacters(in: .whitespaces).isEmpty
@@ -134,7 +134,7 @@ struct LinkSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18) }.accessibilityLabel("Cancel")
+                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18).foregroundStyle(Theme.hot) }.accessibilityLabel("Cancel")
                 }
             }
         }

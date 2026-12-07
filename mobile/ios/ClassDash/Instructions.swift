@@ -58,7 +58,7 @@ struct InstructionsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18) }.accessibilityLabel("Close")
+                    Button { dismiss() } label: { PixelGlyph(kind: .cancel, size: 18).foregroundStyle(Theme.hot) }.accessibilityLabel("Close")
                 }
             }
         }
