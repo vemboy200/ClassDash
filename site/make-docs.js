@@ -334,6 +334,7 @@ function footer() {
       <p>Not affiliated with or endorsed by any company or product named on this site. Their names and logos belong to their owners.</p>
     </div>
     <div>
+      <p class="made-by">Made by <a href="https://clottie.com">Clottie</a></p>
       <p>Licensed under AGPL-3.0</p>
       <p><a href="${GITHUB}">GitHub</a> · <a href="${GITHUB}/blob/main/CHANGELOG.md">Changelog</a></p>
     </div>

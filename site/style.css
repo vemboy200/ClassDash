@@ -128,6 +128,7 @@ html:not(.on-ios) .ios-only, html:not(.on-android) .android-only { display: none
 footer { border-top: 2px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 14px; }
 footer .wrap { display: flex; gap: 24px; flex-wrap: wrap; justify-content: space-between; }
 footer p { margin: 0 0 6px; max-width: 640px; }
+footer .made-by { color: var(--text); font-weight: 700; }
 
 @media (max-width: 760px) {
   nav.links a.hide-sm { display: none; }
