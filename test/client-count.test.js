@@ -24,6 +24,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clients = async () => JSON.parse((await get('/api/clients', key)).body);
   const counts = async () => { const { followers, browsers, programs } = await clients(); return { followers, browsers, programs }; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Waits up to 5 s for a check to come true: a slow test machine can take a while to notice a stream closing. */
+  const until = async check => { for (let i = 0; i < 50; i++) { if (await check()) return true; await sleep(100); } return false; };
+  /** The last count the app's stream was told. */
+  const lastHeard = stream => (stream.heard.text.match(/event: clients\ndata: (.*)\n/g) || []).pop() || '';
 
   /** Opens a stream, and collects what it says. */
   const open = (urlPath, headers) => new Promise(resolve => {
@@ -65,9 +69,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(!/event: clients/.test(program.heard.text), "a program's stream isn't told, since it only expects its own events");
 
   follower.close(); browser.close(); program.close();
-  await sleep(200);
-  ok(same(await counts(), { followers: 0, browsers: 0, programs: 0 }), 'and each goes when it leaves');
-  ok(/"followers":0,"browsers":0,"programs":0,"list":\[\]\}\n\n$/.test(own.heard.text), 'and the app hears that too');
+  ok(await until(async () => same(await counts(), { followers: 0, browsers: 0, programs: 0 })), 'and each goes when it leaves', JSON.stringify(await counts()));
+  ok(await until(() => /"followers":0,"browsers":0,"programs":0,"list":\[\]\}/.test(lastHeard(own))), 'and the app hears that too', own.heard.text.slice(-300));
 
   const page = fs.readFileSync(path.join(proj, 'page-shell.html'), 'utf8');
   ok(/id="client-count" hidden/.test(page), 'the sidebar line starts hidden');
