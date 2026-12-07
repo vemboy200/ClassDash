@@ -92,7 +92,7 @@ struct InstructionsSheet: View {
         let link = opened.link
         // Sample data has no real pages: its button is there to see, and does nothing.
         let live = link != nil || store.isDemo
-        Button { if let link { openURL(link) } } label: {
+        Button { if let link { openURL.platform(link, service: opened.item.service) } } label: {
             HStack(spacing: 8) {
                 PixelGlyph(kind: .open, size: 18)
                 Text(live ? "Open in \(platform)" : "Nothing to open")
@@ -137,5 +137,20 @@ struct InstructionsSheet: View {
             out[lo..<hi].link = url
         }
         return out
+    }
+}
+
+extension OpenURLAction {
+    /// Opens an assignment's page in its platform's app when that's
+    /// installed, Safari otherwise. Classroom's app claims its own https
+    /// links, so those just open. The Canvas Student app only claims
+    /// Instructure's sign-in links, not a school's Canvas address, so a
+    /// Canvas page goes through the app's canvas-student:// scheme first,
+    /// and falls back to Safari when the app isn't there to take it.
+    func platform(_ url: URL, service: Service?) {
+        guard service == .canvas, var app = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return self(url) }
+        app.scheme = "canvas-student"
+        guard let appURL = app.url else { return self(url) }
+        self(appURL) { accepted in if !accepted { self(url) } }
     }
 }

@@ -214,7 +214,8 @@ struct TodayView: View {
         var leading = [link]
         // Sample data has no real pages: its Open is there to see, and does nothing.
         if url != nil || store.isDemo {
-            leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if let url { openURL(url) } }, at: 0)
+            let service = Assignment(a).service
+            leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if let url { openURL.platform(url, service: service) } }, at: 0)
         }
         // Swipe left: putting it away.
         var trailing: [SwipeAction] = []
