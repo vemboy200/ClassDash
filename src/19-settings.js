@@ -425,14 +425,51 @@ function read() {
 // code from there.
 const hasText = v => typeof v === 'string' && !!v.trim();
 let warnedSecrets = false;
-function addSecrets(own, result) {
-  try {
-    const stored = secrets.load(own.savedSecrets);
-    for (const key of secrets.KEYS) if (!hasText(own[key]) && hasText(stored[key])) result[key] = stored[key];
-  } catch (e) {
+function storedSecrets(own) {
+  try { return secrets.load(own.savedSecrets); } catch (e) {
     if (!warnedSecrets) console.warn(`couldn't read the saved keys (${e.message})`);
     warnedSecrets = true;
+    return {};
   }
+}
+// The store is only asked when a key is actually used. Most processes the
+// server starts (a page redraw after every tap, for one) never touch one,
+// and on Windows each ask starts PowerShell to decrypt, most of a second.
+// Spreading or copying the settings still reads them, as before.
+// read()'s results whose listed keys haven't been read yet, so hasValue()
+// can say a key is there without opening the store.
+const unread = new WeakMap();
+function addSecrets(own, result) {
+  let stored = null;
+  const listed = new Set();
+  unread.set(result, listed);
+  for (const key of secrets.KEYS) {
+    if (hasText(own[key])) continue;
+    // savedSecrets lists every saved key, so one it doesn't list isn't
+    // there. A file without it (restored, written by hand) asks the store.
+    if (own.savedSecrets && !own.savedSecrets[key]) continue;
+    const fallback = result[key];
+    if (own.savedSecrets) listed.add(key);
+    Object.defineProperty(result, key, {
+      enumerable: true, configurable: true,
+      get() {
+        if (!stored) stored = storedSecrets(own);
+        listed.clear();
+        return hasText(stored[key]) ? stored[key] : fallback;
+      },
+      set(value) { Object.defineProperty(result, key, { value, enumerable: true, configurable: true, writable: true }); },
+    });
+  }
+}
+
+/** Whether a setting has text, without opening the store for a key that
+ *  settings.json lists as saved (a Canvas check only needs to know there's
+ *  a token, not what it is). */
+function hasValue(settings, key) {
+  const listed = unread.get(settings);
+  const d = Object.getOwnPropertyDescriptor(settings, key);
+  if (listed && listed.has(key) && d && d.get) return true;
+  return hasText(settings[key]);
 }
 
 /** Moves keys an older version left in settings.json into the store (server
@@ -812,6 +849,14 @@ function rawFile() {
 function secretValue(name) {
   return secrets.load(rawFile().savedSecrets)[name] || '';
 }
+/** Whether a key is saved, without opening the store (a PowerShell start on
+ *  Windows): settings.json's savedSecrets has a fingerprint for each. */
+function secretSaved(name) {
+  const raw = rawFile();
+  if (hasText(raw[name])) return true;
+  if (raw.savedSecrets) return !!raw.savedSecrets[name];
+  try { return hasText(secrets.load(raw.savedSecrets)[name]); } catch { return false; }
+}
 function saveSecret(name, value) {
   const raw = rawFile();
   raw.savedSecrets = secrets.save(raw.savedSecrets || {}, { [name]: value });
@@ -959,7 +1004,7 @@ function applyBatch(chunk, { skip = [] } = {}) {
   return { ok: accepted.length > 0, accepted, changed, rejected };
 }
 
-module.exports = { read, write, lockDown, moveSecrets, secretValue, saveSecret, validate, writeExample, applyBatch, previewBatch,
+module.exports = { read, write, lockDown, moveSecrets, secretValue, secretSaved, hasValue, saveSecret, validate, writeExample, applyBatch, previewBatch,
                    markApplied, markOneApplied, appliedFetchSettings, pendingFetchKeys, FETCH_AFFECTING, canvasPlan,
                    DEFAULTS, TYPES, FILE, DASH_CARDS };
 

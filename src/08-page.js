@@ -15,7 +15,7 @@ const fs = require('fs');
 const { t, locale, currentLanguage, pluralizeRu, DICTIONARIES } = require('./18-language.js');
 const crypto = require('crypto');
 const makeDashRender = require('./55-dash-render.js');
-const { read: readSettings, appliedFetchSettings, pendingFetchKeys } = require('./19-settings.js');
+const { read: readSettings, appliedFetchSettings, pendingFetchKeys, secretSaved } = require('./19-settings.js');
 const secrets = require('./16-secrets.js');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
@@ -23,7 +23,7 @@ const { PROJECT_ROOT } = require('./00-project-root.js');
 // them, 23-api-security.js is the only writer — just values this page
 // reads at redraw time to show in the panel. See that file's own
 // comment on why it exists separately from 17-api.js.
-const { currentToken, certFingerprint, isServerRunning } = require('./23-api-security.js');
+const { hasToken, certFingerprint, isServerRunning } = require('./23-api-security.js');
 const virtualAssignments = require('./24-virtual-assignments.js');
 const { isClassStale, classLastActivity } = require('./22-class-activity.js');
 const { checkStatus } = require('./25-check-status.js');
@@ -1668,14 +1668,16 @@ ${block('mcp-config-opencode', t('aiMcpConfigOpencode'), c.opencode)}
 
 function settingsPanel() {
   const s = readSettings();
-  const apiToken = currentToken();
+  const apiToken = hasToken();
   const apiFingerprint = certFingerprint();
   const field = (key, label, value, hint, sensitive) => {
     // A saved key is never written into the page, which is also a file on
     // disk: its box holds a stand-in (16-secrets.js SAVED_MARK).
     // Clicking into it selects the stand-in, so what's typed or pasted
     // replaces it instead of being added on.
-    const saved = secrets.KEYS.includes(key) && !!String(value || '').trim();
+    // Asked of settings.json, not the store, so drawing the page doesn't
+    // open it (16-secrets.js: a PowerShell start on Windows).
+    const saved = secrets.KEYS.includes(key) && secretSaved(key);
     if (saved) value = secrets.SAVED_MARK;
     const input = sensitive
       ? `<span class="field-with-toggle">
@@ -1790,7 +1792,7 @@ ${field('canvas', t('settingsCanvas'), s.canvas, t('settingsCanvasHint'), true)}
 ${toggleRow('canvasSsoEnabled', 'settingsCanvasSsoEnabled', 'settingsCanvasSsoEnabledHint', s.canvasSsoEnabled !== false)}
 ${toggleRow('canvasApiEnabled', 'settingsCanvasApiEnabled', 'settingsCanvasApiEnabledHint', s.canvasApiEnabled !== false)}
       <div data-needs="canvasApi"${needs.canvasApi ? '' : ' hidden'}>${masterOnly(`
-${field('canvasToken', t('settingsCanvasToken'), s.canvasToken, t('settingsCanvasTokenHint'), true)}
+${field('canvasToken', t('settingsCanvasToken'), '', t('settingsCanvasTokenHint'), true)}
 ${toggleRow('canvasTokenRenew', 'settingsCanvasTokenRenew', 'settingsCanvasTokenRenewHint', s.canvasTokenRenew === true)}`)}
       </div>
       <div data-needs="canvasSso"${needs.canvasSso ? '' : ' hidden'}>${signInStep('canvas')}

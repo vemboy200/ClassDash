@@ -142,6 +142,11 @@ function currentToken() {
   return fs.existsSync(TOKEN_FILE) ? fs.readFileSync(TOKEN_FILE, 'utf8').trim() || null : null;
 }
 
+/** Whether a token exists, without reading it (for the settings panel). */
+function hasToken() {
+  return settingsFile().secretSaved('apiToken') || fs.existsSync(TOKEN_FILE);
+}
+
 /** Replaces the token with a new random one — "in case something
  *  happened": a leaked token, a client config shared somewhere it
  *  shouldn't have been. Anything already configured with the old token
@@ -510,7 +515,7 @@ function clearPid() {
 
 module.exports = {
   CERT_FILE, KEY_FILE, TOKEN_FILE, PID_FILE, tlsKey,
-  ensureCert, certFingerprint, ensureToken, currentToken, rollToken,
+  ensureCert, certFingerprint, ensureToken, currentToken, hasToken, rollToken,
   APP_KEY_FILE, ensureAppKey, currentAppKey, APP_COOKIE_NAME, clientKind,
   COOKIE_NAME, isToken, isAuthorized, isServerRunning, readPid, writePid, clearPid, givenToken,
   DEVICES_FILE, PAIRING_FILE, PAIR_MINUTES, PAIR_TRIES, listDevices, makePairingCode, cancelPairingCode,

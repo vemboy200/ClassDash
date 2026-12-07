@@ -25,7 +25,8 @@ function plan(settings) {
   const address = !!String(settings.canvas || '').trim();
   const apiOn = settings.canvasApiEnabled !== false;
   const sso = settings.canvasSsoEnabled !== false;
-  const api = apiOn && !!String(settings.canvasToken || '').trim();
+  // hasValue: knowing a token is saved doesn't need the store opened.
+  const api = apiOn && require('../../19-settings.js').hasValue(settings, 'canvasToken');
   if (!address || !(apiOn || sso)) return { enabled: false, api: false, sso: false };
   return { enabled: true, api, sso };
 }
