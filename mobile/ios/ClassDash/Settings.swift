@@ -14,11 +14,11 @@ struct SettingsView: View {
         NavigationStack {
             Page {
                 SectionTitle(text: "This phone")
-                NavigationLink { ConnectionPage() } label: { row("server", "Connection", connectionLine) }
-                NavigationLink { NotificationsPage() } label: { row("bell", "Notifications", notificationsLine) }
-                NavigationLink { LiveActivityPage() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
+                NavigationLink { ConnectionPage().pixelBack() } label: { row("server", "Connection", connectionLine) }
+                NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
+                NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
                 NavigationLink {
-                    Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
+                    Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()
                 } label: { row("display", "Display", "Follows the phone") }
 
                 SectionTitle(text: "Your computer")
