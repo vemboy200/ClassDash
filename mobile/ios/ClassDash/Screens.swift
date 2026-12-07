@@ -136,7 +136,7 @@ struct TodayView: View {
                 if store.isDemo { demo } else { live }
             }
             .navigationTitle("Today")
-            .navigationSubtitle(subtitle)
+            .subtitle(subtitle)
             .toolbar {
                 // Quick check and Full check, as on the computer's page: while one
                 // runs, the wheel in Quick check's place and Full check is Stop.
@@ -158,7 +158,9 @@ struct TodayView: View {
                         .accessibilityHint(checking ? "" : "Edpuzzle too")
                     }
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { editing = Editing(reminder: nil) } label: { PixelGlyph(kind: .plus, size: 20) }
                         .accessibilityLabel("New reminder")
@@ -408,7 +410,7 @@ struct GradesView: View {
                 }
             }
             .navigationTitle("Grades")
-            .navigationSubtitle(store.isDemo ? "Semester 1 · from Q" : "")
+            .subtitle(store.isDemo ? "Semester 1 · from Q" : "")
         }
     }
 }
@@ -509,5 +511,13 @@ struct ScheduleView: View {
                 .opacity(showPast && p.done ? 0.5 : 1)
             }
         }
+    }
+}
+
+extension View {
+    /// The small line under a page's title. iOS 18 has no place for it, so
+    /// there the page shows just its title.
+    @ViewBuilder func subtitle(_ text: String) -> some View {
+        if #available(iOS 26, *) { navigationSubtitle(text) } else { self }
     }
 }

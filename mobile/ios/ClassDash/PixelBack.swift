@@ -37,7 +37,10 @@ private struct SwipeBackOn: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             guard let nav = navigationController else { return }
-            for g in [nav.interactivePopGestureRecognizer, nav.interactiveContentPopGestureRecognizer] {
+            var swipes = [nav.interactivePopGestureRecognizer]
+            // iOS 26 also lets you swipe back from anywhere on the page.
+            if #available(iOS 26, *) { swipes.append(nav.interactiveContentPopGestureRecognizer) }
+            for g in swipes {
                 g?.isEnabled = true
                 g?.delegate = self
             }
