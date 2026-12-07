@@ -623,6 +623,7 @@ final class Store {
             return .nothing
         }
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return .failed("Not connected to a computer.") }
+        let started = Date.now
         struct Kept: Decodable { var title: String }
         struct Answer: Decodable { var ok: Bool?; var why: String?; var kept: [Kept]?; var failed: Int? }
         do {
@@ -638,6 +639,19 @@ final class Store {
             let kept = (answer.kept ?? []).map(\.title)
             return kept.isEmpty ? .nothing : .kept(kept)
         } catch {
+            // The phone going to sleep drops the connection, but the computer
+            // keeps reading and saves what it did: a newer scan of the post
+            // than this one's start is that answer.
+            await sync()
+            if let scan = announcements.first(where: { $0.id == id })?.scan,
+               let at = scan.at.flatMap(ISO.date), at >= started.addingTimeInterval(-5) {
+                if let why = scan.error { return .failed(why) }
+                let kept = (scan.steps ?? []).filter { $0.outcome == "kept" }.map(\.title)
+                return kept.isEmpty ? .nothing : .kept(kept)
+            }
+            if error is URLError {
+                return .failed("The connection dropped while the AI was reading, but it keeps going on your computer. Pull down in a minute to see what it added.")
+            }
             return .failed(error.localizedDescription)
         }
     }
