@@ -141,7 +141,16 @@ async function collectFeed(page, cls, U = 0) {
       }
 
       const id = el.getAttribute('data-stream-item-id');
-      const text = body.filter(s => !attachmentLines.has(s));
+      // Class comments come after the post: a "1 class comment" line, each
+      // comment (who, when, what) and the "Add class comment…" box. They're
+      // other students' words, not the teacher's post, so the text stops
+      // there (COMMENTS_START below, the same test for saved posts).
+      const own = [];
+      for (const s of body) {
+        if (/^\d+\s+class comments?$/i.test(s) || /^Add (a |class )?comment/i.test(s)) break;
+        own.push(s);
+      }
+      const text = own.filter(s => !attachmentLines.has(s));
 
       return {
         platform: 'Classroom',
@@ -180,4 +189,17 @@ async function collectFeed(page, cls, U = 0) {
 let FEED_AUTHOR_EMAIL = '';
 function setFeedEmail(email) { FEED_AUTHOR_EMAIL = email; }
 
-module.exports = { collectFeed, setFeedEmail };
+/**
+ * A saved post's text without the class comments a feed read before this
+ * fix took in with it (see the cut in collectFeed). Text without any is
+ * returned as it was.
+ */
+const COMMENTS_START = /^(\d+\s+class comments?|Add (a |class )?comment.*)$/i;
+function withoutComments(text) {
+  if (typeof text !== 'string') return text;
+  const lines = text.split('\n');
+  const at = lines.findIndex(s => COMMENTS_START.test(s.trim()));
+  return at === -1 ? text : lines.slice(0, at).join('\n').trim();
+}
+
+module.exports = { collectFeed, setFeedEmail, withoutComments };

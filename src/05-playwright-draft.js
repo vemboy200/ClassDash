@@ -189,7 +189,7 @@ const { writePage, daysUntil, headsUpText } = require('./08-page.js');
 // the only file of it this calls, with CANVAS_BRIDGE (see below).
 const SERVICES = require('./61-services.js');
 const CANVAS = SERVICES.load('canvas');
-const { setFeedEmail } = require('./services/classroom/12-feed.js');
+const { setFeedEmail, withoutComments } = require('./services/classroom/12-feed.js');
 const { t, locale } = require('./18-language.js');
 const SETTINGS = require('./19-settings.js').read();
 
@@ -1995,6 +1995,8 @@ if (require.main !== module) return;
     messageMemory.filter(x => !EXCLUSIONS.includes(x.class)).map(x => [x.id, x]));
   for (const post of announcements) merged.set(post.id, post);
   const allAnnouncements = [...merged.values()];
+  // Saved before the feed stopped at class comments: their comments go now.
+  for (const post of allAnnouncements) post.text = withoutComments(post.text);
 
   // SORTED BY DATE, freshest on top.
   //

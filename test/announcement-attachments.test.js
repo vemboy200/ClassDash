@@ -85,6 +85,14 @@ const request = { get: async (url) => { asked.push(url); return { ok: () => true
   const failed = await collectFeed(fakePage(html, failing), { id: '1', name: 'Made-up Bio' });
   ok('a download that fails: the attachment is still there, without a photo', failed[0].attachments.length === 1 && !failed[0].attachments[0].photo);
 
+  // Class comments: other students' words after the post, never its text.
+  const commented = post('k1', 'Happy made-up day!\nEnjoy your weekend.\n1 class comment\nMade-up Student • Dec 4\nthank you\nAdd class comment...');
+  const withComment = await collectFeed(fakePage(commented, request), { id: '1', name: 'Made-up Bio' });
+  ok('class comments are left out of the text', withComment[0].text === 'Happy made-up day!\nEnjoy your weekend.', JSON.stringify(withComment[0].text));
+  const { withoutComments } = require(path.join(proj, 'services/classroom/12-feed.js'));
+  ok('...and taken out of a post saved with them', withoutComments('Quiz Friday\n2 class comments\nMade-up Student\nok\nAdd class comment…') === 'Quiz Friday');
+  ok('...text without any stays as it was', withoutComments('No comments here\nline two') === 'No comments here\nline two' && withoutComments(null) === null);
+
   asked.length = 0;
   const offBefore = fs.readdirSync(photos.DIR).length;
   const none = await photos.fetchFor([{ attachments: [{ kind: 'image', fileId: 'fileZZZZZZZZZZZZ1', preview: preview('prevZZZZZZZZZZZZZZZZ1') }] }], request, 0);
