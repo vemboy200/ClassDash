@@ -18,7 +18,7 @@ struct SettingsView: View {
                 NavigationLink { NotificationsPage() } label: { row("bell", "Notifications", notificationsLine) }
                 NavigationLink { LiveActivityPage() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
                 NavigationLink {
-                    Page { BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
+                    Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline)
                 } label: { row("display", "Display", "Follows the phone") }
 
                 SectionTitle(text: "Your computer")
@@ -208,5 +208,35 @@ struct AddressSection: View {
         } catch {
             self.error = "Not saved: \(error.localizedDescription)"
         }
+    }
+}
+
+/// Settings → Display: what the Announcements tab is called, and whether the
+/// tabs have words under their icons. "Announcements" is long enough that
+/// iOS squeezes every tab to fit it, so it's "Posts" unless chosen.
+let announcementsNameKey = "announcementsName"
+let tabLabelsKey = "tabLabels"
+
+/// The Announcements tab's name, from Settings → Display.
+func announcementsName(_ long: Bool) -> String { long ? "Announcements" : "Posts" }
+
+struct TabToggles: View {
+    @AppStorage(announcementsNameKey) private var longName = false
+    @AppStorage(tabLabelsKey) private var labels = true
+
+    var body: some View {
+        toggle($longName, "Call it Announcements", "The Posts tab's name. Announcements is longer, so the tabs get narrower.")
+        toggle($labels, "Tab names", "Words under the icons in the tab bar.")
+    }
+
+    private func toggle(_ on: Binding<Bool>, _ title: String, _ hint: String) -> some View {
+        Toggle(isOn: on) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(hint).font(.system(size: 13)).foregroundStyle(Theme.dim)
+            }
+        }
+        .tint(Theme.new)
+        .pixelCard()
     }
 }

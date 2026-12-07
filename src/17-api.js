@@ -462,6 +462,12 @@ const HANDLERS = {
     // Today's A/B (or odd/even) label, null when the schedule doesn't rotate
     // or it isn't a school day.
     scheduleToday: scheduleApiView(d.now).today.label,
+    // Whether the AI can read an announcement for homework (the AI scan
+    // button beside one, POST /api/action aiScan), as on the page.
+    aiScan: (() => {
+      const provider = require('./19-settings.js').read().aiProvider;
+      try { return !!provider && provider !== 'none' && require('./37-ai.js').scanAllowed(provider); } catch { return false; }
+    })(),
   }),
 
   // The school calendar: today, the next school day, and the no-school and
@@ -501,16 +507,38 @@ const HANDLERS = {
   '/api/assignments': (d) => [...d.burning, ...d.later, ...d.overdue]
     .map(x => toPublic(x, d.now)),
 
-  '/api/announcements': (d) => d.announcements.map(p => ({
-    id: p.id,
-    class: p.class,
-    sourceClass: p.sourceClass || p.class,
-    author: p.author || null,
-    date: p.date || null,
-    title: p.title || null,
-    text: p.text || null,
-    link: p.link || null,
-  })),
+  // With what the page's card has besides the text: whether the last check
+  // brought it (fresh), its attachments (a saved photo as an address on this
+  // server, the rest as web links, the same ones dashboardView keeps), and
+  // what the last AI scan of it did, without the AI's raw answer.
+  '/api/announcements': (d) => {
+    const fresh = new Set((() => { try { return JSON.parse(fs.readFileSync(FRESH_FILE, 'utf8')).announcements || []; } catch { return []; } })());
+    const scanned = (() => { try { return require('./38-announcement-scan.js').readState().scanned || {}; } catch { return {}; } })();
+    const { PHOTO_PATH } = require('./services/classroom/39-announcement-photos.js');
+    const web = u => /^https?:\/\//i.test(String(u || ''));
+    const attachment = a => {
+      const photo = a.photo && PHOTO_PATH.test(a.photo) ? '/' + a.photo : null;
+      if (!photo && !web(a.link)) return null;
+      return { kind: a.kind || (photo ? 'image' : 'file'), title: a.title || null, link: web(a.link) ? a.link : null, photo };
+    };
+    const scan = r => r ? {
+      at: r.at || null, kept: r.kept || 0, error: r.error || null,
+      steps: (Array.isArray(r.steps) ? r.steps : []).map(st => ({ title: st.title, due: st.due || null, outcome: st.outcome || null, match: st.match || null })),
+    } : null;
+    return d.announcements.map(p => ({
+      id: p.id,
+      class: p.class,
+      sourceClass: p.sourceClass || p.class,
+      author: p.author || null,
+      date: p.date || null,
+      title: p.title || null,
+      text: p.text || null,
+      link: p.link || null,
+      fresh: fresh.has(p.id),
+      attachments: (Array.isArray(p.attachments) ? p.attachments : []).filter(Boolean).map(attachment).filter(Boolean),
+      scan: scan(scanned[p.id]),
+    }));
+  },
 
   // Removed by the teacher — its own handle, not part of the general
   // list: these aren't about what needs doing, they're about what happened.

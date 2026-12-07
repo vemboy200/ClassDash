@@ -139,4 +139,19 @@ enum Demo {
     /// Monday to Friday of this made-up week: weekday letter, date, A/B day.
     static let week: [(String, String, String)] = [("M", "23", "A"), ("T", "24", "B"), ("W", "25", "A"), ("T", "26", "B"), ("F", "27", "–")]
     static let today = 3
+
+    /// Shaped like /api/announcements', newest first. Their links go nowhere
+    /// real: Open does nothing on sample data.
+    static let announcements = [
+        APIAnnouncement(id: "demo-a1", class: "Spanish II", author: "Made-up Teacher", date: "Today",
+                        text: "Quiz on the chapter 7 vocab is moved to Friday. Study the list on page 214, and bring a pencil.", fresh: true,
+                        attachments: [.init(kind: "pdf", title: "Chapter 7 vocab list.pdf")]),
+        APIAnnouncement(id: "demo-a2", class: "Chemistry", author: "Made-up Teacher", date: "Yesterday",
+                        text: "Reminder: goggles every lab day. If you lost yours, there are spares in the back, but you'll need to bring a new pair by next week.\n\nAlso, the lab report template is up in the Labs folder.",
+                        attachments: [.init(kind: "doc", title: "Lab report template"), .init(kind: "link", title: "Lab safety rules")],
+                        scan: .init(at: Date.now.addingTimeInterval(-80000).ISO8601Format(), kept: 1,
+                                    steps: [.init(title: "Bring new goggles", due: Date.now.addingTimeInterval(5 * 86400).ISO8601Format(), outcome: "kept")])),
+        APIAnnouncement(id: "demo-a3", class: "US History", author: "Made-up Teacher", date: "Mon",
+                        text: "No class on Thursday: we're at the assembly in the gym. Sit with your class."),
+    ]
 }

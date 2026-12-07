@@ -51,18 +51,31 @@ struct ClassDashApp: App {
 
 struct RootView: View {
     @Environment(Store.self) private var store
+    @AppStorage(announcementsNameKey) private var longName = false
+    @AppStorage(tabLabelsKey) private var labels = true
+    @State private var tab = 0
+
+    /// A tab's icon, with its name under it unless Settings → Display turned
+    /// the names off. Its name stays its accessibility label either way.
+    @ViewBuilder private func tabLabel(_ name: String, _ icon: String) -> some View {
+        Label { Text(name) } icon: { Image(icon) }.labelStyle(TabLabelStyle(names: labels, name: name))
+    }
 
     var body: some View {
         if store.mode == .none {
             ConnectView()
         } else {
-            TabView {
-                Tab { TodayView() } label: { Label { Text("Today") } icon: { Image("tab-dashboard") } }
-                Tab { GradesView() } label: { Label { Text("Grades") } icon: { Image("tab-grades") } }
-                Tab { ScheduleView() } label: { Label { Text("Schedule") } icon: { Image("tab-schedule") } }
-                Tab { SettingsView() } label: { Label { Text("Settings") } icon: { Image("tab-settings") } }
+            TabView(selection: $tab) {
+                Tab(value: 0) { TodayView() } label: { tabLabel("Today", "tab-dashboard") }
+                Tab(value: 1) { AnnouncementsView() } label: { tabLabel(announcementsName(longName), "tab-announcements") }
+                Tab(value: 2) { GradesView() } label: { tabLabel("Grades", "tab-grades") }
+                Tab(value: 3) { ScheduleView() } label: { tabLabel("Schedule", "tab-schedule") }
+                Tab(value: 4) { SettingsView() } label: { tabLabel("Settings", "tab-settings") }
             }
             .tabViewStyle(.sidebarAdaptable)
+            // The tab bar keeps a name once it's shown, so turning the names
+            // off makes a new one (on the same tab).
+            .id(labels)
         }
     }
 }
@@ -191,5 +204,15 @@ struct ConnectView: View {
         if c.port == nil && !isSite { c.port = 8734 }
         c.path = ""
         return c.url
+    }
+}
+
+/// Draws a tab's name under its icon, or just the icon.
+struct TabLabelStyle: LabelStyle {
+    let names: Bool
+    /// For VoiceOver, which would otherwise read the icon's file name.
+    let name: String
+    func makeBody(configuration: Configuration) -> some View {
+        if names { Label(configuration) } else { configuration.icon.accessibilityLabel(name) }
     }
 }

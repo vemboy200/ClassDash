@@ -45,6 +45,47 @@ struct APIStatus: Codable {
     var fullCheck: Bool?
     var schoolToday: Bool?
     var scheduleToday: Loose?
+    /// Whether the computer's AI can read an announcement for homework (the
+    /// AI scan button). Missing from computers before it: no button.
+    var aiScan: Bool?
+}
+
+/// /api/announcements: a post in a class's Classroom stream, with its
+/// attachments and what the last AI scan of it did.
+struct APIAnnouncement: Codable, Identifiable {
+    struct Attachment: Codable {
+        var kind: String?
+        var title: String?
+        /// Its web page (Drive, a form, a site); nil for a photo without one.
+        var link: String?
+        /// A photo the computer saved, as an address on it (/announcement-photos/…).
+        var photo: String?
+    }
+    struct Scan: Codable {
+        struct Step: Codable {
+            var title: String
+            var due: String?
+            /// kept, notInText, sameTitle, sameWork or notAdded.
+            var outcome: String?
+            /// The reminder or assignment it matched, for sameTitle and sameWork.
+            var match: String?
+        }
+        var at: String?
+        var kept: Int?
+        var error: String?
+        var steps: [Step]?
+    }
+    var id: String
+    var `class`: String
+    var author: String?
+    var date: String?
+    var title: String?
+    var text: String?
+    var link: String?
+    /// Brought by the computer's last check.
+    var fresh: Bool?
+    var attachments: [Attachment]?
+    var scan: Scan?
 }
 
 struct APIAssignment: Codable, Identifiable {
@@ -178,6 +219,8 @@ struct Snapshot: Codable {
     var reminders: [APIAssignment]? = nil
     /// Marked Not urgent (/api/not-urgent); nil from a computer without it.
     var notUrgent: [APIAssignment]? = nil
+    /// Classroom announcements, newest first; nil when the computer didn't send them.
+    var announcements: [APIAnnouncement]? = nil
 }
 
 /// Where the phone is paired to. The key itself is in the keychain.
@@ -276,6 +319,16 @@ struct Client {
         var url = base.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
         return try await send(URLRequest(url: url), as: T.self)
+    }
+
+    /// A file the computer serves as it is (an announcement photo).
+    func data(_ path: String) async throws -> Data {
+        var req = URLRequest(url: base.appending(path: path))
+        if let key { req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await session.data(for: req)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { throw LinkError.http(code, "The computer answered \(code).") }
+        return data
     }
 
     /// `json` already encoded: a [String: Any] can't cross into the request's task.
@@ -536,6 +589,57 @@ final class Store {
         struct One: Decodable { var instructions: String? }
         return try await client(p, key, try await findRoute())
             .get("/api/assignment", query: [URLQueryItem(name: "id", value: id)], as: One.self).instructions
+    }
+
+    // MARK: Announcements
+
+    var announcements: [APIAnnouncement] { isDemo ? Demo.announcements : snapshot?.announcements ?? [] }
+    /// Whether to offer the AI scan button, as the computer's page does.
+    var aiScanOn: Bool { isDemo || snapshot?.status.aiScan == true }
+    /// Whether the computer sent announcements at all (an older one doesn't).
+    var hasAnnouncements: Bool { isDemo || snapshot?.announcements != nil }
+
+    /// Photos already fetched this run, by their address on the computer.
+    @ObservationIgnored private var photos: [String: Data] = [:]
+
+    /// An announcement photo from the computer; nil with sample data, offline,
+    /// or when it's gone.
+    func photo(_ path: String) async -> Data? {
+        if let d = photos[path] { return d }
+        guard mode == .live, let p = pairing, let key = KeyStore.load(),
+              let d = try? await client(p, key, try await findRoute()).data(path) else { return nil }
+        photos[path] = d
+        return d
+    }
+
+    enum ScanResult { case kept([String]), nothing, failed(String) }
+
+    /// The AI scan button: the computer's AI reads one announcement for
+    /// homework and adds what it finds as reminders (POST /api/action aiScan,
+    /// as the page's button does), then a sync shows what it did.
+    func scanAnnouncement(_ id: String) async -> ScanResult {
+        if isDemo {
+            try? await Task.sleep(for: .seconds(2))
+            return .nothing
+        }
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { return .failed("Not connected to a computer.") }
+        struct Kept: Decodable { var title: String }
+        struct Answer: Decodable { var ok: Bool?; var why: String?; var kept: [Kept]?; var failed: Int? }
+        do {
+            let arg = Data(try JSONSerialization.data(withJSONObject: [id])).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+            let json = try JSONSerialization.data(withJSONObject: ["action": "aiScan", "arg": arg])
+            // Its own client: a local model can take minutes, and the computer
+            // answers only once it's done.
+            let c = Client(base: try await findRoute(), key: key, pinned: p.fingerprint, timeout: 600)
+            let answer = try await c.post("/api/action", json: json, as: Answer.self)
+            await sync()
+            guard answer.ok == true, (answer.failed ?? 0) == 0 else { return .failed(answer.why ?? "The AI didn't read it.") }
+            let kept = (answer.kept ?? []).map(\.title)
+            return kept.isEmpty ? .nothing : .kept(kept)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 
     private func demoAct(_ path: String, _ body: [String: Any]) {
@@ -813,7 +917,8 @@ final class Store {
             async let detail = try? c.get("/api/grades/detail", as: APIGradeDetail.self)
             async let reminders = c.get("/api/virtual", as: [APIAssignment].self)
             async let notUrgent = try? c.get("/api/not-urgent", as: [APIAssignment].self)
-            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent)
+            async let announcements = try? c.get("/api/announcements", as: [APIAnnouncement].self)
+            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent, announcements: announcements)
             snapshot = s
             lastError = nil
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
