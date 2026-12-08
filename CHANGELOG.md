@@ -2,6 +2,10 @@
 
 What's changed in each version of ClassDash. **Unreleased** is what's built and on `main` but not in a release yet: it becomes the next version's release notes. Earlier versions are on the [Releases page](https://github.com/vemboy200/ClassDash/releases).
 
+## v3.1.1 (2026-12-14)
+
+- **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
+
 ## v3.1.0 (2026-12-04)
 
 - **iPhone: Live Activity keeps its class names:** when your computer moved the Live Activity on at a bell, it could show just "Period 2" with no class name or due work until you opened the app, because the Live Activity couldn't read the class list the app had saved. The list is now kept where the Live Activity can always read it.

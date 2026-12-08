@@ -440,6 +440,21 @@ func scriptPath(_ script: String, in dir: String) -> String {
     return dir + "/src/" + script
 }
 
+// Which Node runs the scripts: the copy build.sh puts inside the app
+// (Contents/Helpers/node), so nobody has to install Node themselves.
+// Falls back to a `node` on PATH (via /usr/bin/env, with Homebrew's and
+// nodejs.org's folders added by the callers) for an app built without it.
+func setNodeCommand(_ process: Process, _ arguments: [String]) {
+    let bundled = Bundle.main.bundlePath + "/Contents/Helpers/node"
+    if FileManager.default.isExecutableFile(atPath: bundled) {
+        process.executableURL = URL(fileURLWithPath: bundled)
+        process.arguments = arguments
+    } else {
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["node"] + arguments
+    }
+}
+
 // Runs a node script from the given project folder, blocking until it
 // exits — for one-shot setup steps (the --redraw pass above, installing
 // Brave below) where the next step genuinely can't start until this one
@@ -448,8 +463,7 @@ func scriptPath(_ script: String, in dir: String) -> String {
 // doesn't include Homebrew's node.
 func runNodeScriptSync(_ script: String, args: [String], in dir: String) {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["node", scriptPath(script, in: dir)] + args
+    setNodeCommand(process, [scriptPath(script, in: dir)] + args)
     var env = ProcessInfo.processInfo.environment
     let existingPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + existingPath
@@ -464,8 +478,7 @@ func runNodeScriptSync(_ script: String, args: [String], in dir: String) {
 // answers with a result (the template sync below).
 func runNodeScriptCapture(_ script: String, args: [String], in dir: String) -> String {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["node", scriptPath(script, in: dir)] + args
+    setNodeCommand(process, [scriptPath(script, in: dir)] + args)
     var env = ProcessInfo.processInfo.environment
     let existingPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + existingPath
@@ -534,8 +547,7 @@ func runNodeScriptDetached(_ script: String, args: [String], in dir: String,
                             checkAfter: TimeInterval = 3, completion: @escaping (_ crashed: Bool) -> Void,
                             onExit: (() -> Void)? = nil) {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["node", scriptPath(script, in: dir)] + args
+    setNodeCommand(process, [scriptPath(script, in: dir)] + args)
     var env = ProcessInfo.processInfo.environment
     let existingPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + existingPath
@@ -2169,8 +2181,7 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
     private func runAction(_ action: String, _ arg: String,
                             completion: @escaping (String) -> Void) {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["node", scriptPath("21-notifier-actions.js", in: projectDir), action, arg]
+        setNodeCommand(process, [scriptPath("21-notifier-actions.js", in: projectDir), action, arg])
 
         // THE SAME FIX AS THE APPLESCRIPT ONE, DONE THE WAY THIS PROCESS
         // ACTUALLY SUPPORTS.

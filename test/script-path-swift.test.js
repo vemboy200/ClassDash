@@ -21,10 +21,31 @@ if (!cp.spawnSync('which', ['swiftc']).stdout.toString().trim()) {
 
 // ---- every real call site actually goes through scriptPath(), not a raw "dir + / + script" ----
 const swiftSrc = fs.readFileSync(path.join(REAL, 'mac', '16-summary.swift'), 'utf8');
-const spawnLines = [...swiftSrc.matchAll(/process\.arguments = \["node",[^\n]*/g)].map(m => m[0]);
+const spawnLines = [...swiftSrc.matchAll(/setNodeCommand\(process,[^\n]*/g)].map(m => m[0]);
 ok('found the node-spawn lines to check', spawnLines.length >= 4, spawnLines.length);
 ok('every one of them calls scriptPath(...) rather than building a flat path itself',
   spawnLines.every(l => /scriptPath\(/.test(l)), spawnLines.filter(l => !/scriptPath\(/.test(l)).join('\n'));
+
+ok('no Node launch skips setNodeCommand() (the bundled Node)', !/arguments = \["node"/.test(swiftSrc.replace(/func setNodeCommand[\s\S]*?\n}\n/, '')));
+
+// ---- setNodeCommand(): the Node inside the app first, else `node` on PATH ----
+// A plain executable's Bundle.main.bundlePath is its own folder, so a
+// harness with Contents/Helpers/node next to it stands in for the app.
+{
+  const at = swiftSrc.indexOf('func setNodeCommand(');
+  ok('found setNodeCommand() in mac/16-summary.swift', at !== -1);
+  const fn = swiftSrc.slice(at, swiftSrc.indexOf('\n}\n', at) + 3);
+  const hdir = T.tmpDir('swift-node-');
+  fs.writeFileSync(path.join(hdir, 'h.swift'), `import Foundation\n${fn}\nlet p = Process()\nsetNodeCommand(p, ["x.js", "--a"])\nprint(p.executableURL!.path + "|" + p.arguments!.joined(separator: " "))\n`);
+  const b = cp.spawnSync('swiftc', ['-O', path.join(hdir, 'h.swift'), '-o', path.join(hdir, 'h')], { encoding: 'utf8' });
+  ok('setNodeCommand() compiles on its own', b.status === 0, b.stderr);
+  const runH = () => cp.spawnSync(path.join(hdir, 'h'), { encoding: 'utf8' }).stdout.trim();
+  ok('no bundled Node: falls back to /usr/bin/env node', runH() === '/usr/bin/env|node x.js --a', runH());
+  const helpers = path.join(hdir, 'Contents', 'Helpers');
+  fs.mkdirSync(helpers, { recursive: true });
+  fs.writeFileSync(path.join(helpers, 'node'), '#!/bin/sh\n', { mode: 0o755 });
+  ok('bundled Node present: runs it directly', runH() === fs.realpathSync(hdir) + '/Contents/Helpers/node|x.js --a' || runH() === hdir + '/Contents/Helpers/node|x.js --a', runH());
+}
 
 // ---- extract the real function and compile it into a tiny standalone binary ----
 const start = swiftSrc.indexOf('func scriptPath(_ script: String, in dir: String) -> String {');
