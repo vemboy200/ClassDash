@@ -487,6 +487,19 @@ const DICTIONARIES = {
     gcLate: 'с опозданием',
     gcExcused: 'освобождён',
     gcNoAssignments: 'Для этого предмета задания не указаны.',
+    // The F-students-are-inventors Easter egg (08-page.js inventorDesk).
+    // gcInventQuote: the trend's TikTok (Ben Azoulay), from a cleaned-up
+    // transcript, so no swearing.
+    gcInventTitle: 'У тебя светлое будущее',
+    gcInventQuote: 'Отличник — идеальный сотрудник: он работает на меня и делает свою работу идеально. Хорошист — это мой менеджер. Троечники — вот они владельцы бизнеса. А потом есть двоечники. Двоечники — изобретатели.',
+    gcInventQuoteBy: 'Бен Азулай (@kingazoulay), TikTok',
+    gcInventNotAdvice: 'Цитата из мема, а не настоящий совет.',
+    gcInventSmoking: 'Идёт изобретение…',
+    gcInventDone: 'Изобретение завершено.',
+    gcInventAgain: 'Новый Chromebook',
+    gcInventWarn: 'Это шутка. Не вставляй графит (и вообще ничего) в порты настоящего Chromebook: он правда загорается.',
+    gcInventLaptop: 'Chromebook',
+    gcInventLead: 'Графит (грифель карандаша)',
     gcAlsoFrom: (place, n, percent) => `Ещё в ${place}: заданий — ${n}${percent === null ? '' : `, там ${percent}% баллов`}`,
     gcEstimate: (pct, weighted) => `Расчёт ClassDash: ${pct}% ${weighted ? 'по весам категорий Canvas' : 'по всем баллам (учитель не задал веса)'}. Это оценка: учитель может округлять или менять оценки.`,
     gcCategory: (name, weight, weighted, pct) => `${name}${weighted ? ` (${weight}%)` : ''}: ${pct === null ? 'пока нет оценок' : pct + '%'}`,
@@ -1466,6 +1479,19 @@ const DICTIONARIES = {
     gcLate: 'late',
     gcExcused: 'excused',
     gcNoAssignments: 'No assignments listed for this class.',
+    // The F-students-are-inventors Easter egg (08-page.js inventorDesk).
+    // gcInventQuote: the trend's TikTok (Ben Azoulay), from a cleaned-up
+    // transcript, so no swearing.
+    gcInventTitle: 'You have a bright future',
+    gcInventQuote: 'An A student is the perfect employee: he works for me and he does his job perfectly. A B student, that\'s my manager. The C students, now those are business owners. And then you got the F students. The F students are inventors.',
+    gcInventQuoteBy: 'Ben Azoulay (@kingazoulay), TikTok',
+    gcInventNotAdvice: 'The quote is a meme, not actual advice.',
+    gcInventSmoking: 'Inventing…',
+    gcInventDone: 'Invention complete.',
+    gcInventAgain: 'New Chromebook',
+    gcInventWarn: 'Inventing is a joke here. Don\'t put graphite (or anything else) in a real Chromebook\'s ports: it really does start fires.',
+    gcInventLaptop: 'Chromebook',
+    gcInventLead: 'Graphite (the "lead" in a pencil)',
     gcAlsoFrom: (place, n, percent) => `Also on ${place}: ${n} assignment${n === 1 ? '' : 's'}${percent === null ? '' : `, ${percent}% of points there`}`,
     gcEstimate: (pct, weighted) => `ClassDash's estimate: ${pct}% ${weighted ? "from Canvas's category weights" : 'from all the points (the teacher doesn\'t weight categories)'}. It's an estimate: teachers can round or change grades.`,
     gcCategory: (name, weight, weighted, pct) => `${name}${weighted ? ` (${weight}%)` : ''}: ${pct === null ? 'nothing graded yet' : pct + '%'}`,

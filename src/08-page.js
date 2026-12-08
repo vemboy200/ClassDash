@@ -1462,6 +1462,69 @@ ${rows ? `      <ul class="grades-list">\n${rows}\n      </ul>` : ''}
 }
 
 /**
+ * "F students are inventors" (a school TikTok trend): at the bottom of the
+ * Grades center, only while a class shows an F, a pixel Chromebook and a
+ * stick of graphite (a pencil's "lead") the mouse can drag. Graphite in the port makes it smoke, and
+ * after 30 s of smoke it blows up (inventorInsert in the page's script).
+ * Only a guessed F (gradeLetter's *) marks it data-guessed-only, so
+ * Settings → Grades → Guess letters off hides it with the guess.
+ * Drawn here as SVG on a 6px grid, like the app's other pixel art.
+ */
+const INVENTOR_PX = 6;
+function pixelRects(rects) {
+  return rects.map(([x, y, w, h, fill, cls]) => `<rect x="${x * INVENTOR_PX}" y="${y * INVENTOR_PX}" width="${w * INVENTOR_PX}" height="${h * INVENTOR_PX}" fill="${fill}"${cls ? ` class="${cls}"` : ''}/>`).join('');
+}
+// 3x5 letters for the Chromebook's school-filter screen, a row a string.
+const BLOCK_FONT = {
+  G: ['111', '100', '101', '101', '111'], A: ['010', '101', '111', '101', '101'], M: ['101', '111', '111', '101', '101'],
+  E: ['111', '100', '110', '100', '111'], B: ['110', '101', '110', '101', '110'], L: ['100', '100', '100', '100', '111'],
+  O: ['111', '101', '101', '101', '111'], C: ['111', '100', '100', '100', '111'], K: ['101', '101', '110', '101', '101'],
+  D: ['110', '101', '101', '101', '110'],
+};
+// A word in BLOCK_FONT on the half grid (3px squares), its top left at
+// half-grid x, y.
+function blockWord(word, x, y, fill) {
+  const out = [];
+  [...word].forEach((ch, i) => BLOCK_FONT[ch].forEach((row, r) => [...row].forEach((on, c) => {
+    if (on === '1') out.push([(x + i * 4 + c) / 2, (y + r) / 2, 0.5, 0.5, fill, 'gc-cb-text']);
+  })));
+  return out;
+}
+// The F student was playing a game in class: the school's filter blocked it.
+function chromebookSvg() {
+  const frame = '#2b2f36', screen = '#e8eaed', red = '#d0312d', deck = '#c9ccd2', shade = '#8d929b';
+  const keys = Array.from({ length: 12 }, (_, i) => [3 + i * 2, 16, 1, 1, shade]);
+  return `<svg class="gc-cb-art" width="${30 * INVENTOR_PX}" height="${20 * INVENTOR_PX}" viewBox="0 0 ${30 * INVENTOR_PX} ${20 * INVENTOR_PX}" shape-rendering="crispEdges" aria-hidden="true">${pixelRects([
+    [3, 0, 24, 14, frame], [4, 1, 22, 12, screen, 'gc-cb-screen'], [4, 1, 22, 1, red, 'gc-cb-text'],
+    ...blockWord('GAME', 22, 7, red), ...blockWord('BLOCKED', 16, 15, red),
+    [3, 14, 24, 1, shade], [1, 15, 28, 3, deck], ...keys, [0, 18, 30, 2, shade], [28, 16, 2, 1, '#111', 'gc-cb-port'],
+  ])}</svg>`;
+}
+function leadSvg() {
+  return `<svg width="${12 * INVENTOR_PX}" height="${2 * INVENTOR_PX}" viewBox="0 0 ${12 * INVENTOR_PX} ${2 * INVENTOR_PX}" shape-rendering="crispEdges" aria-hidden="true">${pixelRects([
+    [0, 0, 12, 2, '#5b5f66'], [1, 0, 10, 1, '#8a8f98'], [0, 0, 1, 2, '#3a3d42'],
+  ])}</svg>`;
+}
+function inventorDesk(classes) {
+  const fs = classes.map(gradeLetter).filter(L => L && L.text.trim().charAt(0).toUpperCase() === 'F');
+  if (!fs.length) return '';
+  return `        <section class="gc-invent" id="gc-invent"${fs.every(L => L.guessed) ? ' data-guessed-only' : ''}>
+          <h3>${escapeHtml(t('gcInventTitle'))}</h3>
+          <div class="gc-invent-box">
+            <blockquote class="gc-invent-quote">${escapeHtml(t('gcInventQuote'))}</blockquote>
+            <p class="gc-invent-by">— ${escapeHtml(t('gcInventQuoteBy'))}</p>
+            <p class="gc-invent-warn">${escapeHtml(t('gcInventNotAdvice'))} ${escapeHtml(t('gcInventWarn'))}</p>
+          </div>
+          <div class="gc-desk" id="gc-desk">
+            <div class="gc-drag gc-cb" id="gc-cb" role="img" aria-label="${escapeHtml(t('gcInventLaptop'))}" data-start="16,30" style="left: 16px; top: 30px">${chromebookSvg()}</div>
+            <div class="gc-drag gc-lead" id="gc-lead" role="img" aria-label="${escapeHtml(t('gcInventLead'))}" data-start="320,120" style="left: 320px; top: 120px">${leadSvg()}</div>
+          </div>
+          <p class="hint gc-invent-status"><span class="gc-invent-smoking">${escapeHtml(t('gcInventSmoking'))}</span><span class="gc-invent-done">${escapeHtml(t('gcInventDone'))} <button type="button" class="mini-btn" onclick="inventorReset()">${escapeHtml(t('gcInventAgain'))}</button></span></p>
+        </section>
+`;
+}
+
+/**
  * The Grades center (41-grades-center.js): a panel over the page with every
  * assignment's score by class on the left and the AI sidebar on the right.
  * The classes are drawn here; the chat is drawn by the page script from the
@@ -1551,7 +1614,7 @@ ${x.assignments.length ? workTable(x.assignments) : ''}
     <div class="gc-body">
       <div class="gc-classes">
 ${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
-      </div>
+${inventorDesk(classes.filter(c => !c.superseded))}      </div>
       <aside class="gc-ai">
         <h2>${escapeHtml(t('gcAiTitle'))}</h2>
         ${notice}
@@ -2617,7 +2680,7 @@ function rasterSprite(N, shapeAt, edge, fill) {
 /** The stepped-corner rules — shared geometry once, then the sprite each
  *  kind of element uses, generated for both themes. */
 function pixelCornerCss() {
-  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .gc-ai, .svc-card, .repair-box';
+  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .gc-ai, .gc-invent, .svc-card, .repair-box';
   const BUTTONS = '.reload, .check-status, .quiet, .filters button, .mini-btn, .dash-edit, .dash-hide, ' +
     '.show-hidden-btn, .reminder-toggle-btn, .reminder-add button';
   const each = (list, suffix) => list.split(', ').map(s => s + suffix).join(', ');
@@ -4089,6 +4152,41 @@ ${cardHtml[id]}
   body.gc-small-graphs .gc-class:not([open]) .gc-history-chart { width: 90px; height: auto; }
   /* Settings → Grades → Hide the AI chat: the classes take the whole width. */
   body.gc-no-ai .gc-body { grid-template-columns: minmax(0, 1fr); }
+  /* "F students are inventors" (inventorDesk): a desk the Chromebook and
+     the lead are dragged around on; the status line shows the part for
+     the desk's state (smoking, done), and nothing before: no instructions,
+     it's for the F students to figure out. */
+  .gc-invent { margin-bottom: 14px; padding: 2px 14px 10px; }
+  .gc-invent h3 { margin: 10px 0 6px; font-size: 15px; }
+  body.grade-guess-off .gc-invent[data-guessed-only] { display: none; }
+  .gc-invent-box { margin: 0 0 10px; padding: 10px 12px; border: 2px solid var(--line); background: var(--bg2); font-size: 13px; }
+  .gc-invent-quote { margin: 0; font-style: italic; }
+  .gc-invent-by { margin: 4px 0 8px; color: var(--dim); }
+  .gc-desk { position: relative; height: 220px; overflow: hidden; border: 2px dashed var(--line); background: var(--bg2); }
+  .gc-drag { position: absolute; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; }
+  .gc-drag.gc-held { cursor: grabbing; z-index: 3; }
+  .gc-drag svg { display: block; image-rendering: pixelated; }
+  .gc-lead { padding: 8px; margin: -8px; z-index: 2; }
+  .gc-invent.gc-smoking .gc-drag, .gc-invent.gc-done .gc-drag { cursor: default; }
+  .gc-invent-status > span { display: none; }
+  .gc-invent.gc-smoking .gc-invent-smoking, .gc-invent.gc-done .gc-invent-done { display: inline; }
+  .gc-invent-warn { margin: 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--dim); font-size: 12px; }
+  .gc-cb-screen { transition: fill 4s; }
+  .gc-cb-text { transition: fill 4s; }
+  .gc-invent.gc-hot .gc-cb-screen { fill: #d6504f; }
+  .gc-invent.gc-hot .gc-cb-text { fill: #fff; }
+  .gc-invent.gc-hot .gc-cb { animation: gc-shake .12s steps(2) infinite; }
+  @keyframes gc-shake { 0% { transform: translate(-2px, 0); } 100% { transform: translate(2px, -2px); } }
+  .gc-invent.gc-done .gc-cb-art { filter: grayscale(1) brightness(.35); }
+  .gc-invent.gc-done .gc-lead { display: none; }
+  .gc-puff, .gc-spark { position: absolute; width: 8px; height: 8px; pointer-events: none; z-index: 4; }
+  .gc-puff { background: #9a9ea6; opacity: .85; animation: gc-puff 2.2s steps(11) forwards; }
+  @keyframes gc-puff { to { transform: translate(var(--dx), -110px) scale(2.5); opacity: 0; } }
+  .gc-spark { animation: gc-spark .9s steps(9) forwards; }
+  @keyframes gc-spark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+  .gc-flash { position: absolute; inset: 0; background: #fff3b0; z-index: 5; pointer-events: none; animation: gc-flash .5s steps(5) forwards; }
+  @keyframes gc-flash { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .gc-invent.gc-hot .gc-cb { animation: none; } .gc-flash { display: none; } }
   .gc-totals { margin: 0 0 8px; }
   .gc-estimate { margin: -4px 0 4px; }
   .gc-estimate.gc-off { color: var(--hot); }
@@ -6687,6 +6785,100 @@ function gradesPicker() {
       location.reload();
     },
   });
+}
+// "F students are inventors" (inventorDesk): the Chromebook and the graphite
+// (#gc-lead) drag around the desk; the graphite let go by the Chromebook's side port goes
+// in, the Chromebook smokes (thicker toward the end, red and shaking for
+// the last 5 s), and after 30 s it blows up. New Chromebook starts over.
+var INVENT_MS = 30000, INVENT_PX = ${INVENTOR_PX};
+var inventTimers = [];
+function inventLater(fn, ms) { inventTimers.push(setTimeout(fn, ms)); }
+(function () {
+  var desk = document.getElementById('gc-desk');
+  if (!desk) return;
+  var box = document.getElementById('gc-invent');
+  desk.addEventListener('pointerdown', function (e) {
+    var item = e.target.closest && e.target.closest('.gc-drag');
+    if (!item || box.classList.contains('gc-smoking') || box.classList.contains('gc-done')) return;
+    e.preventDefault();
+    var d = desk.getBoundingClientRect(), r = item.getBoundingClientRect();
+    var dx = e.clientX - r.left, dy = e.clientY - r.top;
+    var pad = item.classList.contains('gc-lead') ? 8 : 0;
+    item.classList.add('gc-held');
+    try { item.setPointerCapture(e.pointerId); } catch (err) {}
+    function move(ev) {
+      var x = Math.max(0, Math.min(ev.clientX - d.left - dx, d.width - r.width)), y = Math.max(0, Math.min(ev.clientY - d.top - dy, d.height - r.height));
+      item.style.left = (x + pad) + 'px'; item.style.top = (y + pad) + 'px';
+    }
+    function up() {
+      item.classList.remove('gc-held');
+      item.removeEventListener('pointermove', move); item.removeEventListener('pointerup', up); item.removeEventListener('pointercancel', up);
+      if (leadAtPort()) inventorInsert();
+    }
+    item.addEventListener('pointermove', move); item.addEventListener('pointerup', up); item.addEventListener('pointercancel', up);
+  });
+})();
+// The lead's tip (its left end) within 14px of the port.
+function leadAtPort() {
+  var port = document.querySelector('#gc-cb .gc-cb-port'), lead = document.querySelector('#gc-lead svg');
+  if (!port || !lead) return false;
+  var p = port.getBoundingClientRect(), l = lead.getBoundingClientRect(), slack = 14;
+  return l.width > 0 && Math.abs(l.left - p.right) <= slack + p.width && l.bottom >= p.top - slack && l.top <= p.bottom + slack;
+}
+function inventorInsert() {
+  var box = document.getElementById('gc-invent'), cb = document.getElementById('gc-cb'), lead = document.getElementById('gc-lead');
+  if (!box || box.classList.contains('gc-smoking') || box.classList.contains('gc-done')) return;
+  // Into the port (chromebookSvg: the deck's right edge, grid column 28,
+  // row 16), the lead's 2 rows centered on the port's 1.
+  lead.style.left = (cb.offsetLeft + 28 * INVENT_PX) + 'px';
+  lead.style.top = (cb.offsetTop + 15.5 * INVENT_PX) + 'px';
+  box.classList.add('gc-smoking');
+  var started = Date.now();
+  (function puff() {
+    if (!box.classList.contains('gc-smoking')) return;
+    inventorPuff(cb.offsetLeft + 29 * INVENT_PX, cb.offsetTop + 15 * INVENT_PX);
+    if (Date.now() - started > INVENT_MS / 3) inventorPuff(cb.offsetLeft + (5 + Math.random() * 20) * INVENT_PX, cb.offsetTop + 12 * INVENT_PX);
+    var left = INVENT_MS - (Date.now() - started);
+    inventLater(puff, Math.max(90, 450 * left / INVENT_MS));
+  })();
+  inventLater(function () { box.classList.add('gc-hot'); }, INVENT_MS - 5000);
+  inventLater(inventorBoom, INVENT_MS);
+}
+function inventorPuff(x, y) {
+  var desk = document.getElementById('gc-desk'), p = document.createElement('div');
+  p.className = 'gc-puff';
+  p.style.left = x + 'px'; p.style.top = y + 'px';
+  p.style.setProperty('--dx', Math.round(Math.random() * 40 - 20) + 'px');
+  desk.appendChild(p);
+  inventLater(function () { p.remove(); }, 2300);
+}
+function inventorBoom() {
+  var box = document.getElementById('gc-invent'), desk = document.getElementById('gc-desk'), cb = document.getElementById('gc-cb');
+  if (!box) return;
+  inventTimers.forEach(clearTimeout); inventTimers = [];
+  box.classList.remove('gc-smoking', 'gc-hot');
+  box.classList.add('gc-done');
+  var cx = cb.offsetLeft + 15 * INVENT_PX, cy = cb.offsetTop + 10 * INVENT_PX, colors = ['#ffdd33', '#ff8a1f', '#e0401a', '#555a62'];
+  var flash = document.createElement('div');
+  flash.className = 'gc-flash';
+  desk.appendChild(flash);
+  for (var i = 0; i < 40; i++) {
+    var s = document.createElement('div'), a = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 120;
+    s.className = 'gc-spark';
+    s.style.left = cx + 'px'; s.style.top = cy + 'px'; s.style.background = colors[i % colors.length];
+    s.style.setProperty('--dx', Math.round(Math.cos(a) * dist) + 'px');
+    s.style.setProperty('--dy', Math.round(Math.sin(a) * dist) + 'px');
+    desk.appendChild(s);
+  }
+  inventLater(function () { desk.querySelectorAll('.gc-spark, .gc-flash, .gc-puff').forEach(function (x) { x.remove(); }); }, 1000);
+}
+function inventorReset() {
+  var box = document.getElementById('gc-invent'), desk = document.getElementById('gc-desk');
+  if (!box) return;
+  inventTimers.forEach(clearTimeout); inventTimers = [];
+  desk.querySelectorAll('.gc-spark, .gc-flash, .gc-puff').forEach(function (x) { x.remove(); });
+  box.classList.remove('gc-smoking', 'gc-hot', 'gc-done');
+  desk.querySelectorAll('.gc-drag').forEach(function (x) { var at = x.dataset.start.split(','); x.style.left = at[0] + 'px'; x.style.top = at[1] + 'px'; });
 }
 document.addEventListener('keydown', function (e) {
   var panel = document.getElementById('grades-center');
