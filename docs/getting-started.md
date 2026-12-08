@@ -6,7 +6,7 @@ One thing goes on your computer: the **ClassDash app**. The first time you open 
 
 Go to the [Releases page](https://github.com/vemboy200/ClassDash/releases) and grab the build for your platform:
 
-**Requirements:** a Mac with Apple Silicon (M1 or newer) on macOS 13 or later, or a 64-bit PC on Windows 10 or 11, plus [Node.js](https://nodejs.org) 18 or newer. Intel Macs aren't supported. ClassDash is tested on macOS 27 and Windows 11; older versions down to these should work but aren't tested. macOS 13 is the floor because the browser ClassDash checks with (Brave or Chrome) needs it.
+**Requirements:** a Mac with Apple Silicon (M1 or newer) on macOS 13 or later, or a 64-bit PC on Windows 10 or 11. Nothing else to install first: both apps bring everything they need. Intel Macs aren't supported. ClassDash is tested on macOS 27 and Windows 11; older versions down to these should work but aren't tested. macOS 13 is the floor because the browser ClassDash checks with (Brave or Chrome) needs it.
 
 **macOS** — download the `.dmg`, open it, and drag **ClassDash** into your **Applications** folder, same as installing any other Mac app.
 

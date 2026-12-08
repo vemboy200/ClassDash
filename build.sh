@@ -111,7 +111,8 @@ echo
 # the window, the page's bridge, starting Node and the Home API, and
 # Apple Intelligence (--ai-respond) all work under it with no
 # entitlements, since the app uses nothing the hardened runtime blocks
-# (JIT, unsigned plug-ins, the camera or microphone).
+# (JIT, unsigned plug-ins, the camera or microphone). The bundled Node
+# (Contents/Helpers/node, below) is the exception and gets its own.
 LOCAL_CERT_NAME="SHREK School Software Local"
 DEVID="$(security find-identity -v -p codesigning 2>/dev/null | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
 SIGN_FLAGS=(--force --options runtime)
@@ -214,6 +215,59 @@ if command -v swiftc >/dev/null; then
          "$PDFJS/legacy/web" "$PDFJS/legacy/image_decoders" "$TEMPLATE_DIR/node_modules/@napi-rs"
   find "$PDFJS/legacy/build" -type f ! -name pdf.min.mjs ! -name pdf.worker.min.mjs -delete
   echo "  project template bundled ($(du -sh "$TEMPLATE_DIR" | cut -f1))"
+
+  # ── Node, bundled (Contents/Helpers/node) ──
+  #
+  # Every check, the page and the Home API are Node scripts. The app used to
+  # run whatever `node` the Mac had (Homebrew's or nodejs.org's), so a Mac
+  # without one got an app that silently never checked anything, and
+  # installing Node means Terminal or an installer most people have never
+  # heard of. The Windows app never had this problem: Electron is Node.
+  #
+  # The official build from nodejs.org, pinned and checked against its
+  # SHA-256 (from that release's SHASUMS256.txt), kept in a cache folder so
+  # a rebuild doesn't download ~50MB again. Only the `node` binary goes in,
+  # not npm: nothing in the app runs npm.
+  #
+  # Re-signed with this build's identity: Node's own signature asks for
+  # get-task-allow (debugging), which notarization refuses. What stays is
+  # what V8 needs under the hardened runtime: JIT and writable code memory,
+  # and library validation off so a native add-on (Playwright's
+  # fsevents.node, or one an npm install builds) still loads when it isn't
+  # signed by the same team. 16-summary.swift prefers this copy and falls
+  # back to a `node` on PATH (an older build, or someone deleting it).
+  NODE_VERSION="v26.14.0"
+  NODE_SHA256="57b68150e469154b550b3c7cc37311c53daeeb8517641d601e40c53e4c8ce26a"   # darwin-arm64.tar.xz
+  NODE_DIST="node-$NODE_VERSION-darwin-arm64"
+  if [ "$(uname -m)" != "arm64" ]; then
+    echo "  bundled Node is arm64 only (Intel Macs aren't supported), skipping it" >&2
+  else
+    NODE_CACHE="$HOME/Library/Caches/ClassDash-build"
+    mkdir -p "$NODE_CACHE"
+    if [ ! -f "$NODE_CACHE/$NODE_DIST/bin/node" ]; then
+      echo "  downloading Node $NODE_VERSION…"
+      curl -sSfL -o "$TMPDIR_/$NODE_DIST.tar.xz" "https://nodejs.org/dist/$NODE_VERSION/$NODE_DIST.tar.xz"
+      if [ "$(shasum -a 256 "$TMPDIR_/$NODE_DIST.tar.xz" | cut -d' ' -f1)" != "$NODE_SHA256" ]; then
+        echo "  Node download doesn't match its SHA-256, stopping" >&2; exit 1
+      fi
+      tar -xf "$TMPDIR_/$NODE_DIST.tar.xz" -C "$NODE_CACHE"
+    fi
+    mkdir -p "$APP_NAME.app/Contents/Helpers"
+    cp "$NODE_CACHE/$NODE_DIST/bin/node" "$APP_NAME.app/Contents/Helpers/node"
+    cat > "$TMPDIR_/node.entitlements" <<'ENT'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key><true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+    <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict>
+</plist>
+ENT
+    codesign "${SIGN_FLAGS[@]}" --entitlements "$TMPDIR_/node.entitlements" -s "$CODESIGN_ID" "$APP_NAME.app/Contents/Helpers/node"
+    echo "  Node $NODE_VERSION bundled"
+  fi
 
   # A release build leaves the key out (see RELEASE at the top).
   PROJECT_PATH_KEY="    <key>ProjectPath</key><string>$PROJ</string>"

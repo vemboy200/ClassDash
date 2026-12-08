@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
 - **Faster on Windows:** almost every tap redraws the page in a helper process, and each one opened the saved keys first, which on Windows means starting PowerShell to decrypt them (most of a second each time). Drawing the page and checking whether Canvas has a token no longer open them; only what actually uses a key does.
 - **Announcements without class comments:** a Classroom announcement with comments under it showed them as part of its text ("1 class comment", who commented, what they said, "Add class comment…"), on the page and on the phone, and the AI scan read them too. The text now stops before the comments, and announcements saved with them are cleaned at the next check.
 - **Canvas token renews itself:** Canvas tokens now expire (after only 30 days at some schools). Turn on **Renew the token by itself** in Settings → Services → Canvas, and ClassDash makes a new token a few days before the old one runs out and deletes the old one, so you don't have to.
