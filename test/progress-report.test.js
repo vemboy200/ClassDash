@@ -125,6 +125,16 @@ const TERMS = `<center><div><b><label id="lblprogressreportterms">Progress Repor
     ok('a table carried onto page 2: every row', two.length === 3 && two[2].due === '2026-09-09', JSON.stringify(two));
     ok('...page 2\'s print date and student aren\'t read as more of the row above', two[1].category === 'Tests' && two[1].title === 'Made-up Old Test' && two[1].comment === null, JSON.stringify(two[1]));
     ok('...a category and title run together are split at the category', two[2].category === 'Tests (Semester)' && two[2].title === 'Ch#3:Quiz', JSON.stringify(two[2]));
+    // A class where Q runs every row together, as one piece of text the
+    // width Q's font gives it (about 4.87 points a letter at this size), so
+    // even long titles are read as category: split after the category's
+    // bracketed part. And a title with brackets of its own keeps them.
+    const run = (y, due, s) => [it(19, y, due), it(76, y, s, s.length * 4.87), it(366, y, '10.0'), it(413, y, '9.0'), it(443, y, '90.0%')];
+    const all = report.parseReport([[it(20, 673, 'Current 1st Semester Progress Grade: B (85.0%) (Pts: 27.0/30.0)'), ...head(648),
+      ...run(633, '9/2/2026', 'Homework (Semester) Made-up Long Worksheet Title'), ...run(619, '9/3/2026', 'Made-up Labs (Lab Work) Lab 2 (Part B)'),
+      ...run(605, '9/4/2026', 'Homework (Semester) Ch#3:Quiz'), it(458, 580, 'EC = Extra Credit | NG = Not Graded')]]).assignments;
+    ok('...every row run together: each split after its category', all.length === 3 && all.map(x => `${x.category}|${x.title}`).join(';') ===
+      'Homework (Semester)|Made-up Long Worksheet Title;Made-up Labs (Lab Work)|Lab 2 (Part B);Homework (Semester)|Ch#3:Quiz', JSON.stringify(all.map(x => [x.category, x.title])));
     ok('...a category that starts with another one is left whole', two[0].category === 'Tests (Semester)' && two[0].title === 'Made-up Test', JSON.stringify(two[0]));
   }
 

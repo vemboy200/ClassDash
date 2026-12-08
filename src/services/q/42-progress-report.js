@@ -183,13 +183,19 @@ function readTable(rows, cols) {
  * words are the title's start.
  */
 function splitRunTogether(rows, from = rows) {
-  // Categories from rows whose title was a piece of text of its own.
-  const known = [...new Set(from.filter(b => b.ownTitle && b.category).map(b => b.category))].sort((x, y) => y.length - x.length);
+  // Categories from rows whose title was a piece of text of its own, or
+  // used by more than one row (a category with a title's start in it is
+  // hardly ever the same twice).
+  const uses = new Map();
+  for (const b of from) if (b.category) uses.set(b.category, (uses.get(b.category) || 0) + 1);
+  const known = [...new Set(from.filter(b => b.category && (b.ownTitle || uses.get(b.category) > 1)).map(b => b.category))].sort((x, y) => y.length - x.length);
   for (const a of rows) {
     if (a.ownTitle !== false) continue;
     const both = [a.category, a.title].filter(Boolean).join(' ');
-    const k = known.find(c => both.startsWith(c + ' '));
-    if (!k) continue;
+    // Else: every category seen in Q's reports ends in a part in brackets
+    // ("Homework (Semester)"), so the title starts after the first one.
+    const k = known.find(c => both.startsWith(c + ' ')) || (/^[^()]*\([^()]*\)(?=\s+\S)/.exec(both) || [])[0];
+    if (!k || k === a.category) continue;
     a.category = k;
     a.title = both.slice(k.length + 1).trim() || null;
   }
