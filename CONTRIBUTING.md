@@ -120,7 +120,7 @@ npm test              # everything, one line per file
 npm test -- shortcuts # only files whose name contains "shortcuts"
 ```
 
-The suite is plain Node scripts, `test/*.test.js`, run one per process by `test/run.js` (they change directory, patch modules and start servers, so they can't share one). A file prints only what fails and exits non-zero if anything did. No framework, no browser, no display, no Electron, no Xcode. CI (`.github/workflows/test.yml`) runs it on Linux with Node 20 and 24 and on macOS with Node 24, on every push to a branch and on pull requests to `main`.
+The suite is plain Node scripts, `test/*.test.js`, run one per process by `test/run.js` (they change directory, patch modules and start servers, so they can't share one). A file prints only what fails and exits non-zero if anything did. No framework, no browser, no display, no Electron, no Xcode. CI (`.github/workflows/test.yml`) runs it on Linux with Node 20 and 24 on every push to a branch and on pull requests to `main`. The macOS job (Node 24) only runs when started by hand (Actions → Tests → Run workflow), since GitHub's Mac runners are scarce enough that a push could fail waiting for one. `release.sh` runs the whole suite on the Mac before it builds, which is where the few Mac-only files (the Swift ones, which skip themselves elsewhere) get checked for a release.
 
 **What's covered:**
 

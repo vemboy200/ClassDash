@@ -24,7 +24,8 @@
 #    build is exactly what's committed: no uncommitted edits and no
 #    personal files (settings.json, logins, logs) can end up in the
 #    bundled project template, whatever state this checkout is in.
-# 2. `npm ci` there, then `RELEASE=1 NOTARIZE=1 ./build.sh`: no project
+# 2. `npm ci` there, the test suite (stops if it fails), then
+#    `RELEASE=1 NOTARIZE=1 ./build.sh`: no project
 #    path baked in, nothing installed into /Applications, and the app
 #    notarized and stapled.
 # 3. Puts the app in a .dmg next to an Applications shortcut, signs the
@@ -41,7 +42,7 @@
 #
 # Needs: the Developer ID Application certificate, the classdash-notary
 # profile, Xcode's command line tools, Node, and gh signed in with access
-# to the repository.
+# to the repository. Runs the test suite first and stops if it fails.
 
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")" && pwd)"
@@ -84,6 +85,19 @@ git archive --format=tar "$TAG" | tar -x -C "$WORK" -f -
 cd "$WORK"
 echo "→ npm ci"
 npm ci --no-audit --no-fund --loglevel=error
+echo
+
+# The whole test suite on this Mac, on the tag's own files, before anything
+# is built. CI's Linux runs cover every push; this is where the Mac-only
+# tests (the Swift ones) run for a release, since GitHub's macOS runners
+# only run when started by hand. The file secrets store keeps the tests
+# away from this Mac's real keychain.
+echo "→ tests"
+npm ci --prefix test --no-audit --no-fund --loglevel=error
+if ! CLASSDASH_SECRETS_STORE=file npm test; then
+  echo "Tests failed; not building the release." >&2
+  exit 1
+fi
 echo
 RELEASE=1 NOTARIZE=1 VERSION="$VERSION" ./build.sh
 

@@ -11,8 +11,15 @@
 #
 #   ubuntu, Node 20 and 24   the lowest Node the project supports (engines
 #                            says >=18; 20 is the oldest still maintained) and
-#                            the current one
-#   macos,  Node 24          the platform the Mac app runs on
+#                            the current one, on every push
+#   macos,  Node 24          the platform the Mac app runs on, only when run
+#                            by hand (Actions → Tests → Run workflow)
+#
+# Why the Mac isn't on every push: GitHub's macOS runners are scarce, and a
+# push could wait 15 minutes for one and fail without running a single test
+# (2026-12-07). Only a few test files need a Mac (the Swift ones; they skip
+# themselves elsewhere), and release.sh runs the whole suite on the Mac
+# building the release before it builds anything.
 #
 # Windows isn't in the matrix: the tests use POSIX pieces (sh, chmod, sleep),
 # and the Windows app's LOGIC is tested on every platform anyway.
@@ -26,6 +33,7 @@ on:
     branches: ['**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -39,10 +47,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, node: 20 }
-          - { os: ubuntu-latest, node: 24 }
-          - { os: macos-latest, node: 24 }
+        # The Mac only on a run started by hand (see the top).
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '[{"os":"ubuntu-latest","node":20},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":24}]'
+          || '[{"os":"ubuntu-latest","node":20},{"os":"ubuntu-latest","node":24}]') }}
     steps:
       - uses: actions/checkout@v4
 
