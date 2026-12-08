@@ -147,7 +147,7 @@ function open(proj, posted) {
   ok('...opening it', !panel.hidden);
   const classes = [...panel.querySelectorAll('.gc-class')];
   ok('one fold-out per class, each with its grade', classes.length === 2 && /Made-up Biology\s*Q/.test(classes[0].querySelector('summary').textContent) && /B\s*85%/.test(classes[0].querySelector('summary').textContent));
-  ok('...open from the start, so the assignments show without a click', classes.every(c => c.open));
+  ok('...folded from the start, so the center opens as a short list of classes', classes.every(c => !c.open));
   ok('...Score and % headers sit on the same side as their numbers', [...classes[0].querySelectorAll('thead th')].slice(2).every(th => th.classList.contains('gc-score') || th.classList.contains('gc-pct')));
   const rows = [...classes[0].querySelectorAll('tbody tr')];
   ok('assignment rows: date, title, score/out of, percent; missing in red', rows.length === 3 && /Made-up Test/.test(rows[0].textContent) && /40\/50/.test(rows[0].textContent) && /80%/.test(rows[0].textContent) &&

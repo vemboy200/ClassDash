@@ -1359,7 +1359,7 @@ function gradeHistoryChart(points, now = new Date()) {
   const dots = pts.map(p => `<rect x="${Math.round(x(p.at)) - 2}" y="${Math.round(y(p.percent)) - 2}" width="5" height="5" data-tip="${escapeHtml(`${day(p.at)}: ${p.est ? '~' : ''}${num(p.percent)}%${p.grade ? ` (${p.grade})` : ''}`)}"></rect>`).join('');
   const first = pts[0], last = pts[pts.length - 1];
   return `          <div class="gc-history">
-            <span class="gc-history-frame"><span class="gc-tip" hidden></span><svg class="gc-history-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(t('gcHistoryLabel'))}"><path d="${d}" /><g>${dots}</g></svg></span>
+            <span class="gc-history-frame" onclick="event.preventDefault()"><span class="gc-tip" hidden></span><svg class="gc-history-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(t('gcHistoryLabel'))}"><path d="${d}" /><g>${dots}</g></svg></span>
             <span class="hint">${escapeHtml(t('gcHistory', day(first.at), num(first.percent), num(last.percent), pts.length - 1))}</span>
           </div>
 `;
@@ -1457,14 +1457,17 @@ ${list.map(a => `              <tr class="${a.missing ? 'gc-missing' : ''}">
           </table></div>`;
   // A class goes by one grade (Q's first, ranked in 40-grades.js); the
   // places it doesn't go by (also) fold in under it, assignments only.
-  const classBlock = (c, also = []) => `        <details class="gc-class" open>
+  //
+  // Folded by default, so the center opens as a short list of classes; the
+  // grade graph sits in the summary, the part a fold-out always shows.
+  const classBlock = (c, also = []) => `        <details class="gc-class">
           <summary>
             <span class="grade-period">${c.period ? escapeHtml(c.period) : ''}</span>
             <span class="gc-class-name">${escapeHtml(c.class)} <span class="grade-source">${SOURCE_LABEL[c.source]}</span></span>
             <span class="grade-mark">${mark(c)}</span>
-          </summary>
+${gradeHistoryChart(history[c.class])}          </summary>
           <p class="hint gc-totals">${escapeHtml(t('gcTotals', num(c.totals.earned), num(c.totals.possible), c.totals.percent === null ? null : num(c.totals.percent), c.totals.graded, c.totals.missing))}</p>
-${gradeHistoryChart(history[c.class])}${c.report ? `          <p class="hint gc-report">${escapeHtml(t('gcReport', c.report.term, day(c.report.from), day(c.report.to)))}</p>
+${c.report ? `          <p class="hint gc-report">${escapeHtml(t('gcReport', c.report.term, day(c.report.from), day(c.report.to)))}</p>
 ` : ''}${c.estimate ? `          <p class="hint gc-estimate${c.estimate.matches === false ? ' gc-off' : ''}">${escapeHtml(c.estimate.typed
     ? t('gcEstimateTyped', num(c.estimate.percent), c.estimate.matches, c.report && c.report.percent !== null ? num(c.report.percent) : c.percent !== null ? num(c.percent) : null)
     : t('gcEstimate', num(c.estimate.percent), c.estimate.weighted))}</p>
@@ -4006,6 +4009,10 @@ ${cardHtml[id]}
       4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px);
   }
   .gc-class-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  /* The graph in a folded class's summary: under the name, the full width.
+     Clicking the graph itself doesn't fold (its frame cancels the click),
+     so hovering or tapping it for the readout leaves the class as it was. */
+  .gc-class > summary > .gc-history, .gc-class > summary > .gc-history-note { grid-column: 2 / -1; margin: 4px 0 0; cursor: default; }
   .gc-totals { margin: 0 0 8px; }
   .gc-estimate { margin: -4px 0 4px; }
   .gc-estimate.gc-off { color: var(--hot); }

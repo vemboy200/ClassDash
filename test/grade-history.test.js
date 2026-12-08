@@ -87,6 +87,14 @@ fs.unlinkSync(H.FILE);
     hover(d.body, 0);
     ok('moving off the chart hides it', tip.hidden && !chart.querySelector('rect.gc-tip-on'));
   }
+  {
+    const blocks = [...d.querySelectorAll('#grades-center .gc-class')];
+    ok('the center\'s classes start folded', blocks.length === 2 && blocks.every(b => !b.open));
+    ok('...with each graph in the summary, so it shows while folded', blocks.every(b => b.querySelector(':scope > summary .gc-history-chart')));
+    const click = new dom.window.MouseEvent('click', { bubbles: true, cancelable: true });
+    blocks[0].querySelector('.gc-history-chart').dispatchEvent(click);
+    ok('...and clicking the graph doesn\'t open the class', click.defaultPrevented);
+  }
   ok('...with where it started and how often it changed', /Since .+: 84% → 85% \(2 changes\)/.test(d.querySelector('#grades-center').textContent.replace(/\s+/g, ' ')));
   const select = d.querySelector('select[data-key="gradeAlerts"]');
   ok('Settings → Grades has the alert choice, showing the saved one', select && select.value === 'drops' && select.options.length === 3);
