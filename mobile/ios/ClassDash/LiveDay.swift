@@ -27,6 +27,11 @@ final class LiveDay {
     private var startToken: String?
     /// The activities whose tokens are being watched.
     private var watched: Set<String> = []
+    /// Each running one's latest token, by activity id, so it goes to the
+    /// computer again at every sendSettings: iOS hands it over once, and if
+    /// the computer couldn't be reached then (a background launch at school),
+    /// the bells would never move it on.
+    private var activityTokens: [String: String] = [:]
 
     #if DEBUG
     // Built from Xcode: Apple's test push service.
@@ -59,6 +64,7 @@ final class LiveDay {
         watched.insert(activity.id)
         Task {
             for await token in activity.pushTokenUpdates {
+                activityTokens[activity.id] = Self.hex(token)
                 try? await Store.shared.setLive(["activity": ["date": activity.attributes.date, "token": Self.hex(token)], "sandbox": Self.sandbox])
             }
         }
@@ -81,6 +87,12 @@ final class LiveDay {
         guard Store.shared.mode == .live else { return }
         var body: [String: Any] = ["auto": Self.auto, "lead": Self.lead, "minutesOnly": Self.minutesOnly, "branded": Self.branded, "sandbox": Self.sandbox]
         if let startToken { body["startToken"] = startToken }
+        // Today's running one, again (see activityTokens).
+        let today = DayPlan.key(.now)
+        if let a = Activity<ClassDayAttributes>.activities.first(where: { $0.activityState == .active && $0.attributes.date == today }),
+           let token = activityTokens[a.id] {
+            body["activity"] = ["date": today, "token": token]
+        }
         try? await Store.shared.setLive(body)
     }
 
