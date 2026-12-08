@@ -144,6 +144,23 @@ struct DayPlan: Codable, Equatable {
     }
 }
 
+extension DayPlan {
+    /// Sample data's day: six made-up classes, the second one on now. Used
+    /// by the app's sample data and the widget gallery's previews.
+    static func sample(now: Date = .now) -> DayPlan {
+        let names = ["Algebra II", "Chemistry", "English 11", "US History", "Spanish II", "Art"]
+        let cal = Calendar.current
+        let first = cal.date(byAdding: .minute, value: -75, to: now) ?? now
+        let hm: (Date) -> String = { d in let c = cal.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
+        let entries = names.enumerated().map { i, name -> DayPlan.Entry in
+            let s = first.addingTimeInterval(Double(i) * 55 * 60), e = s.addingTimeInterval(50 * 60)
+            let due: [DayPlan.Due] = name == "Chemistry" ? [.init(title: "Lab report: reaction rates", days: 1)] : []
+            return DayPlan.Entry(period: i + 1, name: name, start: hm(s), end: hm(e), due: due)
+        }
+        return DayPlan(days: [DayPlan.key(now): entries])
+    }
+}
+
 /// The DayPlan in the App Group folder the app shares with its extensions,
 /// readable after the first unlock (the Lock Screen draws it). Not the
 /// keychain: the Live Activity's extension gets no keychain at all

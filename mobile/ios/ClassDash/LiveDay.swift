@@ -109,19 +109,8 @@ final class LiveDay {
         return DayPlan(days: days)
     }
 
-    /// Sample data's day: six made-up classes, the second one on now.
-    static func samplePlan(now: Date = .now) -> DayPlan {
-        let names = ["Algebra II", "Chemistry", "English 11", "US History", "Spanish II", "Art"]
-        let cal = Calendar.current
-        let first = cal.date(byAdding: .minute, value: -75, to: now) ?? now
-        let hm: (Date) -> String = { d in let c = cal.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
-        let entries = names.enumerated().map { i, name -> DayPlan.Entry in
-            let s = first.addingTimeInterval(Double(i) * 55 * 60), e = s.addingTimeInterval(50 * 60)
-            let due: [DayPlan.Due] = name == "Chemistry" ? [.init(title: "Lab report: reaction rates", days: 1)] : []
-            return DayPlan.Entry(period: i + 1, name: name, start: hm(s), end: hm(e), due: due)
-        }
-        return DayPlan(days: [DayPlan.key(now): entries])
-    }
+    /// Sample data's day (DayPlan.sample).
+    static func samplePlan(now: Date = .now) -> DayPlan { DayPlan.sample(now: now) }
 
     /// Starts today's, from the last sync (or sample data).
     func start(store: Store) async {

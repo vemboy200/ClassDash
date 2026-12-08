@@ -2,6 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- classdash://today, ://announcements, ://grades, ://schedule: where a tap on a widget opens (ClassLive/Widgets.swift). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.clottie.classdash</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>classdash</string>
+			</array>
+		</dict>
+	</array>
 	<!-- The page's background, so opening it at night doesn't flash white. -->
 	<key>UILaunchScreen</key>
 	<dict>

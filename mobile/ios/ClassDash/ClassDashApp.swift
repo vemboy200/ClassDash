@@ -41,6 +41,8 @@ struct ClassDashApp: App {
                 // The Live Activity moves on to the class that's on now, even
                 // before (or without) a sync.
                 Task { await LiveDay.shared.update() }
+                // Sample data's widgets follow the made-up day to today's clock.
+                if store.isDemo { WidgetFeed.demo(store) }
                 Task { await store.sync(); await Push.shared.refresh(store: store); await LiveDay.shared.sendSettings() }
                 store.listen()
             }
@@ -73,6 +75,11 @@ struct RootView: View {
                 Tab(value: 4) { SettingsView() } label: { tabLabel("Settings", "tab-settings") }
             }
             .tabViewStyle(.sidebarAdaptable)
+            // A tap on a widget: classdash://grades and so on (ClassLive/Widgets.swift).
+            .onOpenURL { url in
+                guard url.scheme == "classdash" else { return }
+                if let n = ["today": 0, "announcements": 1, "grades": 2, "schedule": 3][url.host() ?? ""] { tab = n }
+            }
             // The tab bar keeps a name once it's shown, so turning the names
             // off makes a new one (on the same tab).
             .id(labels)

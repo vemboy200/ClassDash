@@ -8,13 +8,23 @@
 // (ContentState.staleDate): rather than a clock stuck at 0:00 it says to
 // tap it. Tapping opens the app, which moves it on itself.
 
+// The Home Screen and Lock Screen widgets are in the same extension
+// (Widgets.swift), in the bundle below.
+
 import ActivityKit
 import SwiftUI
 import WidgetKit
 
 @main
 struct ClassLiveBundle: WidgetBundle {
-    var body: some Widget { ClassDayLive() }
+    var body: some Widget {
+        ClassDayLive()
+        // The Home Screen and Lock Screen widgets (Widgets.swift).
+        DueWidget()
+        ClassesWidget()
+        GradesWidget()
+        AnnouncementsWidget()
+    }
 }
 
 /// The state with the names filled in: from the state when the app started

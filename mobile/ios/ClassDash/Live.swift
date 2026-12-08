@@ -718,7 +718,7 @@ final class Store {
         _ = try await client(p, key, try await findRoute()).post("/api/live", json: json, as: Answer.self)
     }
 
-    func useDemo() { setMode(.demo) }
+    func useDemo() { setMode(.demo); WidgetFeed.demo(self) }
 
     private func setMode(_ m: Mode) {
         mode = m
@@ -807,6 +807,7 @@ final class Store {
         lastError = nil
         UserDefaults.standard.removeObject(forKey: Self.pairingKey)
         try? FileManager.default.removeItem(at: Self.copyURL)
+        WidgetFeed.clear()
         setMode(.none)
     }
 
@@ -938,6 +939,7 @@ final class Store {
             try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
             try? JSONEncoder().encode(s).write(to: Self.copyURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             LiveDay.shared.synced(s)
+            WidgetFeed.synced(s)
         }
     }
 
