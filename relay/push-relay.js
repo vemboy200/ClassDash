@@ -89,18 +89,38 @@ function bearer(now = Date.now()) {
 }
 
 // ---- talking to Apple: one HTTP/2 connection per environment, kept open ----
+//
+// A connection left quiet can be dropped on the way (a home router forgets
+// it) without either end hearing. Sending into it then just waits, and the
+// kernel only gives up on it about 15 minutes later. So: a connection quiet
+// for a few minutes isn't reused, and one that doesn't answer is thrown away
+// and the push tried once more on a new one.
+
+const IDLE_MS = Number(process.env.APNS_IDLE_MS) || 4 * 60 * 1000;
+// Twice this has to stay under the computer's own 15 s wait (68-push.js).
+const ANSWER_MS = Number(process.env.APNS_TIMEOUT_MS) || 6000;
 
 const sessions = {};
 function session(env) {
   const open = sessions[env];
-  if (open && !open.closed && !open.destroyed) return open;
+  if (open && !open.closed && !open.destroyed) {
+    if (Date.now() - open.usedAt < IDLE_MS) { open.usedAt = Date.now(); return open; }
+    drop(env, open);
+  }
   const s = http2.connect(ORIGINS[env]);
+  s.usedAt = Date.now();
   s.on('error', () => { /* the request in flight gets its own error */ });
   s.on('close', () => { if (sessions[env] === s) delete sessions[env]; });
   // Not a reason to keep the process alive on its own.
   s.unref();
   sessions[env] = s;
   return s;
+}
+
+/** Forgets a connection and closes it, without waiting on it. */
+function drop(env, s) {
+  if (sessions[env] === s) delete sessions[env];
+  try { s.destroy(); } catch { /* already gone */ }
 }
 
 /** Sends one notification. Resolves {status, reason}. */
@@ -113,13 +133,21 @@ function toApple({ token, sandbox, data }) {
   });
 }
 
-/** Sends one payload to a token. Resolves {status, reason}. */
-function sendApple(token, sandbox, pushType, topic, body) {
+/** Sends one payload to a token. Resolves {status, reason}. When Apple
+ *  doesn't answer at all, tries once more on a new connection. */
+async function sendApple(token, sandbox, pushType, topic, body) {
+  const env = sandbox ? 'sandbox' : 'production';
   const payload = JSON.stringify(body);
+  const first = await sendOnce(env, token, pushType, topic, payload);
+  return first.status === 0 ? sendOnce(env, token, pushType, topic, payload) : first;
+}
+
+function sendOnce(env, token, pushType, topic, payload) {
   return new Promise(resolve => {
-    let req;
+    let req, s;
     try {
-      req = session(sandbox ? 'sandbox' : 'production').request({
+      s = session(env);
+      req = s.request({
         ':method': 'POST',
         ':path': `/3/device/${token}`,
         authorization: `bearer ${bearer()}`,
@@ -129,10 +157,11 @@ function sendApple(token, sandbox, pushType, topic, body) {
         'content-type': 'application/json',
       });
     } catch (e) {
+      if (s) drop(env, s);
       return resolve({ status: 0, reason: e.message });
     }
     let status = 0, text = '';
-    req.setTimeout(15000, () => { req.close(); resolve({ status: 0, reason: 'timeout' }); });
+    req.setTimeout(ANSWER_MS, () => { req.close(); drop(env, s); resolve({ status: 0, reason: 'timeout' }); });
     req.on('response', h => { status = h[':status']; });
     req.setEncoding('utf8');
     req.on('data', c => { text += c; });
@@ -141,7 +170,7 @@ function sendApple(token, sandbox, pushType, topic, body) {
       try { reason = JSON.parse(text).reason || ''; } catch { /* 200 has no body */ }
       resolve({ status, reason });
     });
-    req.on('error', e => resolve({ status: 0, reason: e.message }));
+    req.on('error', e => { drop(env, s); resolve({ status: 0, reason: e.message }); });
     req.end(payload);
   });
 }

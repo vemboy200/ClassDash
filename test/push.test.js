@@ -104,7 +104,13 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
   const cert = await generate([{ name: 'commonName', value: '127.0.0.1' }], { keySize: 2048 });
   const apple = [];
   const appleServer = http2.createSecureServer({ key: cert.private, cert: cert.cert });
+  // A connection that went dead on the way: the first push to this token
+  // never hears back, like one a router dropped without saying.
+  const silent = '5e'.repeat(32);
+  let connections = 0, silenced = false;
+  appleServer.on('session', () => { connections++; });
   appleServer.on('stream', (stream, h) => {
+    if (h[':path'].endsWith(silent) && !silenced) { silenced = true; stream.on('error', () => {}); return; }
     let text = ''; stream.on('data', c => { text += c; });
     stream.on('end', () => {
       const [head, claims, sig] = String(h.authorization || '').replace('bearer ', '').split('.');
@@ -119,7 +125,7 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
   const relayPort2 = 20000 + Math.floor(Math.random() * 900);
   const relayProc = cp.spawn('node', [path.join(__dirname, '..', 'relay', 'push-relay.js')], {
     stdio: 'ignore',
-    env: { ...process.env, PORT: String(relayPort2), STATS_FILE: path.join(proj, 'relay-stats.json'), APNS_KEY_FILE: keyFile, APNS_KEY_ID: 'KEY123', APNS_TEAM_ID: 'TEAM456', APNS_ORIGIN: `https://127.0.0.1:${applePort}`, NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+    env: { ...process.env, PORT: String(relayPort2), STATS_FILE: path.join(proj, 'relay-stats.json'), APNS_KEY_FILE: keyFile, APNS_KEY_ID: 'KEY123', APNS_TEAM_ID: 'TEAM456', APNS_ORIGIN: `https://127.0.0.1:${applePort}`, APNS_TIMEOUT_MS: '800', NODE_TLS_REJECT_UNAUTHORIZED: '0' },
   });
   process.on('exit', () => { try { relayProc.kill('SIGKILL'); } catch {} });
   const toRelay = (body, method = 'POST', p = '/v1/push', extra = {}) => new Promise(resolve => {
@@ -170,10 +176,13 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
     if (s.status !== 200) refused++;
   }
   ok('400 phones behind one school address all get through', refused === 0, `${refused} refused`);
+  const before = connections;
+  r = await toRelay({ token: silent, data: sealed });
+  ok('Apple not answering: the relay drops that connection and tries again on a new one', r.status === 200 && connections === before + 1, `${JSON.stringify(r)}, ${connections - before} new`);
   relayProc.kill('SIGTERM');
   for (let i = 0; i < 40 && !fs.existsSync(path.join(proj, 'relay-stats.json')); i++) await sleep(50);
   let saved = null; try { saved = JSON.parse(fs.readFileSync(path.join(proj, 'relay-stats.json'), 'utf8')); } catch {}
-  ok('stopping it saves the counts, so a restart keeps them', saved && saved.total.sent === 432, JSON.stringify(saved && saved.total));
+  ok('stopping it saves the counts, so a restart keeps them', saved && saved.total.sent === 433, JSON.stringify(saved && saved.total));
 
   relayProc.kill('SIGKILL');
   appleServer.close();
