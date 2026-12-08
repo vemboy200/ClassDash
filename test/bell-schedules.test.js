@@ -17,8 +17,10 @@ const events = [
   ics('2027-01-15', 'Minimum Day', 'minimum day', 'minimumDay'),
 ];
 // A weekday a week or so from now, a minimum day, for the page's "Coming up".
+// Not a Wednesday: the weekly Late start set up below takes that day (it
+// failed on every CI run that landed on one, 2026-12-08).
 const soon = new Date(); soon.setDate(soon.getDate() + 8);
-while (soon.getDay() === 0 || soon.getDay() === 6) soon.setDate(soon.getDate() + 1);
+while ([0, 3, 6].includes(soon.getDay())) soon.setDate(soon.getDate() + 1);
 const soonKey = key(soon);
 
 const proj = T.makeProject({
