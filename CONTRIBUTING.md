@@ -206,6 +206,10 @@ Almost everything below now has a control in the settings panel (Settings in the
 | `navCollapsed` | `true` folds the page's sidebar down to its icons (its ☰ button). |
 | `gradesWeights` | `{"Q class name": {"Category": 40}}`: the category weights typed in (or saved by the AI) for Q classes, by Q's own class name even when the class is linked. |
 | `gradeAlerts` | `"all"` (default), `"drops"` or `"off"`: when a class's grade change gets a notification (`45-grade-history.js`). |
+| `gradeGraphBig` | `true` (default): the Grades center's graphs stay full size on a folded class; `false` shows a small one beside the grade until the class is opened. Not shared with a follower. |
+| `gradeGuess` | `true` (default): a class with a percent but no letter shows one guessed on the plain scale (90+ A, 80+ B, 70+ C, 60+ D, else F) with a `*` (`gradeLetter()` in `08-page.js`). |
+| `gradeColors` | `false` (default); `true` colors each letter with `gradeColorA`…`gradeColorF` (`#rrggbb`, checked again when drawn), A+ and A− taking A's. |
+| `gradesAiHidden` | `false` (default); `true` leaves the AI chat out of the Grades center. |
 | `gradesAiAgreed` | the cloud providers whose box the person ticked to send grades and teacher comments to them, separate from `aiAgreed`. |
 | `browserPath` | advanced override for which browser binary to automate; leave empty. Set by picking an app, not typing — System has the current path with **Choose App…** and **Clear**, and Setup has **Choose Browser…** (see "Native setup actions" below) |
 

@@ -1292,6 +1292,33 @@ function gradesSettings(s) {
 ${['all', 'drops', 'off'].map(m => `          <option value="${m}"${(s.gradeAlerts || 'all') === m ? ' selected' : ''}>${escapeHtml(t('gradeAlerts_' + m))}</option>`).join('\n')}
         </select>
         <span class="field-hint">${escapeHtml(t(process.platform === 'darwin' ? 'gradeAlertsHintMac' : 'gradeAlertsHintOther'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradeGraphBig'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradeGraphBig"${s.gradeGraphBig !== false ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('gradeGraphBigHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradeGuess'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradeGuess"${s.gradeGuess !== false ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('gradeGuessHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradeColors'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradeColors"${s.gradeColors ? ' checked' : ''} onchange="var r = document.getElementById('grade-colors-row'); if (r) r.hidden = !this.checked">
+        <span class="field-hint">${escapeHtml(t('gradeColorsHint'))}</span>
+      </label>
+      <div class="setting-row" id="grade-colors-row"${s.gradeColors ? '' : ' hidden'}>
+        <span class="field-name">${escapeHtml(t('gradeColorsPick'))}</span>
+        <span class="field-with-value grade-colors">${['A', 'B', 'C', 'D', 'F'].map(L => {
+    const c = /^#[0-9a-f]{6}$/i.test(String(s['gradeColor' + L])) ? s['gradeColor' + L] : '#000000';
+    return `<label class="grade-color"><input type="color" data-key="gradeColor${L}" value="${escapeHtml(c)}" aria-label="${escapeHtml(t('gradeColorFor', L))}"><b>${L}</b></label>`;
+  }).join('')}</span>
+      </div>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradesAiHidden'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradesAiHidden"${s.gradesAiHidden ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('gradesAiHiddenHint'))}</span>
       </label>`;
 }
 
@@ -1305,7 +1332,35 @@ function gradeMark(c) {
   const pct = n => escapeHtml(n.toLocaleString(locale(), { maximumFractionDigits: 2 }));
   const estimate = c.percent === null && c.estimate ? ` <span class="grade-percent grade-estimate" title="${escapeHtml(t('gradesEstimateTitle'))}">~${pct(c.estimate.percent)}%</span>` : '';
   if (!c.grade && c.percent === null) return estimate ? estimate.trim() : `<span class="hint">${escapeHtml(t('gradesHidden'))}</span>`;
-  return `<b>${escapeHtml(c.grade || '')}</b>${c.percent !== null ? ` <span class="grade-percent">${pct(c.percent)}%</span>` : estimate}`;
+  const L = gradeLetter(c);
+  const base = L && 'ABCDF'.includes(L.text.trim().charAt(0).toUpperCase()) && L.text.trim() ? L.text.trim().charAt(0).toUpperCase() : '';
+  const letter = !L ? '<b></b>' : `<b${base ? ` data-grade="${base}"` : ''}${L.guessed ? ` class="grade-guessed" title="${escapeHtml(t('gradeGuessedTitle'))}"` : ''}>${escapeHtml(L.text)}${L.guessed ? '*' : ''}</b>`;
+  return `${letter}${c.percent !== null ? ` <span class="grade-percent">${pct(c.percent)}%</span>` : estimate}`;
+}
+
+/** The letter a class shows: the school's own, or, where it gives only a
+ *  percent, one guessed on the plain scale (90+ A, 80+ B, 70+ C, 60+ D),
+ *  never a + or − since schools split those differently. Shown with a *.
+ *  A guess is always drawn; Settings → Grades → Guess letters off hides it
+ *  (gradeLook), so the switch works without a redraw. */
+function gradeLetter(c) {
+  if (c.grade) return { text: String(c.grade), guessed: false };
+  if (typeof c.percent !== 'number') return null;
+  const p = c.percent;
+  return { text: p >= 90 ? 'A' : p >= 80 ? 'B' : p >= 70 ? 'C' : p >= 60 ? 'D' : 'F', guessed: true };
+}
+
+/** How grades look (Settings → Grades), as classes and color variables on
+ *  <body>, so the page's own script can change them the moment a switch or
+ *  color does (applyGradeLook) instead of waiting for a redraw. Each letter
+ *  carries its base letter (data-grade: A+ and A− are A), and CSS colors it
+ *  by --grade-a … --grade-f. Colors are checked again here, since
+ *  settings.json can be hand-edited and they land in an attribute. */
+function gradeLook(s) {
+  const cls = [s.navCollapsed && 'nav-collapsed', s.gradeGraphBig === false && 'gc-small-graphs', s.gradeGuess === false && 'grade-guess-off',
+    s.gradeColors && 'grade-colors-on', s.gradesAiHidden && 'gc-no-ai'].filter(Boolean);
+  const vars = ['A', 'B', 'C', 'D', 'F'].filter(L => /^#[0-9a-f]{6}$/i.test(String(s['gradeColor' + L]))).map(L => `--grade-${L.toLowerCase()}: ${s['gradeColor' + L]}`);
+  return (cls.length ? ` class="${cls.join(' ')}"` : '') + (vars.length ? ` style="${vars.join('; ')}"` : '');
 }
 
 const SOURCE_LABEL = { q: 'Q', canvas: 'Canvas', classroom: 'Classroom' };
@@ -3960,6 +4015,16 @@ ${cardHtml[id]}
   .grade-period { color: var(--dim); font-size: 12px; text-align: right; }
   .grade-class { min-width: 0; overflow-wrap: anywhere; }
   .grade-mark { white-space: nowrap; }
+  .grade-guessed { cursor: help; }
+  body.grade-guess-off .grade-guessed { display: none; }
+  body.grade-colors-on .grade-mark b[data-grade="A"] { color: var(--grade-a); }
+  body.grade-colors-on .grade-mark b[data-grade="B"] { color: var(--grade-b); }
+  body.grade-colors-on .grade-mark b[data-grade="C"] { color: var(--grade-c); }
+  body.grade-colors-on .grade-mark b[data-grade="D"] { color: var(--grade-d); }
+  body.grade-colors-on .grade-mark b[data-grade="F"] { color: var(--grade-f); }
+  .grade-colors { display: flex; gap: 10px; flex-wrap: wrap; }
+  .grade-color { display: inline-flex; align-items: center; gap: 4px; }
+  .grade-color input[type="color"] { width: 32px; height: 24px; padding: 0; border: 2px solid var(--ink); border-radius: 5px; background: none; cursor: pointer; }
   .grade-percent { color: var(--dim); }
   .grade-trend { font-size: 11px; margin-left: 4px; }
   .grade-trend.grade-down { color: var(--hot); }
@@ -4013,6 +4078,17 @@ ${cardHtml[id]}
      Clicking the graph itself doesn't fold (its frame cancels the click),
      so hovering or tapping it for the readout leaves the class as it was. */
   .gc-class > summary > .gc-history, .gc-class > summary > .gc-history-note { grid-column: 2 / -1; margin: 4px 0 0; cursor: default; }
+  /* Settings → Grades → Big graphs off: a folded class's graph shrinks to a
+     small one beside its grade, without the words under it; opening the
+     class brings the full one back. */
+  body.gc-small-graphs .gc-class:not([open]) > summary { grid-template-columns: 10px 20px minmax(0, 1fr) auto auto; }
+  body.gc-small-graphs .gc-class:not([open]) > summary > .gc-history { grid-column: 4; grid-row: 1; margin: 0; align-self: center; }
+  body.gc-small-graphs .gc-class:not([open]) > summary > .grade-mark { grid-column: 5; grid-row: 1; }
+  body.gc-small-graphs .gc-class:not([open]) > summary > .gc-history > .hint, body.gc-small-graphs .gc-class:not([open]) > summary > .gc-history-note { display: none; }
+  body.gc-small-graphs .gc-class:not([open]) .gc-history-frame { border: 0; padding: 0; }
+  body.gc-small-graphs .gc-class:not([open]) .gc-history-chart { width: 90px; height: auto; }
+  /* Settings → Grades → Hide the AI chat: the classes take the whole width. */
+  body.gc-no-ai .gc-body { grid-template-columns: minmax(0, 1fr); }
   .gc-totals { margin: 0 0 8px; }
   .gc-estimate { margin: -4px 0 4px; }
   .gc-estimate.gc-off { color: var(--hot); }
@@ -4044,6 +4120,7 @@ ${cardHtml[id]}
   .gc-late { color: var(--dim); }
   .gc-comment { color: var(--dim); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
   .gc-ai { position: sticky; top: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 100px); box-sizing: border-box; }
+  body.gc-no-ai .gc-ai { display: none; }
   .gc-ai h2 { margin: 0; }
   .gc-ai .gc-ai-who { margin: -6px 0 0; }
   #gc-question { font: inherit; color: var(--text); padding: 8px 10px; resize: vertical; box-sizing: border-box; width: 100%; }
@@ -4301,7 +4378,7 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
   ${pixelCornerCss()}
 </style>
 </head>
-<body${readSettings().navCollapsed ? ' class="nav-collapsed"' : ''}>
+<body${gradeLook(readSettings())}>
 <div class="connection-bar" id="connection-bar" role="status" aria-live="polite" hidden><span class="connection-picture" aria-hidden="true"><span class="pixel-icon icon-display"></span><span class="pixel-icon connection-line"></span><span class="pixel-icon icon-server"></span></span><span class="connection-text" id="connection-text"></span><span class="pixel-spinner" aria-hidden="true"></span></div>
 <div class="acting-bar" id="acting-bar" aria-hidden="true"></div>
 ${repairDialogShell()}
@@ -8220,7 +8297,25 @@ document.addEventListener('change', function (e) {
   // Greyed out on a follower: the master's to change.
   if (el.closest('fieldset.on-master')) return;
   if (!confirmRiskyChange(el)) return;
+  applyGradeLook(el);
   autoSave();
+});
+
+// Settings → Grades' look, shown the moment it changes: the switches and
+// colors are classes and variables on <body> (gradeLook in 08-page.js), so
+// this needs no redraw. A color applies while it's still being picked.
+function applyGradeLook(el) {
+  var key = el.getAttribute('data-bool-key') || el.getAttribute('data-key') || '';
+  var b = document.body;
+  if (key === 'gradeGraphBig') b.classList.toggle('gc-small-graphs', !el.checked);
+  else if (key === 'gradeGuess') b.classList.toggle('grade-guess-off', !el.checked);
+  else if (key === 'gradeColors') b.classList.toggle('grade-colors-on', el.checked);
+  else if (key === 'gradesAiHidden') b.classList.toggle('gc-no-ai', el.checked);
+  else if (/^gradeColor[ABCDF]$/.test(key) && /^#[0-9a-f]{6}$/i.test(el.value)) b.style.setProperty('--grade-' + key.slice(-1).toLowerCase(), el.value);
+}
+document.addEventListener('input', function (e) {
+  var el = e.target;
+  if (el && el.matches && el.matches('#grade-colors-row input[type="color"]')) applyGradeLook(el);
 });
 
 // The two changes worth a second look now that each one saves at once.

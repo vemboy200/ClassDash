@@ -17,6 +17,7 @@ struct SettingsView: View {
                 NavigationLink { ConnectionPage().pixelBack() } label: { row("server", "Connection", connectionLine) }
                 NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
                 NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
+                NavigationLink { GradesSettingsPage().pixelBack() } label: { row("grades", "Grades", "Graphs and letters") }
                 NavigationLink {
                     Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()
                 } label: { row("display", "Display", "Follows the phone") }

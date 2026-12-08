@@ -183,6 +183,24 @@ struct GradeGraph: View {
     }
 }
 
+/// The small graph a folded card shows beside its grade with Settings →
+/// Grades → Big graphs off: the old header graph, 30 by 11 cells, no dots.
+struct SmallGradeGraph: View {
+    let points: [GradePoint]
+    private let columns = 30, rows = 11, pixel: CGFloat = 2
+
+    var body: some View {
+        let cells = GradeGraph.Layout(points, columns: columns, rows: rows, now: .now).cells
+        Canvas { canvas, _ in
+            for c in cells {
+                canvas.fill(Path(CGRect(x: CGFloat(c.x) * pixel, y: CGFloat(c.y) * pixel, width: pixel, height: pixel)), with: .color(Theme.new))
+            }
+        }
+        .frame(width: CGFloat(columns) * pixel, height: CGFloat(rows) * pixel)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Reading the graph with a finger. Like SidewaysPan (Swipe.swift), the
 /// sideways kind only starts when the finger moves more across than up or
 /// down, so the page still scrolls over the graph; the hold kind starts on
@@ -230,6 +248,12 @@ struct GraphScrub: UIGestureRecognizerRepresentable {
 struct GradeCard: View {
     let data: GradeCardData
     @Binding var open: Bool
+    @AppStorage(GradeLook.bigGraphKey) private var bigGraph = true
+    @AppStorage(GradeLook.guessKey) private var guess = true
+
+    /// The big graph, or, with Settings → Grades → Big graphs off, a small one
+    /// in the header while folded and the big one once open.
+    private var big: Bool { bigGraph || open }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -237,7 +261,7 @@ struct GradeCard: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(data.work.isEmpty ? "" : open ? "Hides the assignments" : "Shows each assignment's grade")
             // Outside the button, so reading the graph doesn't open the card.
-            if !data.history.isEmpty { GradeGraph(points: data.history).padding(.top, 10) }
+            if big && !data.history.isEmpty { GradeGraph(points: data.history).padding(.top, 10) }
             if open {
                 Rectangle().fill(Theme.line).frame(height: 2).padding(.vertical, 10)
                 if data.work.isEmpty {
@@ -258,9 +282,8 @@ struct GradeCard: View {
                 if let p = data.percent { Text(String(format: "%.1f%%", p)).font(.system(size: 12)).foregroundStyle(Theme.dim) }
             }
             Spacer(minLength: 8)
-            Text(data.letter)
-                .font(.system(size: 17, weight: .heavy, design: .monospaced))
-                .foregroundStyle(Self.isLow(data.letter) ? Theme.hot : Theme.text)
+            if !big && !data.history.isEmpty { SmallGradeGraph(points: data.history) }
+            GradeLetter(letter: data.letter, percent: guess ? data.percent : nil)
                 .frame(minWidth: 34, alignment: .trailing)
             Image(systemName: "chevron.down")
                 .font(.system(size: 12, weight: .bold))
@@ -305,7 +328,139 @@ struct GradeCard: View {
         }
     }
 
-    static func isLow(_ letter: String) -> Bool { letter.hasPrefix("D") || letter.hasPrefix("F") || letter.hasPrefix("C") }
+}
+
+// MARK: - Letters
+
+/// Settings → Grades on this phone. The computer has the same switches in its
+/// own Settings → Grades (settings.json); each keeps its own.
+enum GradeLook {
+    static let bigGraphKey = "gradeGraphBig"
+    static let guessKey = "gradeGuess"
+    static let colorsKey = "gradeColors"
+    static let letters = ["A", "B", "C", "D", "F"]
+    static func colorKey(_ letter: String) -> String { "gradeColor" + letter }
+    /// The computer's defaults, so the two start out alike.
+    static let defaults = ["A": "#1f9d55", "B": "#2f6fed", "C": "#c99a00", "D": "#e8700a", "F": "#d62828"]
+
+    /// A letter for a percent the school gave without one, on the plain
+    /// scale (90+ A, 80+ B, …), never a + or −, like the computer's.
+    static func guess(_ p: Double) -> String { p >= 90 ? "A" : p >= 80 ? "B" : p >= 70 ? "C" : p >= 60 ? "D" : "F" }
+
+    /// The letter a color goes by: A+ and A− take A's.
+    static func base(_ letter: String) -> String? {
+        let b = letter.trimmingCharacters(in: .whitespaces).prefix(1).uppercased()
+        return letters.contains(b) ? b : nil
+    }
+}
+
+/// A class's letter: the school's, or a guessed one with a * when only a
+/// percent came and guessing is on (percent is nil when it's off). Colored
+/// per letter when Settings → Grades → Color letters is on; otherwise C, D
+/// and F are red, as before.
+struct GradeLetter: View {
+    let letter: String
+    let percent: Double?
+    @AppStorage(GradeLook.colorsKey) private var colors = false
+    @AppStorage(GradeLook.colorKey("A")) private var a = GradeLook.defaults["A"]!
+    @AppStorage(GradeLook.colorKey("B")) private var b = GradeLook.defaults["B"]!
+    @AppStorage(GradeLook.colorKey("C")) private var c = GradeLook.defaults["C"]!
+    @AppStorage(GradeLook.colorKey("D")) private var d = GradeLook.defaults["D"]!
+    @AppStorage(GradeLook.colorKey("F")) private var f = GradeLook.defaults["F"]!
+
+    var body: some View {
+        let guessed = letter.isEmpty ? percent.map(GradeLook.guess) : nil
+        let shown = guessed ?? letter
+        Text(shown + (guessed == nil ? "" : "*"))
+            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+            .foregroundStyle(color(shown))
+            .accessibilityLabel(guessed.map { "\($0), guessed from the percent" } ?? shown)
+    }
+
+    private func color(_ shown: String) -> Color {
+        if colors, let base = GradeLook.base(shown) {
+            let hex = ["A": a, "B": b, "C": c, "D": d, "F": f][base] ?? ""
+            if let color = Color(hex: hex) { return color }
+        }
+        return shown.hasPrefix("D") || shown.hasPrefix("F") || shown.hasPrefix("C") ? Theme.hot : Theme.text
+    }
+}
+
+extension Color {
+    /// From "#rrggbb", the way the letter colors are kept.
+    init?(hex: String) {
+        let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
+        self.init(red: Double((n >> 16) & 255) / 255, green: Double((n >> 8) & 255) / 255, blue: Double(n & 255) / 255)
+    }
+
+    /// Back to "#rrggbb", for keeping a color picked in the ColorPicker.
+    var hex: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let n = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
+        return String(format: "#%02x%02x%02x", n(r), n(g), n(b))
+    }
+}
+
+/// Settings → Grades: the graph's size, guessed letters and letter colors.
+struct GradesSettingsPage: View {
+    @AppStorage(GradeLook.bigGraphKey) private var big = true
+    @AppStorage(GradeLook.guessKey) private var guess = true
+    @AppStorage(GradeLook.colorsKey) private var colors = false
+
+    var body: some View {
+        Page {
+            toggle($big, "Big graphs on folded classes", "Each class's grade graph stays full size, folded or open. Off, a folded class shows a small one beside its grade.")
+            toggle($guess, "Guess letter grades", "Where the school gives only a percent, show a letter for it (90+ A, 80+ B, 70+ C, 60+ D) with a * so you can tell it was guessed.")
+            toggle($colors, "Color letter grades", "Each letter gets its own color. A+ and A− take A's.")
+            if colors {
+                VStack(spacing: 10) {
+                    ForEach(GradeLook.letters, id: \.self) { LetterColorRow(letter: $0) }
+                    Button("Reset colors") {
+                        for l in GradeLook.letters { UserDefaults.standard.removeObject(forKey: GradeLook.colorKey(l)) }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.new)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .pixelCard()
+            }
+        }
+        .navigationTitle("Grades")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func toggle(_ on: Binding<Bool>, _ title: String, _ hint: String) -> some View {
+        Toggle(isOn: on) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(hint).font(.system(size: 13)).foregroundStyle(Theme.dim)
+            }
+        }
+        .tint(Theme.new)
+        .pixelCard()
+    }
+}
+
+private struct LetterColorRow: View {
+    let letter: String
+    @AppStorage private var hex: String
+
+    init(letter: String) {
+        self.letter = letter
+        _hex = AppStorage(wrappedValue: GradeLook.defaults[letter] ?? "#000000", GradeLook.colorKey(letter))
+    }
+
+    var body: some View {
+        ColorPicker(selection: Binding(get: { Color(hex: hex) ?? Theme.text }, set: { hex = $0.hex }), supportsOpacity: false) {
+            HStack(spacing: 8) {
+                Text(letter).font(.system(size: 17, weight: .heavy, design: .monospaced)).foregroundStyle(Color(hex: hex) ?? Theme.text)
+                Text(letter == "F" ? "F" : "\(letter)+, \(letter), \(letter)−").font(.system(size: 13)).foregroundStyle(Theme.dim)
+            }
+        }
+        .accessibilityLabel("Color for \(letter)")
+    }
 }
 
 // MARK: - From the computer, or made up

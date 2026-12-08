@@ -366,6 +366,19 @@ const DEFAULTS = {
   // A notification when a class's grade changes (45-grade-history.js):
   // 'all', 'drops' (only when it goes down) or 'off'.
   gradeAlerts: 'all',
+  // How grades look on this computer (Settings → Grades). Not shared with a
+  // follower: each screen keeps its own.
+  // The Grades center's graphs stay full size on a folded class; off, a
+  // folded class shows a small one beside its grade, the full one inside.
+  gradeGraphBig: true,
+  // A letter the school didn't give, guessed from the percent (90+ A, 80+ B,
+  // …, never a + or −) and marked with a *.
+  gradeGuess: true,
+  // Each letter in its own color; A+ and A− take A's.
+  gradeColors: false,
+  gradeColorA: '#1f9d55', gradeColorB: '#2f6fed', gradeColorC: '#c99a00', gradeColorD: '#e8700a', gradeColorF: '#d62828',
+  // The Grades center without its AI chat.
+  gradesAiHidden: false,
 };
 
 // The dashboard's cards that edit mode can take off. The assignment lists
@@ -392,6 +405,8 @@ const TYPES = {
   aiOpenaiKey: 'token', aiAnthropicKey: 'token', aiGeminiKey: 'token',
   gradesProvider: 'gradesProvider', gradesAddress: 'gradesAddress', gradesUsername: 'string', gradesHidden: 'boolean', navCollapsed: 'boolean', dashHidden: 'dashCards', gradesAiAgreed: 'aiAgreed', gradesWeights: 'gradesWeights',
   gradeAlerts: 'gradeAlerts',
+  gradeGraphBig: 'boolean', gradeGuess: 'boolean', gradeColors: 'boolean', gradesAiHidden: 'boolean',
+  gradeColorA: 'color', gradeColorB: 'color', gradeColorC: 'color', gradeColorD: 'color', gradeColorF: 'color',
   aiScanOnlyIdle: 'boolean', aiScanMinFreeGb: 'number',
 };
 
@@ -592,6 +607,12 @@ function validate(key, raw) {
     const mode = String(raw).trim();
     if (!['all', 'drops', 'off'].includes(mode)) return { ok: false, why: `no such grade alert setting: ${mode}` };
     return { ok: true, value: mode };
+  }
+  if (kind === 'color') {
+    // What <input type="color"> sends: #rrggbb.
+    const c = String(raw).trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(c)) return { ok: false, why: 'needs to be a color like #1f9d55' };
+    return { ok: true, value: c };
   }
   if (kind === 'gradesAddress') {
     // Kept as typed (trimmed), so the field shows what was entered; empty
