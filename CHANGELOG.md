@@ -5,6 +5,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 ## Unreleased
 
 - **Grades center starts folded:** every class used to open with all its assignments listed, so the center was a long scroll. Classes now start folded to one card each, with the grade and its graph always showing; click a class to see its points, category weights and assignments.
+- **Q progress reports read right:** when a class's progress report ran onto a second page, the top of that page (the print date and your name) was read as more of the last assignment on the first page, so it showed up in that assignment's category and as an extra row under Category weights. And where Q prints a short title run together with its category, the title was read as part of the category. Both are read right now, and the next Q check replaces the wrong ones.
 
 - **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
 - **Faster on Windows:** almost every tap redraws the page in a helper process, and each one opened the saved keys first, which on Windows means starting PowerShell to decrypt them (most of a second each time). Drawing the page and checking whether Canvas has a token no longer open them; only what actually uses a key does.

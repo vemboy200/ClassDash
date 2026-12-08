@@ -102,6 +102,31 @@ const TERMS = `<center><div><b><label id="lblprogressreportterms">Progress Repor
   ok('the grading scale, as percent cutoffs', r.scale.length === 5 && report.scaleCutoffs(r.scale)[0].letter === 'A' && report.letterFor(85, r.scale) === 'B' && report.letterFor(10, r.scale) === 'F');
   ok('...a GPA scale (4.0 for an A) isn\'t used as cutoffs', report.scaleCutoffs([{ letter: 'A', min: 4 }, { letter: 'B', min: 3 }]) === null && report.letterFor(85, [{ letter: 'A', min: 4 }]) === null);
   ok('not a report: null', await report.readReportPdf(pdfFile(text(20, 700, 'Something else entirely'))) === null);
+  {
+    // Two pages, as PDF.js items (page 2 lower, as readReportPdf places
+    // it): the table carries on under page 2's own top (print date, the
+    // student, the school), and one row has its category and short title
+    // as one piece of text, the title starting right after the category.
+    const it = (x, y, s, w = String(s).length * 4) => ({ s: String(s), x, y, w, size: 8 });
+    const head = y => [it(21, y, 'Due Date'), it(78, y, 'Category'), it(222, y, 'Assignment'), it(371, y, 'Max'), it(399, y, 'Score'), it(443, y, 'Pct'), it(484, y, 'EC NG')];
+    const top = y => [it(20, y + 119, 'Print Date: 12/07/2026'), it(563, y + 119, 'Page 2'), it(236, y + 115, 'Student Progress Report'), it(268, y + 101, 'Made-up School'),
+      it(21, y + 80, 'Student: Made-up, Student (123456)')];
+    const line = (y, due, cat, title, max, score) => [it(19, y, due), it(76, y, cat), it(220, y, title), it(366, y, max), it(413, y, score), it(443, y, `${(score / max * 100).toFixed(1)}%`)];
+    const pages = [
+      [it(20, 10673, 'Current 1st Semester Progress Grade: B (85.0%) (Pts: 17.0/20.0)'), ...head(10648),
+        ...line(10633, '9/2/2026', 'Tests (Semester)', 'Made-up Test', 10, 8),
+        ...line(10619, '9/3/2026', 'Tests', 'Made-up Old Test', 10, 9)],
+      [...top(648), ...head(648),
+        // Run together: Q's own width, too short for the title to reach its column.
+        it(19, 633, '9/9/2026'), it(76, 633, 'Tests (Semester) Ch#3:Quiz', 104), it(366, 633, '10.0'), it(413, 633, '10.0'), it(443, 633, '100.0%'),
+        it(458, 600, 'EC = Extra Credit | NG = Not Graded')],
+    ];
+    const two = report.parseReport(pages).assignments;
+    ok('a table carried onto page 2: every row', two.length === 3 && two[2].due === '2026-09-09', JSON.stringify(two));
+    ok('...page 2\'s print date and student aren\'t read as more of the row above', two[1].category === 'Tests' && two[1].title === 'Made-up Old Test' && two[1].comment === null, JSON.stringify(two[1]));
+    ok('...a category and title run together are split at the category', two[2].category === 'Tests (Semester)' && two[2].title === 'Ch#3:Quiz', JSON.stringify(two[2]));
+    ok('...a category that starts with another one is left whole', two[0].category === 'Tests (Semester)' && two[0].title === 'Made-up Test', JSON.stringify(two[0]));
+  }
 
   // ── with the page's assignments ──
   const page = [

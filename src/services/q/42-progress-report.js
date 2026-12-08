@@ -83,7 +83,7 @@ function words(items) {
     for (const m of it.s.matchAll(/\S+/g)) {
       const rest = it.s.slice(m.index).replace(/\s+$/, '');
       const x = it.size && /^[\d.,%\s-]+$/.test(rest) ? it.x + it.w - widthOf(rest) * it.size : it.x + m.index * per;
-      out.push({ s: m[0], x, y: it.y });
+      out.push({ s: m[0], x, y: it.y, from: it.x });
     }
   }
   return out;
@@ -130,6 +130,9 @@ function readTable(rows, cols) {
     const startsRow = first && first.x < (cols.category ?? cols.title) - 10 && iso(first.s);
     if (startsRow) {
       cur = { due: iso(first.s), category: '', title: '', possible: null, score: null, percent: null, extraCredit: false, notGraded: false, dropped: false, comment: '' };
+      // Whether its title is a piece of text of its own, under its column
+      // (splitRunTogether).
+      cur.ownTitle = row.words.some(w => w.from !== undefined && w.from + 6 >= cols.title && w.from < numericFrom);
       out.push(cur);
     }
     if (!cur) continue;
@@ -171,6 +174,28 @@ function readTable(rows, cols) {
   return out;
 }
 
+/**
+ * Q sometimes writes a row's category and title as ONE piece of text, the
+ * title starting right after the category rather than under its column,
+ * so the title (or its start) is read as more of the category: the
+ * category weights grew a row named after an assignment. Such a row's
+ * category is another row's category with more words after it; those
+ * words are the title's start.
+ */
+function splitRunTogether(rows, from = rows) {
+  // Categories from rows whose title was a piece of text of its own.
+  const known = [...new Set(from.filter(b => b.ownTitle && b.category).map(b => b.category))].sort((x, y) => y.length - x.length);
+  for (const a of rows) {
+    if (a.ownTitle !== false) continue;
+    const both = [a.category, a.title].filter(Boolean).join(' ');
+    const k = known.find(c => both.startsWith(c + ' '));
+    if (!k) continue;
+    a.category = k;
+    a.title = both.slice(k.length + 1).trim() || null;
+  }
+  return rows;
+}
+
 /** Reads a progress report PDF's text into its grade, points, assignments,
  *  missing work and scale. Null when it isn't one. */
 function parseReport(pages) {
@@ -197,9 +222,15 @@ function parseReport(pages) {
   let cols = null, body = [];
   const flush = () => { if (cols) report.assignments.push(...readTable(body, cols)); body = []; };
   let inTable = false, inMissing = false, missingCols = null, missingBody = [];
+  // A table carried on to the next page: that page's top (Print Date, the
+  // student, the school) isn't more of the row above it. Skipped until the
+  // header repeats or a row starts.
+  let page = null, pageTop = false;
+  const startsRow = (l, c) => c && l.words[0] && l.words[0].x < (c.category ?? c.title) - 10 && iso(l.words[0].s);
   for (const l of all) {
+    if (l.page !== page) { page = l.page; pageTop = inTable || inMissing; }
     if (isMissingHead(l)) {
-      flush(); inTable = false; inMissing = true;
+      flush(); inTable = false; inMissing = true; pageTop = false;
       // Due Date, Category, Assignment, and a last column (a note) left out.
       const head = l.words.filter(w => !/^(Missing|Scores:)$/i.test(w.s));
       const title = head.find(w => /^Assignment$/i.test(w.s));
@@ -208,14 +239,20 @@ function parseReport(pages) {
       if (missingCols) { missingCols.possible = null; missingCols.ignoreFrom = after ? after.x - 6 : Infinity; }
       continue;
     }
-    if (isHeader(l)) { flush(); cols = columns(l); inTable = !!cols; inMissing = false; continue; }
+    if (isHeader(l)) { flush(); cols = columns(l); inTable = !!cols; inMissing = false; pageTop = false; continue; }
     if (inTable && ends(l)) { flush(); inTable = false; }
     if (inMissing && (/of Missing Assignments/i.test(l.text) || /Summary for:/i.test(l.text) || /Scale:/i.test(l.text))) inMissing = false;
+    if (pageTop && (inTable || inMissing)) {
+      if (!startsRow(l, inTable ? cols : missingCols)) continue;
+      pageTop = false;
+    }
     if (inTable) body.push(l);
     else if (inMissing && !/^</.test(l.text)) missingBody.push(l);
   }
   flush();
-  if (missingCols) report.missing = readTable(missingBody, missingCols).map(a => ({ due: a.due, category: a.category, title: a.title }));
+  splitRunTogether(report.assignments);
+  if (missingCols) report.missing = splitRunTogether(readTable(missingBody, missingCols), report.assignments).map(a => ({ due: a.due, category: a.category, title: a.title }));
+  for (const x of report.assignments) delete x.ownTitle;
   // The grading scale: the lines after "Scale:", a letter and a number.
   const scaleAt = all.findIndex(l => /Scale:/i.test(l.text));
   if (scaleAt >= 0) {
