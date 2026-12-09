@@ -33,6 +33,7 @@ enum WidgetFeed {
         data.grades = grades
         data.posts = posts(s.announcements ?? [])
         data.dayLabel = s.schedule.today?.schoolDay == true ? s.schedule.today?.label?.description : nil
+        look(&data)
         WidgetStore.save(data)
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -51,8 +52,27 @@ enum WidgetFeed {
         data.posts = posts(Demo.announcements)
         data.plan = LiveDay.samplePlan()
         data.dayLabel = "B"
+        look(&data)
         WidgetStore.save(data)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Settings → Grades (GradeCards.swift GradeLook), as the Grades tab has them.
+    private static func look(_ data: inout WidgetData) {
+        let d = UserDefaults.standard
+        data.guessLetters = d.object(forKey: GradeLook.guessKey) as? Bool ?? true
+        data.letterColors = d.bool(forKey: GradeLook.colorsKey)
+            ? Dictionary(uniqueKeysWithValues: GradeLook.letters.map { ($0, d.string(forKey: GradeLook.colorKey($0)) ?? GradeLook.defaults[$0]!) })
+            : nil
+    }
+
+    /// After a change in Settings → Grades: the saved copy gets it, and the
+    /// Grades widgets redraw.
+    static func lookChanged() {
+        guard var data = WidgetStore.load() else { return }
+        look(&data)
+        WidgetStore.save(data)
+        WidgetCenter.shared.reloadTimelines(ofKind: "grades")
     }
 
     /// On unpairing: the widgets say to open the app.
@@ -68,11 +88,13 @@ enum WidgetFeed {
     }
 
     private static func posts(_ list: [APIAnnouncement]) -> [WidgetData.Post] {
-        list.prefix(6).compactMap { a in
-            let words = (a.title?.isEmpty == false ? a.title : a.text) ?? ""
+        list.prefix(12).compactMap { a in
+            // The whole text, as the Posts tab shows it: the computer's title
+            // is only the text's first line, so leading with it cut posts short.
+            let words = (a.text?.isEmpty == false ? a.text : a.title) ?? ""
             let text = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard !text.isEmpty else { return nil }
-            return .init(className: a.class, text: String(text.prefix(200)), author: a.author, date: a.date, fresh: a.fresh == true)
+            return .init(className: a.class, text: String(text.prefix(400)), author: a.author, date: a.date, fresh: a.fresh == true)
         }
     }
 }

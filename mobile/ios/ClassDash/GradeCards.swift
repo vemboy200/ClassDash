@@ -419,6 +419,7 @@ struct GradesSettingsPage: View {
                     ForEach(GradeLook.letters, id: \.self) { LetterColorRow(letter: $0) }
                     Button("Reset colors") {
                         for l in GradeLook.letters { UserDefaults.standard.removeObject(forKey: GradeLook.colorKey(l)) }
+                        WidgetFeed.lookChanged()
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.new)
@@ -429,6 +430,9 @@ struct GradesSettingsPage: View {
         }
         .navigationTitle("Grades")
         .navigationBarTitleDisplayMode(.inline)
+        // The Grades widgets show letters the same way.
+        .onChange(of: guess) { WidgetFeed.lookChanged() }
+        .onChange(of: colors) { WidgetFeed.lookChanged() }
     }
 
     private func toggle(_ on: Binding<Bool>, _ title: String, _ hint: String) -> some View {
@@ -460,6 +464,7 @@ private struct LetterColorRow: View {
             }
         }
         .accessibilityLabel("Color for \(letter)")
+        .onChange(of: hex) { WidgetFeed.lookChanged() }
     }
 }
 

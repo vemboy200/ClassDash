@@ -59,6 +59,13 @@ struct WidgetData: Codable {
     var plan: DayPlan?
     /// Today's A/B day label from the computer, if it has one.
     var dayLabel: String?
+
+    /// Settings → Grades on the phone, which the widgets can't read
+    /// themselves: guess a letter (with a *) where only a percent came, and
+    /// each letter's color ("A": "#1f9d55"), nil while Color letter grades is
+    /// off. Optional, so a copy saved before these existed still reads.
+    var guessLetters: Bool?
+    var letterColors: [String: String]?
 }
 
 /// The widgets' copy in the App Group folder, next to the DayPlan.
