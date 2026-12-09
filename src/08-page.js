@@ -2677,6 +2677,70 @@ function rasterSprite(N, shapeAt, edge, fill) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
+/** A W x H grid of 2px cells as an SVG data: URL; colourAt gives each
+ *  cell's colour, or nothing to leave it empty. */
+function pixelCells(W, H, colourAt) {
+  let body = '';
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      const colour = colourAt(x, y);
+      if (!colour) { x++; continue; }
+      let end = x + 1;
+      while (end < W && colourAt(end, y) === colour) end++;
+      body += `<rect x='${x * PIXEL_CELL}' y='${y * PIXEL_CELL}' width='${(end - x) * PIXEL_CELL}' height='${PIXEL_CELL}' fill='${colour}'/>`;
+      x = end;
+    }
+  }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W * PIXEL_CELL}' height='${H * PIXEL_CELL}' shape-rendering='crispEdges'>${body}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/** Whether cell (x, y) is inside a W x H capsule: a bar with half-circle
+ *  ends as tall as it is. */
+function inCapsule(x, y, W, H) {
+  const r = H / 2, cx = Math.min(Math.max(x + 0.5, r), W - r), dx = x + 0.5 - cx, dy = y + 0.5 - r;
+  return dx * dx + dy * dy <= r * r;
+}
+
+/**
+ * The toggle switch, drawn round: a 40x22 capsule track whose ends share
+ * the knob's centre (knob radius 7, 2px of fill, a 2px frame: 11, half
+ * the height), and the knob as a pixel circle in a few shapes for its
+ * squeeze and landing. Picked from a demo with the user, 2026-12-08.
+ */
+const TOGGLE_CELLS = [20, 11];
+function pixelToggleTrack(edge, fill) {
+  const [W, H] = TOGGLE_CELLS;
+  return pixelCells(W, H, (x, y) => !inCapsule(x, y, W, H) ? null
+    : inCapsule(x - 1, y - 1, W - 2, H - 2) ? fill : edge);
+}
+// Knob shapes in cells [width, height]. The landing frames are classes
+// tg-land0..2; how long each stays is TOGGLE_LAND_MS in the page script.
+const TOGGLE_KNOB = {
+  rest: [7, 7],
+  press: [8, 6],
+  land: [[10, 5], [9, 6], [8, 7]],
+};
+// An oval: a cell is in when its centre is (7x7 is the 3-5-7-7-7-5-3 circle).
+function pixelToggleKnob([W, H]) {
+  return pixelCells(W, H, (x, y) => {
+    const dx = (x + 0.5 - W / 2) / (W / 2), dy = (y + 0.5 - H / 2) / (H / 2);
+    return dx * dx + dy * dy <= 1 ? '#000' : null;
+  });
+}
+/** One knob shape's rules: its size, centred top to bottom, against the
+ *  left end when off and the right end when on, so a wider shape grows
+ *  toward the middle. */
+function toggleKnobCss(selector, [W, H]) {
+  const w = W * PIXEL_CELL, h = H * PIXEL_CELL, mask = pixelToggleKnob([W, H]);
+  return `${selector}::before {
+    width: ${w}px; height: ${h}px; top: ${(22 - h) / 2}px; left: 4px;
+    -webkit-mask-image: ${mask}; mask-image: ${mask};
+  }
+  ${selector}:checked::before { left: ${40 - 4 - w}px; }`;
+}
+
 /** The stepped-corner rules — shared geometry once, then the sprite each
  *  kind of element uses, generated for both themes. */
 function pixelCornerCss() {
@@ -2719,8 +2783,10 @@ function pixelCornerCss() {
   .gc-missing .gc-flag { ${src('pill', 'hot', 'card')} }
   .gc-msg.user { ${src('medium', 'ink', 'line')} }
   .gc-msg.ai { ${src('medium', 'ink', 'bg')} }
-  ${CHECK}, ${TOGGLE} { ${src('mini', 'ink', 'card')} }
-  ${CHECK}:checked, ${TOGGLE}:checked { ${src('mini', 'ink', 'new')} }
+  ${CHECK} { ${src('mini', 'ink', 'card')} }
+  ${CHECK}:checked { ${src('mini', 'ink', 'new')} }
+  ${TOGGLE} { background-image: ${pixelToggleTrack(t.ink, t.card)}; }
+  ${TOGGLE}:checked { background-image: ${pixelToggleTrack(t.ink, t.new)}; }
   ${TRACK}, ${THUMB}, ${PROGRESS} { ${src('mini', 'ink', 'card')} }
   ${SLIDER}:hover::-webkit-slider-thumb, ${SLIDER}:active::-webkit-slider-thumb { ${src('mini', 'ink', 'new')} }
   .status-dot.status-ok { background-image: ${pixelDot(t.ink, t.new)}; }
@@ -2785,7 +2851,10 @@ function pixelCornerCss() {
     width: 6px; height: 6px; margin-left: -3px; bottom: 0; border-radius: 0;
     background-color: transparent; background-repeat: no-repeat; background-size: 6px 6px;
   }
-  ${CHECK}, ${TOGGLE} { ${geometry('mini')} }
+  ${CHECK} { ${geometry('mini')} }
+  ${toggleKnobCss(TOGGLE, TOGGLE_KNOB.rest)}
+  ${toggleKnobCss(TOGGLE + '.tg-press', TOGGLE_KNOB.press)}
+  ${TOGGLE_KNOB.land.map((f, i) => toggleKnobCss(`${TOGGLE}.tg-land${i}`, f)).join('\n  ')}
   .gc-msg { border-width: 2px; ${geometry('medium')} }
   /* No "fill" on the track's slice: only its frame comes from the sprite,
      so the progress gradient behind it stays visible. The 4px notch sits
@@ -4397,31 +4466,23 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
     cursor: pointer; flex: 0 0 auto;
   }
 
-  /* Toggle switch: stepped track, square knob. The knob hops across in
-     five 4px steps in 0.05s — 20px of travel, a multiple of the 2px cell, so it
-     lands on the pixel grid every frame — instead of gliding. The
-     track's colour can't animate (it's a sprite swap), so it changes
-     the instant the knob starts moving. */
+  /* Toggle switch: a round pixel track and a round pixel knob (sprites
+     and knob shapes from pixelToggleTrack/toggleKnobCss). Held down, the
+     knob squeezes; let go, it's gone from one end and on the other at
+     once, smeared toward the middle for a few frames before it snaps
+     round (tg-press and tg-land0..2, set by the script: pressToggle /
+     landToggle). The track's colour swaps the moment it lands. */
   input[type="checkbox"].toggle {
-    width: 40px; height: 22px; border: 2px solid var(--ink); transition: none;
+    width: 40px; height: 22px; border: 0; border-radius: 0; transition: none;
+    background-color: transparent; background-repeat: no-repeat; background-size: 40px 22px;
   }
   input[type="checkbox"].toggle::before {
-    top: 3px; left: 2px; width: 12px; height: 12px; border-radius: 0;
-    background: var(--ink); box-shadow: none;
-    transition: transform 0.05s steps(5);
-    /* A little rounded, still pixels — and in proportion with the track.
-       The track loses a 2px cell from each corner of a 40x22 frame; the
-       same 2px off this 12x12 knob was three times as round and read as a
-       disc next to it, so the cut is 1px here: about the same fraction. */
-    clip-path: polygon(1px 0, 11px 0, 11px 1px, 12px 1px, 12px 11px, 11px 11px,
-      11px 12px, 1px 12px, 1px 11px, 0 11px, 0 1px, 1px 1px);
+    border-radius: 0; background: var(--ink); box-shadow: none;
+    transition: none; transform: none;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   }
-  input[type="checkbox"].toggle:checked::before {
-    transform: translateX(20px); background: var(--card);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    input[type="checkbox"].toggle::before { transition: none; }
-  }
+  input[type="checkbox"].toggle:checked::before { transform: none; background: var(--card); }
 
   /* The class picker's disclosure arrow: the browser's own triangle is a
      smooth vector, so it's swapped for a stepped one — a right-pointing
@@ -5223,6 +5284,56 @@ function refreshSection(section) {
 //
 // Hit this twice in a row: once in the code itself, then again in this
 // very warning, where such an interpolation was written out literally.
+// Toggle switches: the knob squeezes while held (on the switch itself or
+// its row's label), and lands on the other end smeared toward the middle,
+// snapping round over a few frames. The shapes are CSS (toggleKnobCss);
+// this only steps the classes. Holding Space works the same way.
+var TOGGLE_SELECTOR = 'input[type="checkbox"].toggle';
+var TOGGLE_LAND_MS = [45, 45, 40];
+var pressedToggle = null;
+function toggleFrom(target) {
+  if (!target || !target.closest) return null;
+  if (target.matches(TOGGLE_SELECTOR)) return target;
+  var label = target.closest('label');
+  var control = label && label.control;
+  return control && control.matches(TOGGLE_SELECTOR) ? control : null;
+}
+function pressToggle(el) {
+  if (!el || el.disabled) return;
+  releaseToggle();
+  clearTimeout(el._landTimer);
+  el.classList.remove('tg-land0', 'tg-land1', 'tg-land2');
+  el.classList.add('tg-press');
+  pressedToggle = el;
+}
+function releaseToggle() {
+  if (pressedToggle) pressedToggle.classList.remove('tg-press');
+  pressedToggle = null;
+}
+function landToggle(el) {
+  releaseToggle();
+  el.classList.remove('tg-press');
+  clearTimeout(el._landTimer);
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var i = 0;
+  (function step() {
+    el.classList.remove('tg-land0', 'tg-land1', 'tg-land2');
+    if (i >= TOGGLE_LAND_MS.length) return;
+    el.classList.add('tg-land' + i);
+    el._landTimer = setTimeout(step, TOGGLE_LAND_MS[i++]);
+  })();
+}
+document.addEventListener('pointerdown', function (e) { if (e.button === 0) pressToggle(toggleFrom(e.target)); }, true);
+document.addEventListener('pointerup', releaseToggle, true);
+document.addEventListener('pointercancel', releaseToggle, true);
+document.addEventListener('keydown', function (e) {
+  if (e.key === ' ' && !e.repeat && e.target.matches && e.target.matches(TOGGLE_SELECTOR)) pressToggle(e.target);
+}, true);
+document.addEventListener('keyup', function (e) { if (e.key === ' ') releaseToggle(); }, true);
+document.addEventListener('change', function (e) {
+  if (e.target.matches && e.target.matches(TOGGLE_SELECTOR)) landToggle(e.target);
+}, true);
+
 function toggleHiddenRows(button) {
   var section = button.closest('section');
   var rows = [].slice.call(section.querySelectorAll('.row.hidden-row'));
