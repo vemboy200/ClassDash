@@ -56,6 +56,7 @@ struct RootView: View {
     @AppStorage(announcementsNameKey) private var longName = false
     @AppStorage(tabLabelsKey) private var labels = true
     @State private var tab = 0
+    @State private var quick = QuickActions.shared
 
     /// A tab's icon, with its name under it unless Settings → Display turned
     /// the names off. Its name stays its accessibility label either way.
@@ -64,6 +65,17 @@ struct RootView: View {
     }
 
     var body: some View {
+        Group { content }
+            // Holding the app icon (QuickActions.swift): only once connected,
+            // named as the tabs are.
+            .onChange(of: store.mode == .none, initial: true) { QuickActions.set(connected: store.mode != .none, longName: longName) }
+            .onChange(of: longName) { QuickActions.set(connected: store.mode != .none, longName: longName) }
+            .onChange(of: quick.tab, initial: true) {
+                if let t = quick.tab { tab = t; quick.tab = nil }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if store.mode == .none {
             ConnectView()
         } else {
@@ -78,7 +90,7 @@ struct RootView: View {
             // A tap on a widget: classdash://grades and so on (ClassLive/Widgets.swift).
             .onOpenURL { url in
                 guard url.scheme == "classdash" else { return }
-                if let n = ["today": 0, "announcements": 1, "grades": 2, "schedule": 3][url.host() ?? ""] { tab = n }
+                if let n = QuickActions.tabs[url.host() ?? ""] { tab = n }
             }
             // The tab bar keeps a name once it's shown, so turning the names
             // off makes a new one (on the same tab).
