@@ -22,8 +22,13 @@
  *   { id, name, ok, error, noBrowser, items, announcements }
  *
  * `ok: false` is "this class didn't load", not "this class is empty": the
- * check keeps that class's items from memory. Reading the pages themselves is
- * in 15-classroom.js.
+ * check keeps that class's items from memory.
+ *
+ * Classwork (assignments, materials, instructions, turned in or not) is read
+ * first for every class at once through the calls Classroom's own web app
+ * makes (16-classroom-calls.js); a class those don't work for is read from
+ * its page instead (15-classroom.js), the way it always was. Announcements,
+ * teachers and grades are still read from their pages.
  */
 
 const SITE = 'https://classroom.google.com/';
@@ -39,6 +44,7 @@ const addresses = bridge => (enabled(bridge) ? [SITE] : []);
 
 async function read(bridge) {
   const cr = require('./15-classroom.js');
+  const calls = require('./16-classroom-calls.js');
   const { collectFeed } = require('./12-feed.js');
   const grades = require('./44-classroom-grades.js');
   const { isClassStale } = require('../../22-class-activity.js');
@@ -80,6 +86,7 @@ async function read(bridge) {
   // failure here falls back to the list from memory and timeouts with
   // margin, rather than ending the read.
   let multiplier = 1;
+  let viaCalls = new Map();
   let classes = cr.classesFromMemory().filter(c => !cr.EXCLUSIONS.includes(c.name) && !isClassStale(c.name));
   if (!bridge.browserFailed) try {
     const probe = await bridge.openPage();
@@ -88,6 +95,13 @@ async function read(bridge) {
     classes = await cr.resolveClasses(probe);
     // A renamed class had assignments under its old name.
     for (const [old, now] of cr.RENAMED) if (nonEmpty.has(old)) nonEmpty.add(now);
+    // Still on the class list, signed in: every class's Classwork in one go.
+    try {
+      viaCalls = await calls.readClasswork(probe, classes, { account: cr.U, authuser: cr.AUTHUSER, log });
+      log(`Classwork through Classroom's data calls: ${viaCalls.size} of ${classes.length} classes`);
+    } catch (e) {
+      console.warn(`Classroom's data calls didn't work (${e.message}) — reading every class's page`);
+    }
     try { await probe.close(); } catch { /* already closed — no big deal */ }
   } catch (e) {
     console.warn(`couldn't open a tab to measure (${e.message}) — using the class list from memory and timeouts with margin`);
@@ -115,12 +129,15 @@ async function read(bridge) {
     try {
       if (bridge.browserFailed) throw bridge.browserFailed;
       page = await bridge.openPage();
-      let items = await cr.scrapeClassChecked(page, cls, timeoutMs, previous);
-      // Still on the class's Classwork: its instructions, before the feed.
-      try {
-        items = await cr.readInstructions(page, items, previous);
-      } catch (e) {
-        console.warn(`  instructions for ${cls.name}: ${e.message}`);
+      let items = viaCalls.get(cls.id);
+      if (!items) {
+        items = await cr.scrapeClassChecked(page, cls, timeoutMs, previous);
+        // Still on the class's Classwork: its instructions, before the feed.
+        try {
+          items = await cr.readInstructions(page, items, previous);
+        } catch (e) {
+          console.warn(`  instructions for ${cls.name}: ${e.message}`);
+        }
       }
       // The same class's feed, teacher announcements, with the same tab.
       let announcements = [];

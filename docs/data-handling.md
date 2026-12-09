@@ -7,7 +7,7 @@ ClassDash handles school accounts, grades and class information, so you should k
 ClassDash isn't made, approved or supported by Google, Instructure (Canvas), Aequitas or Edpuzzle, or by your school. Here's how it reads each one:
 
 - **Canvas** can use its official API with an access token you create yourself in Canvas. It can also read Canvas through your school sign-in, the same way as the services below. If you turn on **Renew the token by itself**, ClassDash also makes new access tokens in your Canvas account and deletes the ones it made. That's the only thing it ever changes there.
-- **Google Classroom, Edpuzzle and Aequitas Q** are read without an API (Classroom has an official one, but schools can block it for students, so ClassDash doesn't use it yet), so it reads the same pages you see when you're signed in, in a browser on your computer. It only reads. It never turns in, changes or deletes anything.
+- **Google Classroom, Edpuzzle and Aequitas Q** are read without an official API (Classroom has one, but schools can block it for students, so ClassDash doesn't use it; for Classroom it makes the same data calls the Classroom website makes), so it reads the same pages you see when you're signed in, in a browser on your computer. It only reads. It never turns in, changes or deletes anything.
 
 What that means for you:
 
