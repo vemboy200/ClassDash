@@ -121,6 +121,55 @@ async function detectErrorPage(page) {
 
 // ── Collecting assignments from one class ────────────────────
 
+/**
+ * Waits until a Classwork page's cards stop changing (see below for why
+ * the first card showing up isn't enough).
+ */
+async function waitUntilSettled(page) {
+  // GETTING THE FIRST ASSIGNMENT ISN'T ENOUGH. Classroom renders the
+  // list in gradually, and reading it right away gets a partial chunk.
+  //
+  // Caught on August 11th: after switching to reading in parallel,
+  // three tabs started loading at once, each one slower, and a
+  // collection grabbed 21 assignments instead of 38. Worse — the
+  // missing 17 would come back on the next run looking new.
+  //
+  // So it waits until the assignment count stops growing.
+  //
+  // AND UNTIL THE CARDS' TEXT STOPS CHANGING, NOT JUST THEIR NUMBER.
+  // Caught on September 30th: turned-in work read as not turned in on
+  // some passes and showed up as overdue, then was fine again ten
+  // minutes later. The best guess is that "Completed" is filled into a
+  // card a moment after the card itself appears, so a steady count
+  // isn't a finished page. The text is compared whole, so any late
+  // change resets the wait.
+  let previousText = null, stableRounds = 0;
+  for (let i = 0; i < 40; i++) {
+    const currentText = await page.evaluate(
+      () => [...document.querySelectorAll('li[data-stream-item-id]')]
+        .map(el => el.innerText || '').join('\u0001'));
+    if (currentText === previousText) {
+      // Three measurements in a row with no change — call it rendered.
+      if (++stableRounds >= 3) break;
+    } else {
+      stableRounds = 0;
+    }
+    previousText = currentText;
+    await page.waitForTimeout(500);
+  }
+}
+
+// "View more" clicks at most per class: ten items each, so 300 items.
+const VIEW_MORE_CLICKS = 30;
+
+/** Runs in the page: clicks every visible "View more" under Classwork's list. How many it clicked. */
+function clickViewMoreInPage() {
+  const buttons = [...document.querySelectorAll('button, [role="button"]')]
+    .filter(b => /^view more$/i.test((b.innerText || b.textContent || '').trim()) && !b.closest('[aria-hidden="true"]') && !b.disabled);
+  buttons.forEach(b => b.click());
+  return buttons.length;
+}
+
 async function scrapeClass(page, cls, timeoutMs = TIMEOUT) {
   const url = `https://classroom.google.com/u/${U}/w/${cls.id}/t/all`;
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
@@ -142,37 +191,24 @@ async function scrapeClass(page, cls, timeoutMs = TIMEOUT) {
   // before the actual assignments arrive.
   try {
     await page.waitForSelector('li[data-stream-item-id]', { timeout: timeoutMs });
+    await waitUntilSettled(page);
 
-    // GETTING THE FIRST ASSIGNMENT ISN'T ENOUGH. Classroom renders the
-    // list in gradually, and reading it right away gets a partial chunk.
-    //
-    // Caught on August 11th: after switching to reading in parallel,
-    // three tabs started loading at once, each one slower, and a
-    // collection grabbed 21 assignments instead of 38. Worse — the
-    // missing 17 would come back on the next run looking new.
-    //
-    // So it waits until the assignment count stops growing.
-    //
-    // AND UNTIL THE CARDS' TEXT STOPS CHANGING, NOT JUST THEIR NUMBER.
-    // Caught on September 30th: turned-in work read as not turned in on
-    // some passes and showed up as overdue, then was fine again ten
-    // minutes later. The best guess is that "Completed" is filled into a
-    // card a moment after the card itself appears, so a steady count
-    // isn't a finished page. The text is compared whole, so any late
-    // change resets the wait.
-    let previousText = null, stableRounds = 0;
-    for (let i = 0; i < 40; i++) {
-      const currentText = await page.evaluate(
-        () => [...document.querySelectorAll('li[data-stream-item-id]')]
-          .map(el => el.innerText || '').join('\u0001'));
-      if (currentText === previousText) {
-        // Three measurements in a row with no change — call it rendered.
-        if (++stableRounds >= 3) break;
-      } else {
-        stableRounds = 0;
+    // ONLY THE NEWEST 10 ARE SHOWN. Classwork lists a class's newest ten
+    // items and puts the rest behind a "View more" button. Found on
+    // 2026-12-09: a class with 35 items read as 10, and since September the
+    // older 25 had been marked "removed by the teacher" one by one as they
+    // dropped past the tenth. So it's clicked until it's gone, waiting for
+    // the cards to settle again after each click.
+    // A click going wrong reads what's there, not "no assignments" below.
+    try {
+      for (let i = 0; i < VIEW_MORE_CLICKS; i++) {
+        const before = await page.evaluate(() => document.querySelectorAll('li[data-stream-item-id]').length);
+        if (!await page.evaluate(clickViewMoreInPage)) break;
+        await page.waitForFunction(n => document.querySelectorAll('li[data-stream-item-id]').length > n, before, { timeout: 10000 }).catch(() => {});
+        await waitUntilSettled(page);
       }
-      previousText = currentText;
-      await page.waitForTimeout(500);
+    } catch (e) {
+      console.warn(`  ${cls.name}: View more didn't work (${e.message}), reading what's shown`);
     }
   } catch {
     // No assignments — but why? Two options: the class is really empty,
@@ -690,7 +726,7 @@ async function measureNetwork(page) {
 
 module.exports = {
   U, AUTHUSER, CLASSES_FILE, EXCLUSIONS, RENAMED, classRenames, cookiesHaveExpired,
-  detectErrorPage, scrapeClass, scrapeClassChecked,
+  detectErrorPage, scrapeClass, scrapeClassChecked, clickViewMoreInPage, waitUntilSettled,
   flippedFromTurnedIn, looksMisread, keepTurnedIn, TURNED_IN_THRESHOLD, TURNED_IN_LOG,
   readInstructions, readInstructionsInPage,
   getClasses, teacherNamesFromPeoplePage, readClassroomTeachers, classesNeedingTeacher,

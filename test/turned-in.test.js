@@ -71,6 +71,9 @@ function fakePage(settleTexts, reads) {
     waitForSelector: async () => {},
     waitForTimeout: async () => {},
     evaluate: async (fn, arg) => {
+      // "View more" (none on this page), and the card count before a click.
+      if (/view more/i.test(String(fn))) return 0;
+      if (arg === undefined && !/innerText/.test(String(fn))) return 1;
       if (arg === undefined) {
         // Run the real settle check against a stand-in document: one
         // card whose text is settleTexts[i] on the i-th look.
