@@ -87,6 +87,7 @@ sign-in-alerts.json
 
 # The iPhone app's signing team, per Mac (mobile/ios/Signing.example.xcconfig)
 mobile/ios/Signing.xcconfig
+mobile/ios/upload-key.env
 
 # Built by site/make-docs.js from docs/
 site/docs/
