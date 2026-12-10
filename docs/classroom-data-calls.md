@@ -27,7 +27,7 @@ The official API is covered on the [Google Classroom](services/google-classroom.
 
 ## How ClassDash uses them
 
-ClassDash first loads Classroom's class list in its own browser, signed in to your school account, the same way it always has. From that tab, it reads every class's classwork in one go.
+ClassDash first loads Classroom's class list in its own browser, signed in to your school account, the same way it always has. From that tab, it reads every class's classwork and announcements in one go.
 
 ### The request
 
@@ -49,10 +49,14 @@ https://classroom.google.com/u/<account>/_/ClassroomUi/data/batchexecute
 |---|---|---|
 | `pONvgf` | A class's published assignments (2), questions (5) and materials (7) | `[[pageSize, pageToken, 1, 0], readMasks, [[[2], [[courseId]], [2, 5, 7], [2]]]]` |
 | `Zj93ge` | Your own submission of one assignment or question | `[[100, null, 1, 0], submissionMask, [null, [[itemId, [courseId]]]], 0]` |
+| `pONvgf` | A class's announcements (3), the newest 100 | `[[100, null, 1, 0], readMasks, [[[2], [[courseId]], [3], [2]]]]` |
+| `t51ITc` | The attachments of one announcement | `[[null, null, 1, 0], [[itemId, [courseId]]], attachmentMask]` |
+| `UG41I` | People's names, for who posted each announcement | `[[null, null, 1, 0], personMask, [[null, [[null, [userId]], …]]]]` |
 
 - **Course ids:** the long number in a class's address. The `/c/<id>` part of a Classroom link is that number in base64.
 - **The masks** list which fields to send back. They're copied exactly as the website sends them; the server refuses some calls without them.
 - **Paging:** a list answer's second slot is `[false]` on the last page, or `[true, ["<token>"]]` when there's more.
+- **One item per `t51ITc`:** asking for several items' attachments in one call is refused (error 3), so ClassDash sends one call per announcement, all in one request. It only asks for posts whose attachments it doesn't have yet (or whose photo it still needs).
 
 ### What ClassDash reads from the answers
 
@@ -70,11 +74,15 @@ Answers are arrays with no field names, so everything is read by position. Count
 | Your submission, slot 8 | The grade you can see |
 
 - **The item:** for an assignment it's in slot 1 of the row; for a question, slot 3; for a material, slot 5. The coursework block follows it.
+- **Announcements:** the item is in slot 2 of the row. Slot 4 of the item is the poster's user id, slot 10 the posting time the Stream page shows (it matched the page's date for 172 of 173 posts; slot 1, an earlier time on some posts, matched 157), and the text is in slot 27 like an assignment's instructions. Slot 27's `[0][4]` lists attachment ids only.
+- **An attachment** (from `t51ITc`, each entry's slot 0): 0 the title, 2 the Drive id or the address, 3 the kind (2 a Drive file, 3 YouTube, 4 a link, 7 a form), 4 the Drive file's type, 5 its thumbnail (for a photo, the same preview the Stream page shows), 6 the address it opens.
 - **Completed:** ClassDash calls an item completed when it's turned in, returned, or has a grade. A teacher can grade paper work you never turned in online; the state stays "assigned", but the Classwork page still calls it completed.
 
 ### Checked against the page
 
 Before ClassDash used these calls, its reader was compared with the page reader on a real student account (2026-12-09, counts only). All 84 items the page reader had came back with the same ids, types, links, due dates and instructions. The calls also returned 29 older items the page had hidden behind **View more**.
+
+Announcements were compared the same way, against the 176 the Stream pages had saved: 173 came back with the same ids, every author's name and every attachment link matched, and 172 were posted on the same day. The text differed for 34, all because older page reads had left attachment titles, labels and links in it. The calls also returned 159 older announcements the Stream pages never showed; they're kept as history, not shown as new.
 
 ## When it breaks
 
@@ -87,7 +95,6 @@ If you see Classroom's dot go yellow while the website works fine, or items that
 
 ## Not read through the calls yet
 
-- **Announcements:** the same `pONvgf` call with kind 3 instead of 2, 5 and 7. ClassDash still reads them from each class's page.
 - **Grades:** slot 8 of your submission holds the grade, and the coursework block holds the points it's out of. ClassDash still reads grades from each class's "View your work" page. Slot 8 has been seen filled in, but the whole grade hasn't been compared with the page yet.
 - **Teachers:** still read from each class's People page.
 - **The class list:** the website gets it with `gXtzob`, which worked in a test. ClassDash still reads the list from the home page, which also loads the session values.

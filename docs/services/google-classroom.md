@@ -37,10 +37,10 @@ Every 10 minutes, in the background, plus every Fresh check. Grades are read at 
 
 ClassDash reads Classroom in a browser signed in to your school Google account, in two ways:
 
-1. **Classroom's own data calls.** The Classroom website asks Google for your classwork with calls of its own, and ClassDash makes the same ones from the Classroom tab it has open: every class's assignments, materials, instructions and whether you've turned each one in, in a few seconds, without loading each class's page. It only ever reads: it never turns anything in or changes anything.
-2. **Reading the pages.** A class those calls don't work for is read from its page, the way ClassDash always has.
+1. **Classroom's own data calls.** The Classroom website asks Google for your classwork with calls of its own, and ClassDash makes the same ones from the Classroom tab it has open: every class's assignments, materials, instructions, whether you've turned each one in, and its announcements with their attachments and who posted them, in a few seconds, without loading each class's pages. It only ever reads: it never turns anything in or changes anything.
+2. **Reading the pages.** A class those calls don't work for is read from its pages, the way ClassDash always has.
 
-Announcements, teachers and grades are still read from their pages.
+Teachers and grades are still read from their pages, a few classes a check, so most classes don't open a page at all.
 
 Neither way is official: Google doesn't document these calls. Both work whatever your school has locked down, with nothing for your school to approve, and see exactly what you see.
 
@@ -70,7 +70,7 @@ What a first version would need:
 ## Known limitations
 
 - Google can change its data calls or its pages without notice. ClassDash checks every answer it gets from the calls, and reads the page instead of trusting one that looks different.
-- Announcements, teachers and grades still open each class's pages, so a check still takes longer than the classwork alone.
+- Teachers and grades still open a class's pages when they're due (grades at most once an hour per class).
 - The sign-in lasts weeks, then you sign in again.
 
 ## Troubleshooting
@@ -87,10 +87,10 @@ What a first version would need:
 
 For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-- [`index.js`](../../src/services/classroom/index.js) is what ClassDash calls. Its `read()` lists the classes, then reads every class at the same time, each in its own tab, and reports each one as it finishes. One class failing is only that class failing: it keeps what it had.
-- [`16-classroom-calls.js`](../../src/services/classroom/16-classroom-calls.js) reads every class's Classwork through Classroom's own data calls (`batchexecute`: `pONvgf` for a class's items, `Zj93ge` for your own submission of each), from the class list's tab, and turns the answers into the same items the page reader makes. A class whose answer doesn't look as expected is left to the page reader. Built on [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI)'s notes on the protocol: read its `docs/private-classroom-protocol.md` before changing a call.
+- [`index.js`](../../src/services/classroom/index.js) is what ClassDash calls. Its `read()` lists the classes, then reads every class at the same time, each in its own tab when it needs one, and reports each one as it finishes. One class failing is only that class failing: it keeps what it had.
+- [`16-classroom-calls.js`](../../src/services/classroom/16-classroom-calls.js) reads every class's Classwork and announcements through Classroom's own data calls (`batchexecute`: `pONvgf` for a class's items and announcements, `Zj93ge` for your own submission of each item, `t51ITc` for a post's attachments, `UG41I` for who posted it), from the class list's tab, and turns the answers into the same items and posts the page readers make. A class whose answer doesn't look as expected is left to the page readers. Built on [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI)'s notes on the protocol: read its `docs/private-classroom-protocol.md` before changing a call.
 - [`15-classroom.js`](../../src/services/classroom/15-classroom.js) reads each class's to-do list (`/w/<id>/t/all`) off the rendered page and, by opening each assignment in place, its instructions, plus the class list and teachers. Used for a class the data calls didn't work for. Classwork shows a class's newest 10 items and the rest behind **View more**, so it clicks that until it's gone.
-- [`12-feed.js`](../../src/services/classroom/12-feed.js) reads each class's announcements.
+- [`12-feed.js`](../../src/services/classroom/12-feed.js) reads a class's announcements off its Stream page, for a class the data calls didn't work for.
 - [`44-classroom-grades.js`](../../src/services/classroom/44-classroom-grades.js) reads each class's "View your work" page for grades, matched by the page's structure, not by Google's generated class names.
 - [`39-announcement-photos.js`](../../src/services/classroom/39-announcement-photos.js) saves announcement photos.
 - **Materials** (`type: 'Material'`) come off the same stream as assignments, in the same shared item shape.

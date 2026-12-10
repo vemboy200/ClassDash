@@ -1602,6 +1602,27 @@ function stampAnnouncementTimes(posts, now) {
 }
 
 /**
+ * The announcements just read that are news: not seen before AND not older
+ * than what memory already has from that class. Classroom's data calls
+ * (16-classroom-calls.js) return a class's newest 100 announcements, where
+ * its Stream page showed about ten: the older ones they bring in are
+ * history, not news, so they mustn't badge, pop up or go to the AI scan.
+ * Two days of margin, because posts the page read have a date with no time
+ * ("Dec 9") and so an approximate sortTime; a really new post is always
+ * newer than every one remembered.
+ */
+const NEWS_MARGIN_MS = 2 * 24 * 3600 * 1000;
+function newAnnouncementsOf(read, memory) {
+  const seen = new Set(memory.map(x => x.id));
+  const newest = new Map();
+  for (const x of memory) {
+    if (typeof x.sortTime === 'number') newest.set(x.class, Math.max(newest.get(x.class) || 0, x.sortTime));
+  }
+  const isHistory = x => typeof x.sortTime === 'number' && newest.has(x.class) && x.sortTime < newest.get(x.class) - NEWS_MARGIN_MS;
+  return read.filter(x => !seen.has(x.id) && !isHistory(x));
+}
+
+/**
  * The announcements the page shows WHILE a collection is still running: what
  * memory holds from the last run (minus classes now excluded), with the posts
  * already read this pass laid over it, newest first. The final write does the
@@ -1657,7 +1678,7 @@ function assignmentsForProgress(memory, readItems, reported, broken) {
 // word in this whole thing.
 module.exports = {
   parseDue, deadline, detectErrorPage, notify, diffWithPrevious, rememberCollection,
-  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress,
+  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress, newAnnouncementsOf,
   LOCK_FILE, PROFILE_DIR, killLeftoverBrowser,
   teacherNamesFromPeoplePage, classesNeedingTeacher, withKnownTeachers, saveClassroomTeachers, resolveClasses,
   flippedFromTurnedIn, looksMisread, keepTurnedIn, scrapeClassChecked, TURNED_IN_THRESHOLD, TURNED_IN_LOG,
@@ -1970,8 +1991,7 @@ if (require.main !== module) return;
   if (CLASSROOM_ENABLED && fs.existsSync(STREAM_FILE)) {
     try { messageMemory = JSON.parse(fs.readFileSync(STREAM_FILE, 'utf8')); } catch {}
   }
-  const seenMessageIds = new Set(messageMemory.map(x => x.id));
-  const newAnnouncements = announcements.filter(x => !seenMessageIds.has(x.id));
+  const newAnnouncements = newAnnouncementsOf(announcements, messageMemory);
 
   // ANNOUNCEMENT MEMORY IS ADDED TO, NOT OVERWRITTEN.
   //

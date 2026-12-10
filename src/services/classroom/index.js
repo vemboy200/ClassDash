@@ -24,11 +24,13 @@
  * `ok: false` is "this class didn't load", not "this class is empty": the
  * check keeps that class's items from memory.
  *
- * Classwork (assignments, materials, instructions, turned in or not) is read
- * first for every class at once through the calls Classroom's own web app
- * makes (16-classroom-calls.js); a class those don't work for is read from
- * its page instead (15-classroom.js), the way it always was. Announcements,
- * teachers and grades are still read from their pages.
+ * Classwork (assignments, materials, instructions, turned in or not) and
+ * announcements (with their attachments and who posted them) are read first
+ * for every class at once through the calls Classroom's own web app makes
+ * (16-classroom-calls.js); a class those don't work for is read from its
+ * pages instead (15-classroom.js, 12-feed.js), the way it always was.
+ * Teachers and grades are still read from their pages, a few classes a
+ * check, so most classes open no tab at all.
  */
 
 const SITE = 'https://classroom.google.com/';
@@ -41,6 +43,15 @@ const browserNeeded = enabled;
 const signInNeeded = enabled;
 
 const addresses = bridge => (enabled(bridge) ? [SITE] : []);
+
+/** The announcements memory has (messages.json), so known attachments aren't asked for again. */
+function rememberedPosts() {
+  try {
+    const { PROJECT_ROOT } = require('../../00-project-root.js');
+    const posts = JSON.parse(require('fs').readFileSync(require('path').join(PROJECT_ROOT, 'messages.json'), 'utf8'));
+    return Array.isArray(posts) ? posts : [];
+  } catch { return []; }
+}
 
 async function read(bridge) {
   const cr = require('./15-classroom.js');
@@ -87,6 +98,7 @@ async function read(bridge) {
   // margin, rather than ending the read.
   let multiplier = 1;
   let viaCalls = new Map();
+  let postsViaCalls = new Map();
   let classes = cr.classesFromMemory().filter(c => !cr.EXCLUSIONS.includes(c.name) && !isClassStale(c.name));
   if (!bridge.browserFailed) try {
     const probe = await bridge.openPage();
@@ -97,10 +109,22 @@ async function read(bridge) {
     for (const [old, now] of cr.RENAMED) if (nonEmpty.has(old)) nonEmpty.add(now);
     // Still on the class list, signed in: every class's Classwork in one go.
     try {
-      viaCalls = await calls.readClasswork(probe, classes, { account: cr.U, authuser: cr.AUTHUSER, log });
+      const read = await calls.readClassroom(probe, classes, { account: cr.U, authuser: cr.AUTHUSER, log, rememberedPosts: rememberedPosts() });
+      viaCalls = read.classwork;
+      postsViaCalls = read.announcements;
       log(`Classwork through Classroom's data calls: ${viaCalls.size} of ${classes.length} classes`);
+      log(`Announcements through Classroom's data calls: ${postsViaCalls.size} of ${classes.length} classes`);
     } catch (e) {
       console.warn(`Classroom's data calls didn't work (${e.message}) — reading every class's page`);
+    }
+    // Photos in announcements, downloaded through this signed-in tab (12-feed.js does it from the Stream page).
+    for (const [id, posts] of postsViaCalls) {
+      try {
+        await require('./39-announcement-photos.js').fetchFor(posts, probe.context().request);
+      } catch (e) {
+        for (const p of posts) for (const att of p.attachments) delete att.preview;
+        console.warn(`  photos for ${(classes.find(c => c.id === id) || {}).name}: ${e.message}`);
+      }
     }
     try { await probe.close(); } catch { /* already closed — no big deal */ }
   } catch (e) {
@@ -116,8 +140,8 @@ async function read(bridge) {
   const gradesDue = new Set(grades.classesDue(classes).map(c => c.id));
   const gradesFound = new Map();
 
-  // Every class is read AT THE SAME TIME, each in its own tab: the total
-  // time is the slowest class's, not the sum. The user's idea.
+  // Every class is read AT THE SAME TIME, each in its own tab when it needs
+  // one: the total time is the slowest class's, not the sum. The user's idea.
   const parts = await Promise.all(classes.map(async (cls) => {
     log(`Reading: ${cls.name}`);
     // A class that's never had an assignment gets less time. If its first
@@ -126,11 +150,13 @@ async function read(bridge) {
     const timeoutMs = (nonEmpty.has(cls.name) ? TIMEOUT : EMPTY_TIMEOUT) * multiplier;
     let page = null;
     let part;
+    // A tab only for what the calls didn't read: no tab at all for most classes.
+    const tab = async () => page || (page = await bridge.openPage());
     try {
       if (bridge.browserFailed) throw bridge.browserFailed;
-      page = await bridge.openPage();
       let items = viaCalls.get(cls.id);
       if (!items) {
+        await tab();
         items = await cr.scrapeClassChecked(page, cls, timeoutMs, previous);
         // Still on the class's Classwork: its instructions, before the feed.
         try {
@@ -140,22 +166,25 @@ async function read(bridge) {
         }
       }
       // The same class's feed, teacher announcements, with the same tab.
-      let announcements = [];
-      try {
-        announcements = await collectFeed(page, cls, cr.U);
-      } catch (e) {
-        console.warn(`  feed for ${cls.name}: ${e.message}`);
+      let announcements = postsViaCalls.get(cls.id);
+      if (!announcements) {
+        announcements = [];
+        try {
+          announcements = await collectFeed(await tab(), cls, cr.U);
+        } catch (e) {
+          console.warn(`  feed for ${cls.name}: ${e.message}`);
+        }
       }
       if (teacherDue.has(cls.id)) {
         try {
-          teachersFound.set(cls.id, await cr.readClassroomTeachers(page, cls));
+          teachersFound.set(cls.id, await cr.readClassroomTeachers(await tab(), cls));
         } catch (e) {
           console.warn(`  teachers for ${cls.name}: ${e.message}`);
         }
       }
       if (gradesDue.has(cls.id)) {
         try {
-          gradesFound.set(cls.id, { name: cls.name, entries: await grades.readClassroomWork(page, cls, { U: cr.U, timeout: TIMEOUT }) });
+          gradesFound.set(cls.id, { name: cls.name, entries: await grades.readClassroomWork(await tab(), cls, { U: cr.U, timeout: TIMEOUT }) });
         } catch (e) {
           console.warn(`  grades for ${cls.name}: ${e.message}`);
         }

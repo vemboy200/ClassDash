@@ -1,9 +1,10 @@
 /**
- * Reading Classroom's Classwork through the calls Classroom's own web app
- * makes (Google's private `batchexecute` endpoint), instead of reading the
- * rendered page. Every class in one go, from the tab that has just read the
- * class list: no page per class, no opening each assignment for its
- * instructions, and no "View more" button hiding older work.
+ * Reading Classroom's Classwork and announcements through the calls
+ * Classroom's own web app makes (Google's private `batchexecute` endpoint),
+ * instead of reading the rendered pages. Every class in one go, from the tab
+ * that has just read the class list: no page per class, no opening each
+ * assignment for its instructions, and no "View more" button hiding older
+ * work.
  *
  * CREDIT. How these calls work comes from Felix3322's GoogleClassroomAPI
  * (https://github.com/Felix3322/GoogleClassroomAPI), a Python library that
@@ -13,8 +14,10 @@
  * are the values Classroom's web app sends, as recorded there.
  *
  * ONLY READS. The same endpoint can turn work in; nothing here ever asks it
- * to. Only two calls are used: pONvgf (a class's published items) and
- * Zj93ge (your own submission of one item), both through batchexecute.
+ * to. Only four calls are used, all through batchexecute: pONvgf (a class's
+ * published items, and its announcements), Zj93ge (your own submission of
+ * one item), t51ITc (one item's attachments) and UG41I (people's names, for
+ * who posted an announcement).
  *
  * NOT A DOCUMENTED API. Answers are arrays of numbered slots with no names,
  * so a change on Google's side could move a field without any error. Every
@@ -23,7 +26,11 @@
  * page instead, the way it always has. Checked live on 2026-12-09 against
  * the page reader's last check on a real student account: all 84 items it
  * had came back with the same ids, due dates, instructions and turned-in
- * state, plus the older work "View more" had hidden.
+ * state, plus the older work "View more" had hidden. Announcements, the same
+ * day against the 176 the Stream pages had saved: 173 came back with the
+ * same ids (3 old ones didn't), every author and every attachment
+ * link the same, 172 on the same day, and the text without the attachment
+ * titles and labels older page reads had left in it.
  */
 
 // Field masks, as Classroom's web app sends them (recorded by GoogleClassroomAPI, see above).
@@ -35,6 +42,10 @@ const READ_MASKS = [[STREAM, COURSEWORK, [null, 1], null, [1, 1]], [STREAM], [ST
   null, null, [STREAM]];
 const SUBMISSION_MASK = [null, 1, null, 1, 1, null, 1, 1, 1, null, null, null, 1, null, [1], null, null, null,
   1, 1, 1, null, null, null, [[1, 1]], [[1, 1]], null, null, null, null, null, 1];
+// t51ITc (one item's attachments) and UG41I (people by id), as the Stream page sends them (seen 2026-12-09).
+const ATTACHMENT_MASK = [[null, 1, 1, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, [[1, 1, 1, 1, 1], 1, 1, 1, 1, 1, 1],
+  [[1, 1, 1, 1, 1], 1, 1, 1, [1, 1], 1], 1, null, 1, [[1, 1, 1, 1, 1], 1, 1], 1, [[1, 1, 1, 1, 1], 1]], 1];
+const PERSON_MASK = [1, 1, null, 1, null, 1, null, null, 1, 1, 1, 1, null, null, 1];
 
 // Envelope tags of a listing row, and which slot of the row holds the item.
 const KIND = { 2: 'Assignment', 5: 'Question', 7: 'Material' };
@@ -42,6 +53,9 @@ const PAYLOAD_SLOT = { 2: 1, 5: 3, 7: 5 };
 // Submission states (slot 5 of a record): 2 turned in, 3 returned.
 const DONE_STATES = [2, 3];
 const PAGE_SIZE = 100, MAX_PAGES = 10;
+// Announcements: the newest 100 of a class, one page. The Stream page showed
+// about ten; older ones are kept in memory once seen.
+const POSTS_PAGE_SIZE = 100;
 const INSTRUCTIONS_LENGTH = 4000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -49,9 +63,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * Runs in a classroom.google.com tab: for each course id, its published
  * assignments, questions and materials (every page of them), and your own
  * submission of each assignment and question, batched into one request per
- * class. Returns raw answers; nothing is interpreted in the page.
+ * class. With `posts`, also its newest announcements, the attachments of
+ * those whose attachments aren't known yet (`posts.known`: item id → how
+ * many it had), and at the end the names of everyone who posted them.
+ * Returns raw answers; nothing is interpreted in the page.
  */
-async function fetchInPage({ courses, account, masks, pageSize, maxPages }) {
+async function fetchInPage({ courses, account, masks, pageSize, maxPages, posts }) {
   const W = window.WIZ_global_data || {};
   if (!W.SNlM0e || !W.FdrFJe || !W.cfb2h) return { error: 'no session tokens on the page' };
   const batch = async (calls) => {
@@ -101,8 +118,35 @@ async function fetchInPage({ courses, account, masks, pageSize, maxPages }) {
     } catch (e) {
       results[course] = { error: e.message };
     }
+    if (!posts) continue;
+    // Announcements on their own: a failure here leaves the classwork read.
+    try {
+      const [answer] = await batch([['pONvgf', [[posts.pageSize, null, 1, 0], masks.read, [[[2], [[Number(course)]], [3], [2]]]]]]);
+      const rows = answer[2] || [];
+      // An item's attachments come one item per call (several items in one
+      // call are refused), so they go as many calls in one request.
+      const ids = r => (r[2] && r[2][0] && r[2][0][27] && r[2][0][27][0] && r[2][0][27][0][4]) || [];
+      const ask = rows.filter(r => ids(r).length && posts.known[String(r[2][0][0][0])] !== ids(r).length).map(r => r[2][0][0]);
+      const got = ask.length ? await batch(ask.map(ref => ['t51ITc', [[null, null, 1, 0], [ref], masks.attachment]])) : [];
+      results[course].posts = { rows, attachments: Object.fromEntries(ask.map((ref, i) => [String(ref[0]), ((got[i] && got[i][1]) || []).map(w => w[0])])) };
+    } catch (e) {
+      results[course].posts = { error: e.message };
+    }
   }
-  return { results };
+  const out = { results };
+  if (posts) {
+    const people = [...new Set(Object.values(results).flatMap(r => (r.posts && r.posts.rows) || [])
+      .map(r => r[2] && r[2][0] && r[2][0][4] && r[2][0][4][0]).filter(Boolean))];
+    try {
+      const [answer] = people.length
+        ? await batch([['UG41I', [[null, null, 1, 0], masks.person, [[null, people.map(p => [null, [p]])]]]]])
+        : [[]];
+      out.people = Object.fromEntries((answer[2] || []).filter(p => p && p[0] && typeof p[1] === 'string').map(p => [String(p[0][0]), p[1]]));
+    } catch (e) {
+      out.peopleError = e.message;
+    }
+  }
+  return out;
 }
 
 /** Classroom's own wording for a date, in this computer's time zone: "Dec 9" or "Dec 9, 2025". */
@@ -174,6 +218,85 @@ function itemsFromAnswer(answer, cls, { authuser, now = new Date() }) {
   });
 }
 
+/** What an announcement row has to look like to be trusted. */
+function postLooksRight(r) {
+  const s = Array.isArray(r) && r[0] === 3 && r[2] && r[2][0];
+  if (!Array.isArray(s) || !Array.isArray(s[0]) || !/^\d+$/.test(String(s[0][0]))) return false;
+  if (typeof (s[10] != null ? s[10] : s[1]) !== 'number' || (s[10] != null ? s[10] : s[1]) < 1e12) return false;
+  if (!Array.isArray(s[4]) || !/^\d+$/.test(String(s[4][0]))) return false;
+  return true;
+}
+
+/**
+ * An attachment entry (t51ITc) as the feed reader's attachment. Entry slots:
+ * 0 title, 2 Drive id or address, 3 kind (2 Drive file, 3 YouTube, 4 link,
+ * 7 form), 4 the Drive file's type, 5 its thumbnail, 6 the address it opens.
+ */
+function attachmentOf(e) {
+  const mime = String(e[4] || '');
+  const kind = e[3] === 3 || /^video\//.test(mime) ? 'video'
+    : e[3] === 7 || mime === 'application/vnd.google-apps.form' ? 'form'
+    : e[3] !== 2 ? 'link'
+    : /^image\//.test(mime) ? 'image'
+    : mime === 'application/pdf' ? 'pdf'
+    : /google-apps\.(document|kix)|wordprocessingml|msword/.test(mime) ? 'doc'
+    : /google-apps\.(presentation|punch)|presentationml|powerpoint/.test(mime) ? 'slides'
+    : /google-apps\.(spreadsheet|ritz)|spreadsheetml|ms-excel/.test(mime) ? 'sheet'
+    : 'file';
+  const link = typeof e[6] === 'string' ? e[6] : typeof e[2] === 'string' && /^https?:/.test(e[2]) ? e[2] : null;
+  const fileId = e[3] === 2 && typeof e[2] === 'string' && !/^https?:/.test(e[2]) ? e[2] : null;
+  return {
+    kind,
+    title: String(e[0] || link || '').slice(0, 200),
+    link,
+    fileId,
+    // Only for downloading the photo (39-announcement-photos.js), which drops it.
+    preview: kind === 'image' && typeof e[5] === 'string' && /^https:\/\/[^/]*google/.test(e[5]) ? e[5] : null,
+  };
+}
+
+/**
+ * One class's announcements as the feed reader's posts (12-feed.js), newest
+ * first. `people` is user id → name; `remembered` is post id → the
+ * attachments memory has for it, used for posts whose attachments weren't
+ * asked for again. Throws if the answer doesn't look right.
+ */
+function postsFromAnswer(answer, cls, { authuser, people = {}, remembered = new Map(), now = new Date() }) {
+  if (!answer) throw new Error('no announcements in the answer');
+  if (answer.error) throw new Error(answer.error);
+  const bad = answer.rows.filter(r => !postLooksRight(r)).length;
+  if (bad) throw new Error(`${bad} of ${answer.rows.length} announcements didn't look as expected`);
+  return answer.rows.map(r => {
+    const s = r[2][0];
+    const id = String(s[0][0]);
+    const at = s[10] != null ? s[10] : s[1];
+    const body = s[27] && s[27][0];
+    const raw = body && body[6] && typeof body[6][1] === 'string' ? body[6][1]
+      : body && body[3] && typeof body[3][1] === 'string' ? body[3][1] : '';
+    const lines = raw.split('\n').map(x => x.trim()).filter(Boolean);
+    const fetched = answer.attachments[id];
+    const attachments = fetched ? fetched.map(attachmentOf).filter(a => a.link) : (remembered.get(`post-${id}`) || []).map(a => ({ ...a }));
+    const author = people[String(s[4][0])];
+    if (!author) throw new Error('an announcement\'s author has no name');
+    const day = new Date(at);
+    return {
+      platform: 'Classroom',
+      type: 'announcement',
+      class: cls.name,
+      id: `post-${id}`,
+      author,
+      // The page's wording: the time for today's posts, the date otherwise.
+      date: day.toDateString() === now.toDateString() ? clock(at) : shortDate(at, now),
+      title: lines[0] || (attachments[0] && attachments[0].title) || 'Announcement',
+      text: lines.join('\n'),
+      attachments,
+      // The class's main page, where the stream is (see 12-feed.js).
+      link: `https://classroom.google.com/c/${cls.id}?authuser=${encodeURIComponent(authuser || '')}`,
+      sortTime: at,
+    };
+  }).sort((a, b) => b.sortTime - a.sortTime);
+}
+
 /** Class ids in Classroom's links are the base64 of the course's number. */
 function courseNumber(classId) {
   try {
@@ -183,28 +306,49 @@ function courseNumber(classId) {
 }
 
 /**
- * Reads every class's Classwork through the calls. `page` must be on a
- * classroom.google.com page of the signed-in account (the class list).
- * Returns Map(class id → items) of the classes that read fine; a class
- * that's missing from it is read from its page instead.
+ * Reads every class's Classwork and announcements through the calls.
+ * `page` must be on a classroom.google.com page of the signed-in account
+ * (the class list). `rememberedPosts` is the announcements memory has, so
+ * attachments already known aren't asked for again. Returns
+ * { classwork: Map(class id → items), announcements: Map(class id → posts) }
+ * of the classes that read fine; a class missing from one is read from its
+ * page instead, for that part.
  */
-async function readClasswork(page, classes, { account = 0, authuser, now = new Date(), log = () => {} } = {}) {
+async function readClassroom(page, classes, { account = 0, authuser, now = new Date(), log = () => {}, rememberedPosts = [] } = {}) {
   const wanted = classes.map(c => ({ cls: c, course: courseNumber(c.id) })).filter(x => x.course);
-  const out = new Map();
-  if (!wanted.length) return out;
+  const classwork = new Map(), announcements = new Map();
+  if (!wanted.length) return { classwork, announcements };
+  const remembered = new Map(rememberedPosts.filter(p => p && p.id && Array.isArray(p.attachments)).map(p => [p.id, p.attachments]));
+  // A post whose attachments were saved with links and no photo preview
+  // left to fetch is known; one saved before attachments were read has none.
+  const known = {};
+  for (const [id, atts] of remembered) {
+    if (atts.length && !atts.some(a => a.kind === 'image' && !a.photo)) known[id.replace(/^post-/, '')] = atts.length;
+  }
   const reply = await page.evaluate(fetchInPage, {
     courses: wanted.map(x => x.course), account,
-    masks: { read: READ_MASKS, submission: SUBMISSION_MASK }, pageSize: PAGE_SIZE, maxPages: MAX_PAGES,
+    masks: { read: READ_MASKS, submission: SUBMISSION_MASK, attachment: ATTACHMENT_MASK, person: PERSON_MASK },
+    pageSize: PAGE_SIZE, maxPages: MAX_PAGES, posts: { pageSize: POSTS_PAGE_SIZE, known },
   });
   if (reply.error) throw new Error(reply.error);
   for (const { cls, course } of wanted) {
+    const answer = reply.results[course];
     try {
-      out.set(cls.id, itemsFromAnswer(reply.results[course], cls, { authuser, now }));
+      classwork.set(cls.id, itemsFromAnswer(answer, cls, { authuser, now }));
     } catch (e) {
       log(`  ${cls.name}: Classroom's data calls didn't work (${e.message}), reading its page instead`);
     }
+    try {
+      if (reply.peopleError) throw new Error(`names: ${reply.peopleError}`);
+      announcements.set(cls.id, postsFromAnswer(answer && answer.posts, cls, { authuser, people: reply.people, remembered, now }));
+    } catch (e) {
+      log(`  ${cls.name}: announcements through the data calls didn't work (${e.message}), reading its Stream page instead`);
+    }
   }
-  return out;
+  return { classwork, announcements };
 }
 
-module.exports = { readClasswork, itemsFromAnswer, rowLooksRight, courseNumber, fetchInPage, READ_MASKS, SUBMISSION_MASK };
+module.exports = {
+  readClassroom, itemsFromAnswer, postsFromAnswer, attachmentOf, rowLooksRight, postLooksRight, courseNumber, fetchInPage,
+  READ_MASKS, SUBMISSION_MASK, ATTACHMENT_MASK, PERSON_MASK,
+};
