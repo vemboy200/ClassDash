@@ -24,15 +24,22 @@ const inDays = n => new Date(today.getFullYear(), today.getMonth(), today.getDat
 const FIXED_DAYS = [['2026-10-05', '2026-11-03'], ['2026-10-16'], ['2026-10-20'], ['2026-10-21'], ['2026-10-28'], ['2026-11-06'],
   ['2026-12-10'], ['2026-12-21', '2027-01-01'], ['2027-01-29']];
 const taken = d => { const k = key(d); return FIXED_DAYS.some(([a, b = a]) => k >= a && k <= b); };
+// The second Banking Day goes on the first free weekday a week or more
+// later, not exactly a week later: requiring soon + 7 to be free pushed
+// "soon" past the two weeks whenever that week was Winter Break (from
+// 2026-12-10, "soon" became 2027-01-04).
+const free = n => ![0, 6].includes(inDays(n).getDay()) && !taken(inDays(n));
 let soon = 2;
-while ([0, 6].includes(inDays(soon).getDay()) || taken(inDays(soon)) || taken(inDays(soon + 7))) soon++;
+while (!free(soon)) soon++;
+let later = soon + 7;
+while (!free(later)) later++;
 const SOON = key(inDays(soon)), SOON_NEXT = key(inDays(soon + 1));
 
 const allDay = (start, end, summary, extra = '') =>
   `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${ics(start)}\r\nDTEND;VALUE=DATE:${ics(end)}\r\nSUMMARY:${summary}\r\n${extra}END:VEVENT\r\n`;
 const FEED = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n' +
   allDay(SOON, SOON_NEXT, 'Banking Day') +
-  allDay(key(inDays(soon + 7)), key(inDays(soon + 8)), 'Banking Day') +
+  allDay(key(inDays(later)), key(inDays(later + 1)), 'Banking Day') +
   allDay('2026-10-16', '2026-10-17', 'Minimum Day') +
   allDay('2026-10-05', '2026-11-04', 'Application Period') +
   allDay('2026-12-21', '2027-01-02', 'Winter Break') +
