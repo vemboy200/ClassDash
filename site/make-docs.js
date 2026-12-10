@@ -27,7 +27,7 @@ const SECTIONS = [
   ] },
   { name: 'Services', icon: 'dashboard', pages: [
     ['services.md', 'Where ClassDash reads your schoolwork from, and how they compare'],
-    ['services/google-classroom.md'], ['classroom-data-calls.md', "How ClassDash reads Classroom through the website's own data calls, and push"], ['services/canvas.md'], ['services/edpuzzle.md'],
+    ['services/google-classroom.md'], ['services/canvas.md'], ['services/edpuzzle.md'],
     ['services/aequitas-q.md'], ['services/calendar-feed.md'],
     ['custom-services.md', "Adding a service ClassDash doesn't have, as a folder of your own code"],
   ] },
@@ -43,10 +43,13 @@ const SECTIONS = [
     ['ai/anthropic-api.md'], ['ai/openai-api.md'], ['ai/gemini-api.md'],
     ['ai-use.md', "What the AI will and won't do, and advice about AI and school"],
   ] },
-  { name: 'More', icon: 'api', pages: [
+  { name: 'Developers', icon: 'api', pages: [
+    ['api.md', 'Your schoolwork in a browser, on Home Assistant, or anything on your home network'],
+    ['classroom-data-calls.md', "How ClassDash reads Classroom through the website's own data calls, and push"],
+  ] },
+  { name: 'More', icon: 'workspace', pages: [
     ['data-handling.md', "What's stored where, where ClassDash connects, and how it reads your school sites"],
     ['iphone.md', 'The iPhone and iPad app: getting it, connecting it, away from home'],
-    ['api.md', 'Your schoolwork in a browser, on Home Assistant, or anything on your home network'],
     ['troubleshooting.md', 'When something goes wrong'],
   ] },
 ];

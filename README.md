@@ -56,8 +56,8 @@ Also on the website, with search: [class.clottie.com/docs](https://class.clottie
 - [Your data](https://class.clottie.com/docs/data-handling.html): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
 - [Using AI with ClassDash](https://class.clottie.com/docs/ai-use.html): what the AI will and won't do, and advice about AI and school
 - [iPhone](https://class.clottie.com/docs/iphone.html): the phone app, connecting it to your computer, away from home
-- [API](https://class.clottie.com/docs/api.html)
 - [Troubleshooting](https://class.clottie.com/docs/troubleshooting.html)
+- Developers: the [API](https://class.clottie.com/docs/api.html), and [Google Classroom's data calls](https://class.clottie.com/docs/classroom-data-calls.html), how ClassDash reads Classroom through the website's own calls, and push
 - [Changelog](CHANGELOG.md): what's new, including what's built but not released yet
 - [CONTRIBUTING.md](CONTRIBUTING.md): how it works inside, building from source
 
