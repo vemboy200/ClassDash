@@ -27,7 +27,7 @@ const SECTIONS = [
   ] },
   { name: 'Services', icon: 'dashboard', pages: [
     ['services.md', 'Where ClassDash reads your schoolwork from, and how they compare'],
-    ['services/google-classroom.md'], ['services/canvas.md'], ['services/edpuzzle.md'],
+    ['services/google-classroom.md'], ['classroom-data-calls.md', "How ClassDash reads Classroom through the website's own data calls, and push"], ['services/canvas.md'], ['services/edpuzzle.md'],
     ['services/aequitas-q.md'], ['services/calendar-feed.md'],
     ['custom-services.md', "Adding a service ClassDash doesn't have, as a folder of your own code"],
   ] },

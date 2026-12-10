@@ -44,7 +44,7 @@ Announcements, teachers and grades are still read from their pages.
 
 Neither way is official: Google doesn't document these calls. Both work whatever your school has locked down, with nothing for your school to approve, and see exactly what you see.
 
-**Credit:** how Classroom's data calls work was figured out by [Felix3322](https://github.com/Felix3322) in [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI), a Python library that writes down each call, its arguments and what every part of the answer means. ClassDash's version is built on that work, and wouldn't exist without it.
+**Credit:** how Classroom's data calls work was figured out by [Felix3322](https://github.com/Felix3322) in [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI), a Python library that writes down each call, its arguments and what every part of the answer means. ClassDash's version is built on that work, and wouldn't exist without it. How the calls work, what's checked, and where push could come in: [Google Classroom's data calls](../classroom-data-calls.md).
 
 ## The official Classroom API
 

@@ -1,0 +1,119 @@
+# Google Classroom's data calls
+
+The Classroom website doesn't build its pages from Google's official [Classroom API](https://developers.google.com/workspace/classroom). It asks Google for your classes, classwork and submissions with calls of its own, through a private endpoint called `batchexecute`. ClassDash makes the same calls from its signed-in Classroom tab to read your classwork. This page is for contributors, and for anyone curious about how that works.
+
+> [!WARNING]
+> These calls aren't documented, and Google doesn't promise to keep them. They can change whenever Google ships a new version of the Classroom website, with no notice. ClassDash checks every answer and falls back to reading the page when one looks different (see [When it breaks](#when-it-breaks)).
+
+ClassDash isn't affiliated with Google. It only ever reads: the same endpoint can turn work in, unsubmit it or post comments, and ClassDash never sends any of those calls.
+
+## Where this comes from
+
+All of this was figured out by [Felix3322](https://github.com/Felix3322) in **[GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI)**, a Python library for running Classroom from code, mostly from the teacher's side. Its protocol notes, [`docs/private-classroom-protocol.md`](https://github.com/Felix3322/GoogleClassroomAPI/blob/main/docs/private-classroom-protocol.md), write down each call's id, its arguments and what every slot of the answer means, with a test record for each one. ClassDash's reader is built on those notes, and wouldn't exist without them.
+
+If you're changing how ClassDash uses these calls, read that file first: it covers far more than ClassDash uses, including paging, refusals and which calls only teachers can make. ClassDash's own code is [`16-classroom-calls.js`](../src/services/classroom/16-classroom-calls.js).
+
+### How it differs from the official API
+
+| | Official Classroom API | The website's data calls |
+|---|---|---|
+| Documented | Yes | No |
+| Your school has to allow it | Yes, and locked-down schools don't | No: it's your own signed-in browser |
+| Needs a Google Cloud project and app review | Yes | No |
+| Can change without notice | No | Yes |
+
+The official API is covered on the [Google Classroom](services/google-classroom.md#the-official-classroom-api) page.
+
+## How ClassDash uses them
+
+ClassDash first loads Classroom's class list in its own browser, signed in to your school account, the same way it always has. From that tab, it reads every class's classwork in one go.
+
+### The request
+
+Every call is a `POST` to:
+
+```
+https://classroom.google.com/u/<account>/_/ClassroomUi/data/batchexecute
+```
+
+- **The body** has `f.req`, the calls as JSON, and `at`, the page's session token.
+- **The address** carries `rpcids` (the call ids), `f.sid` (the session id), `bl` (the website's version), `source-path`, `hl`, `soc-app`, `soc-platform`, `soc-device`, `_reqid` and `rt=c`.
+- **Where the values come from:** `at`, `f.sid` and `bl` are in the page's `WIZ_global_data`, as `SNlM0e`, `FdrFJe` and `cfb2h`. That's why the calls are made from a Classroom tab: the page has them, and the browser sends your sign-in cookies along.
+- **Several calls in one request:** each call in `f.req` gets a number (`"1"`, `"2"`, …), and each answer comes back with the same number. ClassDash asks for all of a class's submissions in one request this way.
+- **The answer** starts with `)]}'`, and each call's result is a line like `["wrb.fr", "<call id>", "<result as a JSON string>", …]`. A refused call has `null` where the result goes, with an error code a few slots later.
+
+### The calls ClassDash makes
+
+| Call | What it's for | Arguments |
+|---|---|---|
+| `pONvgf` | A class's published assignments (2), questions (5) and materials (7) | `[[pageSize, pageToken, 1, 0], readMasks, [[[2], [[courseId]], [2, 5, 7], [2]]]]` |
+| `Zj93ge` | Your own submission of one assignment or question | `[[100, null, 1, 0], submissionMask, [null, [[itemId, [courseId]]]], 0]` |
+
+- **Course ids:** the long number in a class's address. The `/c/<id>` part of a Classroom link is that number in base64.
+- **The masks** list which fields to send back. They're copied exactly as the website sends them; the server refuses some calls without them.
+- **Paging:** a list answer's second slot is `[false]` on the last page, or `[true, ["<token>"]]` when there's more.
+
+### What ClassDash reads from the answers
+
+Answers are arrays with no field names, so everything is read by position. Counting from 0:
+
+| Where | What it is |
+|---|---|
+| Listing row, slot 0 | The kind: 2 assignment, 5 question, 7 material |
+| The item, slot 0 | `[itemId, [courseId]]` |
+| The item, slot 1 | When it was posted, in milliseconds |
+| The item, slot 5 | The title |
+| The item, slot 27 | The instructions: `[0][6][1]` or `[0][3][1]` |
+| The coursework block, slots 0 and 2 | The due date in milliseconds, and whether it has a time |
+| Your submission, slot 5 | Its state: 4 assigned, 2 turned in, 3 returned, 5 unsubmitted |
+| Your submission, slot 8 | The grade you can see |
+
+- **The item:** for an assignment it's in slot 1 of the row; for a question, slot 3; for a material, slot 5. The coursework block follows it.
+- **Completed:** ClassDash calls an item completed when it's turned in, returned, or has a grade. A teacher can grade paper work you never turned in online; the state stays "assigned", but the Classwork page still calls it completed.
+
+### Checked against the page
+
+Before ClassDash used these calls, its reader was compared with the page reader on a real student account (2026-12-09, counts only). All 84 items the page reader had came back with the same ids, types, links, due dates and instructions. The calls also returned 29 older items the page had hidden behind **View more**.
+
+## When it breaks
+
+- **Every row is checked** for the shape it was seen with: a numeric id, a title, a posted time, and a due date that's a number or empty.
+- **A class whose answer doesn't fit** is read from its page instead, for that check only. The calls are tried again on the next one.
+- **If the calls fail for every class** (no session values on the page, or a refused call), every class is read from its page, the way ClassDash always worked.
+- **What isn't caught:** a field moving to a slot that has the same kind of value. Comparing the calls with the page now and then is how that would be found.
+
+If you see Classroom's dot go yellow while the website works fine, or items that look wrong, please [open an issue](https://github.com/vemboy200/ClassDash/issues/new/choose) with what you saw. Don't paste your assignments' titles or your classmates' names.
+
+## Not read through the calls yet
+
+- **Announcements:** the same `pONvgf` call with kind 3 instead of 2, 5 and 7. ClassDash still reads them from each class's page.
+- **Grades:** slot 8 of your submission holds the grade, and the coursework block holds the points it's out of. ClassDash still reads grades from each class's "View your work" page. Slot 8 has been seen filled in, but the whole grade hasn't been compared with the page yet.
+- **Teachers:** still read from each class's People page.
+- **The class list:** the website gets it with `gXtzob`, which worked in a test. ClassDash still reads the list from the home page, which also loads the session values.
+
+## Without a browser
+
+The calls only need two things: your sign-in cookies, and the session values from one page load. GoogleClassroomAPI makes them with plain HTTP and a cookie file, without a browser. So ClassDash could one day check Classroom without starting a browser at all, and only use it to sign in.
+
+What's in the way is keeping the sign-in alive. GoogleClassroomAPI found that cookies copied from an everyday Chrome stop working after about two hours, because Chrome ties a Google sign-in to the device. Cookies from a separate sign-in window lasted over 19 hours, and could be renewed. ClassDash's browser is a separate sign-in of its own, but nobody has tested how long its cookies last outside it.
+
+## Push: hearing about new work right away
+
+Today ClassDash checks Classroom every 10 minutes. The Classroom website gets live updates instead. While a class page is open, it keeps a channel open to Google's push service:
+
+| Address | What it does |
+|---|---|
+| `signaler-pa.clients6.google.com/punctual/v1/chooseServer` | Picks a server, once |
+| `signaler-pa.clients6.google.com/punctual/multi-watch/channel` | The channel itself: about 18 requests a minute while the page is open, no WebSockets |
+
+That's what was seen on 2026-12-09. Nothing more is known yet:
+
+- **What comes down the channel:** the new item itself, or only a "something changed" signal.
+- **What it watches:** one class, or all of them.
+- **Whether it works outside the browser,** with cookies alone.
+
+Even a bare "something changed" would be enough: ClassDash would start a normal check the moment one arrives. That would bring new assignments, due-date changes and announcements to the dashboard and your phone within seconds.
+
+**A good reference:** Home Assistant's community Nest integrations, the ones for Nest Protect and older Nest devices that Google's official Device Access API doesn't cover. They use a Google sign-in captured from a browser to reach Google's private Nest API and get live updates. How they keep that sign-in working for weeks, and how they listen for changes, is the closest existing example of what a Classroom push listener needs.
+
+Push isn't built yet. If you want to work on it, [open an issue](https://github.com/vemboy200/ClassDash/issues/new/choose) first so we can plan it together.
