@@ -95,7 +95,7 @@ If you see Classroom's dot go yellow while the website works fine, or items that
 
 The calls only need two things: your sign-in cookies, and the session values from one page load. GoogleClassroomAPI makes them with plain HTTP and a cookie file, without a browser. So ClassDash could one day check Classroom without starting a browser at all, and only use it to sign in.
 
-What's in the way is keeping the sign-in alive. GoogleClassroomAPI found that cookies copied from an everyday Chrome stop working after about two hours, because Chrome ties a Google sign-in to the device. Cookies from a separate sign-in window lasted over 19 hours, and could be renewed. ClassDash's browser is a separate sign-in of its own, but nobody has tested how long its cookies last outside it.
+What's in the way is keeping the sign-in alive. GoogleClassroomAPI found that cookies copied from an everyday Chrome stop working after about two hours, because Chrome ties a Google sign-in to the device. Cookies from a separate sign-in window lasted over 19 hours, and could be renewed. [Nest Legacy](https://github.com/tronikos/nest_legacy) found the same thing for Nest: it tells people to copy their sign-in from Firefox, because Chrome, Edge and other Chromium browsers bind Google's sign-in to the device ([Device Bound Session Credentials](https://developer.chrome.com/docs/web-platform/device-bound-session-credentials)), and copied cookies then stop working within a few hours. ClassDash's browser (Brave, or Chrome) is Chromium-based, so its cookies would probably have the same problem; GoogleClassroomAPI's sign-in window turns that binding off. Nobody has tested it for ClassDash yet.
 
 ## Push: hearing about new work right away
 
@@ -114,6 +114,6 @@ That's what was seen on 2026-12-09. Nothing more is known yet:
 
 Even a bare "something changed" would be enough: ClassDash would start a normal check the moment one arrives. That would bring new assignments, due-date changes and announcements to the dashboard and your phone within seconds.
 
-**A good reference:** Home Assistant's community Nest integrations, the ones for Nest Protect and older Nest devices that Google's official Device Access API doesn't cover. They use a Google sign-in captured from a browser to reach Google's private Nest API and get live updates. How they keep that sign-in working for weeks, and how they listen for changes, is the closest existing example of what a Classroom push listener needs.
+**A good reference:** [Nest Legacy](https://github.com/tronikos/nest_legacy) by [tronikos](https://github.com/tronikos), a Home Assistant custom integration for Nest devices that Google's official API doesn't cover, like Nest Protect. It uses the same unofficial APIs as the Nest app and website, with a Google sign-in copied from a browser, and gets live updates by keeping connections to Nest open. How it keeps that sign-in working (it saves the cookies Google rotates while it runs) and how it listens for changes is the closest existing example of what a Classroom push listener needs.
 
 Push isn't built yet. If you want to work on it, [open an issue](https://github.com/vemboy200/ClassDash/issues/new/choose) first so we can plan it together.
