@@ -44,7 +44,7 @@ Announcements, teachers and grades are still read from their pages.
 
 Neither way is official: Google doesn't document these calls. Both work whatever your school has locked down, with nothing for your school to approve, and see exactly what you see.
 
-**Credit:** how Classroom's data calls work was figured out by [Felix3322](https://github.com/Felix3322) in [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI) (MIT license), which writes down each call, its arguments and what every part of the answer means. ClassDash's version is built on that work, and wouldn't exist without it.
+**Credit:** how Classroom's data calls work was figured out by [Felix3322](https://github.com/Felix3322) in [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI), a Python library that writes down each call, its arguments and what every part of the answer means. ClassDash's version is built on that work, and wouldn't exist without it.
 
 ## The official Classroom API
 
@@ -88,7 +88,7 @@ What a first version would need:
 For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 - [`index.js`](../../src/services/classroom/index.js) is what ClassDash calls. Its `read()` lists the classes, then reads every class at the same time, each in its own tab, and reports each one as it finishes. One class failing is only that class failing: it keeps what it had.
-- [`16-classroom-calls.js`](../../src/services/classroom/16-classroom-calls.js) reads every class's Classwork through Classroom's own data calls (`batchexecute`: `pONvgf` for a class's items, `Zj93ge` for your own submission of each), from the class list's tab, and turns the answers into the same items the page reader makes. A class whose answer doesn't look as expected is left to the page reader. Built on [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI)'s notes on the protocol (MIT), credited in the file.
+- [`16-classroom-calls.js`](../../src/services/classroom/16-classroom-calls.js) reads every class's Classwork through Classroom's own data calls (`batchexecute`: `pONvgf` for a class's items, `Zj93ge` for your own submission of each), from the class list's tab, and turns the answers into the same items the page reader makes. A class whose answer doesn't look as expected is left to the page reader. Built on [GoogleClassroomAPI](https://github.com/Felix3322/GoogleClassroomAPI)'s notes on the protocol: read its `docs/private-classroom-protocol.md` before changing a call.
 - [`15-classroom.js`](../../src/services/classroom/15-classroom.js) reads each class's to-do list (`/w/<id>/t/all`) off the rendered page and, by opening each assignment in place, its instructions, plus the class list and teachers. Used for a class the data calls didn't work for. Classwork shows a class's newest 10 items and the rest behind **View more**, so it clicks that until it's gone.
 - [`12-feed.js`](../../src/services/classroom/12-feed.js) reads each class's announcements.
 - [`44-classroom-grades.js`](../../src/services/classroom/44-classroom-grades.js) reads each class's "View your work" page for grades, matched by the page's structure, not by Google's generated class names.

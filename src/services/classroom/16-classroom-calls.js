@@ -6,25 +6,14 @@
  * instructions, and no "View more" button hiding older work.
  *
  * CREDIT. How these calls work comes from Felix3322's GoogleClassroomAPI
- * (https://github.com/Felix3322/GoogleClassroomAPI, MIT license), which
- * worked out and wrote down the call ids, the arguments and what each slot
- * of the answers means (its docs/private-classroom-protocol.md). The field
- * masks below are copied from its web/classroom.py:
- *
- *   Copyright (c) 2026 Felix3322
- *   Permission is hereby granted, free of charge, to any person obtaining a
- *   copy of this software and associated documentation files (the
- *   "Software"), to deal in the Software without restriction, including
- *   without limitation the rights to use, copy, modify, merge, publish,
- *   distribute, sublicense, and/or sell copies of the Software, and to
- *   permit persons to whom the Software is furnished to do so, subject to
- *   the following conditions: The above copyright notice and this
- *   permission notice shall be included in all copies or substantial
- *   portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
- *   WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+ * (https://github.com/Felix3322/GoogleClassroomAPI), a Python library that
+ * worked out and wrote down the call ids, their arguments and what each slot
+ * of the answers means. Its docs/private-classroom-protocol.md is the
+ * reference to read before changing anything here; the field masks below
+ * are the values Classroom's web app sends, as recorded there.
  *
  * ONLY READS. The same endpoint can turn work in; nothing here ever asks it
- * to. Only three calls are used: pONvgf (a class's published items) and
+ * to. Only two calls are used: pONvgf (a class's published items) and
  * Zj93ge (your own submission of one item), both through batchexecute.
  *
  * NOT A DOCUMENTED API. Answers are arrays of numbered slots with no names,
@@ -37,7 +26,7 @@
  * state, plus the older work "View more" had hidden.
  */
 
-// Field masks, as Classroom's web app sends them (see the credit above).
+// Field masks, as Classroom's web app sends them (recorded by GoogleClassroomAPI, see above).
 const STREAM = [1, 1, 1, 1, 1, null, null, [1, 1, 1, null, 1, 1, 1], 1, 1, 1, 1, 1, 1, null, null, null, null,
   1, null, null, null, 1, [1], 1, [null, null, 1, 1, 1, null, 1]];
 const COURSEWORK = [1, 1, 1, 1, 1, 1, [1], 1, null, [1, 1], 1, 0, null, 0, [[1, 1, [], [null, 1]], 1, 1],
