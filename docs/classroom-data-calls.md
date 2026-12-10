@@ -21,6 +21,7 @@ If you're changing how ClassDash uses these calls, read that file first: it cove
 | Your school has to allow it | Yes, and locked-down schools don't | No: it's your own signed-in browser |
 | Needs a Google Cloud project and app review | Yes | No |
 | Can change without notice | No | Yes |
+| Best possible [communication class](services.md#communication-classes) | Cloud Push: Google sends changes through Pub/Sub, usually within a few minutes | Cloud Polling today; Cloud Push if the website's push channel works outside it (see [Push](#push-hearing-about-new-work-right-away)) |
 
 The official API is covered on the [Google Classroom](services/google-classroom.md#the-official-classroom-api) page.
 
@@ -111,6 +112,8 @@ That's what was seen on 2026-12-09. Nothing more is known yet:
 - **What comes down the channel:** the new item itself, or only a "something changed" signal.
 - **What it watches:** one class, or all of them.
 - **Whether it works outside the browser,** with cookies alone.
+
+The official Classroom API has push of its own: [push notifications](https://developers.google.com/workspace/classroom/guides/push-notifications) through Google Cloud Pub/Sub, for changes to a class's coursework and your submissions, usually within a few minutes. They carry only ids, so the app fetches the changes itself. They also need a Google Cloud project with billing, a registration renewed every week, and the official API itself, which locked-down schools block. Google's page doesn't say whether a student can sign up for them.
 
 Even a bare "something changed" would be enough: ClassDash would start a normal check the moment one arrives. That would bring new assignments, due-date changes and announcements to the dashboard and your phone within seconds.
 
