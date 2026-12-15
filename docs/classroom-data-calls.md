@@ -21,7 +21,7 @@ If you're changing how ClassDash uses these calls, read that file first: it cove
 | Your school has to allow it | Yes, and locked-down schools don't | No: it's your own signed-in browser |
 | Needs a Google Cloud project and app review | Yes | No |
 | Can change without notice | No | Yes |
-| Best possible [communication class](services.md#communication-classes) | Cloud Push: Google sends changes through Pub/Sub, usually within a few minutes | Cloud Polling today; Cloud Push if the website's push channel works outside it (see [Push](#push-hearing-about-new-work-right-away)) |
+| Best possible [communication class](services.md#communication-classes) | Cloud Push: Google sends changes through Pub/Sub, usually within a few minutes | Cloud Polling today; Cloud Push is possible, the website's push channel works outside it (see [Push](#push-hearing-about-new-work-right-away)) |
 
 The official API is covered on the [Google Classroom](services/google-classroom.md#the-official-classroom-api) page.
 
@@ -66,8 +66,10 @@ Answers are arrays with no field names, so everything is read by position. Count
 |---|---|
 | Listing row, slot 0 | The kind: 2 assignment, 5 question, 7 material |
 | The item, slot 0 | `[itemId, [courseId]]` |
-| The item, slot 1 | When it was posted, in milliseconds |
+| The item, slot 1 | When it was created, in milliseconds. For something drafted first, that's when the draft was started |
+| The item, slot 2 | When it was last changed |
 | The item, slot 5 | The title |
+| The item, slot 10 | When it was published |
 | The item, slot 27 | The instructions: `[0][6][1]` or `[0][3][1]` |
 | The coursework block, slots 0 and 2 | The due date in milliseconds, and whether it has a time |
 | Your submission, slot 5 | Its state: 4 assigned, 2 turned in, 3 returned, 5 unsubmitted |
@@ -103,27 +105,60 @@ If you see Classroom's dot go yellow while the website works fine, or items that
 
 The calls only need two things: your sign-in cookies, and the session values from one page load. GoogleClassroomAPI makes them with plain HTTP and a cookie file, without a browser. So ClassDash could one day check Classroom without starting a browser at all, and only use it to sign in.
 
-What's in the way is keeping the sign-in alive. GoogleClassroomAPI found that cookies copied from an everyday Chrome stop working after about two hours, because Chrome ties a Google sign-in to the device. Cookies from a separate sign-in window lasted over 19 hours, and could be renewed. [Nest Legacy](https://github.com/tronikos/nest_legacy) found the same thing for Nest: it tells people to copy their sign-in from Firefox, because Chrome, Edge and other Chromium browsers bind Google's sign-in to the device ([Device Bound Session Credentials](https://developer.chrome.com/docs/web-platform/device-bound-session-credentials)), and copied cookies then stop working within a few hours. ClassDash's browser (Brave, or Chrome) is Chromium-based, so its cookies would probably have the same problem; GoogleClassroomAPI's sign-in window turns that binding off. Nobody has tested it for ClassDash yet.
+What's in the way is keeping the sign-in alive. GoogleClassroomAPI found that cookies copied from an everyday Chrome stop working after about two hours, because Chrome ties a Google sign-in to the device. Cookies from a separate sign-in window lasted over 19 hours, and could be renewed. [Nest Legacy](https://github.com/tronikos/nest_legacy) found the same thing for Nest: it tells people to copy their sign-in from Firefox, because Chrome, Edge and other Chromium browsers bind Google's sign-in to the device ([Device Bound Session Credentials](https://developer.chrome.com/docs/web-platform/device-bound-session-credentials)), and copied cookies then stop working within a few hours. ClassDash's browser (Brave, or Chrome) is Chromium-based, so its cookies would probably have the same problem; GoogleClassroomAPI's sign-in window turns that binding off. In a test with cookies copied from ClassDash's browser (2026-12-11 and 12-14), Google's push service still accepted them after about 20 minutes most of the time, and refused them every time after about 40. Why they stop that soon isn't known; ClassDash's own checks were using the same sign-in meanwhile.
 
 ## Push: hearing about new work right away
 
-Today ClassDash checks Classroom every 10 minutes. The Classroom website gets live updates instead. While a class page is open, it keeps a channel open to Google's push service:
+Today ClassDash checks Classroom every 10 minutes. The Classroom website gets live updates instead: while a class page is open, it keeps a channel open to Google's push service. Push isn't built into ClassDash yet. What follows comes from a separate test script that listened to that channel on a real student account, on school days from 2026-12-10 to 12-14. It's a small sample, so treat it as what was seen, not as rules.
+
+### What it says
+
+**"Something changed in this class", and not what.** Classroom's own page seems to use it the same way: it hears that something changed, then gets the change with the data calls above. Every group of messages that came in was matched afterwards with the times on the items themselves:
+
+| What the teacher did | What came down the channel |
+|---|---|
+| Posted an announcement right away | One message, within about a second |
+| Wrote an announcement as a draft first | One the moment the draft was created, more while it was being worked on (dozens, for one post), and one when it was posted |
+| Edited an announcement already posted | One message |
+| Posted a material or an assignment | Messages when it was saved and when it was posted, each time two together (see below) |
+
+- **Drafts show too.** Twice, messages started more than 20 minutes before the post was published, to the second when its draft was created. They don't say what's in it, and the data calls only return published items, so a check at that point finds nothing new.
+- **No post text was seen.** An announcement's message has an encoded block of 53 bytes plus a multiple of 141, whatever the length of the post. What that multiple counts isn't known.
+- **Classwork sends a second message.** Next to the usual message, the assignment and the material each had a shorter one without the block. No announcement had that, so it may tell classwork from announcements. It's only been seen for one assignment and one material.
+
+### The channel
 
 | Address | What it does |
 |---|---|
-| `signaler-pa.clients6.google.com/punctual/v1/chooseServer` | Picks a server, once |
-| `signaler-pa.clients6.google.com/punctual/multi-watch/channel` | The channel itself: about 18 requests a minute while the page is open, no WebSockets |
+| `signaler-pa.clients6.google.com/punctual/v1/chooseServer` | Picks a server: its answer's first slot is the `gsessionid` for the rest |
+| `signaler-pa.clients6.google.com/punctual/multi-watch/channel` | The channel itself, one of Google's WebChannels (`VER=8`): a `POST` with the list of watches opens it and answers with a session id (`SID`), then long `GET`s (`RID=rpc`, `TYPE=xmlhttp`) receive the messages |
 
-That's what was seen on 2026-12-09. Nothing more is known yet:
+- **One channel covers every class.** The page sends numbered watches: one for you (`pu.<user id>`), one for every class you're in (`pc.<course id>`, hidden and archived ones too), and one more for the class that's open (`pm.`). Only watches of classes have had changes so far.
+- **Reading a message:** `[[[["4", …]]]]` is about watch number 4. It's the watch's number in your list, not a type of message.
+- **Signing in:** your Google cookies, plus an `Authorization` header made from them: `SAPISIDHASH <time>_<SHA-1 of "<time> <SAPISID cookie> https://classroom.google.com">`. It works from plain Node, without a browser.
+- **Routine messages** for many watches at once come about every 20 seconds and mean nothing changed.
+- **It has to be reopened.** About every 20 minutes the server sends `[[null,[1]]]`. After that the connection stays open but only `noop`s arrive, so a listener that doesn't open a new channel goes deaf without any error. A listener should also reopen when no real message has come for 90 seconds, without counting `noop`s.
+- **The copied sign-in runs out** well within an hour (see [Without a browser](#without-a-browser)), so a listener outside the browser needs a newer copy before then.
 
-- **What comes down the channel:** the new item itself, or only a "something changed" signal.
-- **What it watches:** one class, or all of them.
-- **Whether it works outside the browser,** with cookies alone.
+### What isn't known yet
+
+- **Whether grades and returned work** send anything. None was seen while listening.
+- **Whether an assignment's messages carry anything about the assignment itself.** Nothing readable was seen in the one that came in, but part of each message is encoded, and one isn't enough to say.
+- **How it does over weeks,** on other accounts and at other schools.
+
+### How ClassDash could use it
+
+"Something changed" is enough: ClassDash would check that class the moment a message arrives, with the same data calls, and have new work on the dashboard and your phone within seconds. Two things to plan for:
+
+- **Drafts send a lot of messages,** so they need grouping: check on the first one, then at most about once a minute while they keep coming.
+- **The regular checks stay,** for anything that happens while the channel is closed or the computer is asleep.
+
+### Google's official push
 
 The official Classroom API has push of its own: [push notifications](https://developers.google.com/workspace/classroom/guides/push-notifications) through Google Cloud Pub/Sub, for changes to a class's coursework and your submissions, usually within a few minutes. They carry only ids, so the app fetches the changes itself. They also need a Google Cloud project with billing, a registration renewed every week, and the official API itself, which locked-down schools block. Google's page doesn't say whether a student can sign up for them.
 
-Even a bare "something changed" would be enough: ClassDash would start a normal check the moment one arrives. That would bring new assignments, due-date changes and announcements to the dashboard and your phone within seconds.
+### Working on it
 
 **A good reference:** [Nest Legacy](https://github.com/tronikos/nest_legacy) by [tronikos](https://github.com/tronikos), a Home Assistant custom integration for Nest devices that Google's official API doesn't cover, like Nest Protect. It uses the same unofficial APIs as the Nest app and website, with a Google sign-in copied from a browser, and gets live updates by keeping connections to Nest open. How it keeps that sign-in working (it saves the cookies Google rotates while it runs) and how it listens for changes is the closest existing example of what a Classroom push listener needs.
 
-Push isn't built yet. If you want to work on it, [open an issue](https://github.com/vemboy200/ClassDash/issues/new/choose) first so we can plan it together.
+If you want to work on push, [open an issue](https://github.com/vemboy200/ClassDash/issues/new/choose) first so we can plan it together.
