@@ -56,6 +56,8 @@ const PAGE_SIZE = 100, MAX_PAGES = 10;
 // Announcements: the newest 100 of a class, one page. The Stream page showed
 // about ten; older ones are kept in memory once seen.
 const POSTS_PAGE_SIZE = 100;
+// Enough to notice something new in a skipped class: both lists come newest first.
+const NEWEST_PAGE_SIZE = 20;
 const INSTRUCTIONS_LENGTH = 4000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -66,9 +68,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * class. With `posts`, also its newest announcements, the attachments of
  * those whose attachments aren't known yet (`posts.known`: item id → how
  * many it had), and at the end the names of everyone who posted them.
+ * With `newestOnly`, just the first page of both lists, in one request.
  * Returns raw answers; nothing is interpreted in the page.
  */
-async function fetchInPage({ courses, account, masks, pageSize, maxPages, posts }) {
+async function fetchInPage({ courses, account, masks, pageSize, maxPages, posts, newestOnly }) {
   const W = window.WIZ_global_data || {};
   if (!W.SNlM0e || !W.FdrFJe || !W.cfb2h) return { error: 'no session tokens on the page' };
   const batch = async (calls) => {
@@ -100,6 +103,16 @@ async function fetchInPage({ courses, account, masks, pageSize, maxPages, posts 
   };
   const results = {};
   for (const course of courses) {
+    if (newestOnly) {
+      try {
+        const answers = await batch([[2, 5, 7], [3]].map(kinds =>
+          ['pONvgf', [[pageSize, null, 1, 0], masks.read, [[[2], [[Number(course)]], kinds, [2]]]]]));
+        results[course] = { rows: answers.flatMap(a => a[2] || []) };
+      } catch (e) {
+        results[course] = { error: e.message };
+      }
+      continue;
+    }
     try {
       const rows = [];
       let token = null;
@@ -348,7 +361,34 @@ async function readClassroom(page, classes, { account = 0, authuser, now = new D
   return { classwork, announcements };
 }
 
+/**
+ * What each class has published, without reading it: class id → [{ id, at }],
+ * ids as the items and posts of readClassroom have them. For classes that are
+ * skipped as stale, to notice one that's active again (22-class-activity.js).
+ * A class whose answer doesn't look right is left out.
+ */
+async function publishedIn(page, classes, { account = 0 } = {}) {
+  const wanted = classes.map(c => ({ cls: c, course: courseNumber(c.id) })).filter(x => x.course);
+  const out = new Map();
+  if (!wanted.length) return out;
+  const reply = await page.evaluate(fetchInPage, {
+    courses: wanted.map(x => x.course), account, masks: { read: READ_MASKS }, pageSize: NEWEST_PAGE_SIZE, newestOnly: true,
+  });
+  if (reply.error) throw new Error(reply.error);
+  for (const { cls, course } of wanted) {
+    const { rows } = reply.results[course];
+    if (!rows || !rows.every(r => rowLooksRight(r) || postLooksRight(r))) continue;
+    out.set(cls.id, rows.map(r => {
+      const post = r[0] === 3;
+      const s = (post ? r[2] : r[PAYLOAD_SLOT[r[0]]])[0];
+      // Slot 10 is when it was published, slot 1 when its draft was started.
+      return { id: (post ? 'post-' : '') + s[0][0], at: s[10] != null ? s[10] : s[1] };
+    }));
+  }
+  return out;
+}
+
 module.exports = {
-  readClassroom, itemsFromAnswer, postsFromAnswer, attachmentOf, rowLooksRight, postLooksRight, courseNumber, fetchInPage,
+  readClassroom, publishedIn, itemsFromAnswer, postsFromAnswer, attachmentOf, rowLooksRight, postLooksRight, courseNumber, fetchInPage,
   READ_MASKS, SUBMISSION_MASK, ATTACHMENT_MASK, PERSON_MASK,
 };

@@ -58,7 +58,7 @@ async function read(bridge) {
   const calls = require('./16-classroom-calls.js');
   const { collectFeed } = require('./12-feed.js');
   const grades = require('./44-classroom-grades.js');
-  const { isClassStale } = require('../../22-class-activity.js');
+  const { isClassStale, wakeIfActive } = require('../../22-class-activity.js');
   const log = bridge.log || (() => {});
   const previous = bridge.previous || [];
   const nonEmpty = bridge.nonEmptyClasses || new Set();
@@ -105,6 +105,18 @@ async function read(bridge) {
     await probe.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
     multiplier = await cr.measureNetwork(probe);
     classes = await cr.resolveClasses(probe);
+    // A class skipped as stale comes back when it has something new.
+    try {
+      const stale = cr.classesFromMemory().filter(c => !cr.EXCLUSIONS.includes(c.name) && isClassStale(c.name));
+      const published = stale.length ? await calls.publishedIn(probe, stale, { account: cr.U }) : new Map();
+      const back = stale.filter(c => wakeIfActive(c.name, published.get(c.id) || []));
+      if (back.length) {
+        classes = [...classes, ...back];
+        log(`Active again, no longer skipped: ${back.map(c => c.name).join(', ')}`);
+      }
+    } catch (e) {
+      console.warn(`  couldn't look for news in the skipped classes (${e.message})`);
+    }
     // A renamed class had assignments under its old name.
     for (const [old, now] of cr.RENAMED) if (nonEmpty.has(old)) nonEmpty.add(now);
     // Still on the class list, signed in: every class's Classwork in one go.

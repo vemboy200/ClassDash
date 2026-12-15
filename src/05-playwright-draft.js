@@ -212,7 +212,7 @@ require('./27-diagnostics-forward.js').install();
 //   3. channel: 'chrome' — if neither of those exist.
 // Details, and why this matters at all, are in 20-browser.js.
 const { isInstalled: ownBrowserInstalled, BINARY: OWN_BROWSER, forgetOpenTabs } = require('./20-browser.js');
-const { recordActivity } = require('./22-class-activity.js');
+const { recordActivity, isNews, woken } = require('./22-class-activity.js');
 const { record: recordCheckStatus } = require('./25-check-status.js');
 const live = require('./28-live-state.js');
 const schoolCalendar = require('./33-school-calendar.js');
@@ -1619,7 +1619,7 @@ function newAnnouncementsOf(read, memory) {
     if (typeof x.sortTime === 'number') newest.set(x.class, Math.max(newest.get(x.class) || 0, x.sortTime));
   }
   const isHistory = x => typeof x.sortTime === 'number' && newest.has(x.class) && x.sortTime < newest.get(x.class) - NEWS_MARGIN_MS;
-  return read.filter(x => !seen.has(x.id) && !isHistory(x));
+  return read.filter(x => !seen.has(x.id) && !isHistory(x) && isNews(x));
 }
 
 /**
@@ -1978,7 +1978,8 @@ if (require.main !== module) return;
     ...CUSTOM.filter(c => !customInCheck(manual || isDigestTime).includes(c)).map(c => c.name),
   ];
 
-  const { fresh, merged: all } = diffWithPrevious(collected, [...broken, ...unread]);
+  const { fresh: unseen, merged: all } = diffWithPrevious(collected, [...broken, ...unread]);
+  const fresh = unseen.filter(isNews);
   const freshIds = new Set(fresh.map(x => x.id));
 
   const { burning, later, undated, deferred, overdue, gone, past } =
@@ -2183,7 +2184,7 @@ if (require.main !== module) return;
   classRenames.renameIn(memory, RENAMED);
   const previousClasses = new Set(memory.map(x => x.class));
   const newlyOpenedClasses = memory.length
-    ? [...new Set(all.map(x => x.class))].filter(c => !previousClasses.has(c))
+    ? [...new Set(all.map(x => x.class))].filter(c => !previousClasses.has(c) && !woken.has(c))
     : [];   // the very first run ever — everything's new there, and that's fine
 
   const notableNew = [...burning, ...later, ...undated]

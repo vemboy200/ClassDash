@@ -657,9 +657,8 @@ async function resolveClasses(page) {
   // to "not read this", not "this class doesn't exist". It gets filtered
   // out of the list below — so the class comes back the moment the
   // exclusion line is removed. Same reasoning applies to a stale class:
-  // it comes back on its own the moment it has real activity again,
-  // since classLastActivity() only ever looks forward from whatever it
-  // reads in memory.
+  // it comes back on its own when it posts something again, which
+  // index.js looks for on every check (wakeIfActive).
   // A class a teacher renamed keeps its id: everything saved under the old
   // name follows it (43-class-renames.js), before anything below or the
   // pass itself goes by name. EXCLUSIONS is this process's copy of the

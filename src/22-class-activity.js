@@ -107,8 +107,40 @@ function isClassStale(className) {
   const latest = classLastActivity(className);
   if (latest === null) return false;
 
-  const staleBefore = Date.now() - settings.staleMonths * 30 * 864e5;
-  return latest < staleBefore;
+  return latest < staleBefore(settings);
 }
 
-module.exports = { classLastActivity, isClassStale, recordActivity };
+/** Anything older than this counts as quiet. */
+function staleBefore(settings) {
+  return Date.now() - settings.staleMonths * 30 * 864e5;
+}
+
+// Classes brought back during this pass: name → the ids of what's news in
+// them. Everything else they hold was there all along (see isNews).
+const woken = new Map();
+// What was posted this close to the newest item is news along with it.
+const WAKE_NEWS_MS = 2 * 24 * 3600 * 1000;
+
+/**
+ * Brings a stale class back if it has posted something again. A skipped class
+ * is never read, so nothing could move its recorded activity: once skipped, it
+ * stayed skipped, and a teacher's new post there never showed up (seen
+ * 2026-12-14). `published` is what the class has now, [{ id, at }]. Returns
+ * whether it's back.
+ */
+function wakeIfActive(className, published) {
+  if (!isClassStale(className) || !published.length) return false;
+  const newest = Math.max(...published.map(x => x.at));
+  if (!(newest >= staleBefore(require('./19-settings.js').read()))) return false;
+  const since = Math.max(classLastActivity(className), newest - WAKE_NEWS_MS);
+  woken.set(className, new Set(published.filter(x => x.at > since).map(x => x.id)));
+  recordActivity([className], newest);
+  return true;
+}
+
+/** Whether an item not seen before is news: in a class just brought back, only what it posted lately is. */
+function isNews(item) {
+  return !woken.has(item.class) || woken.get(item.class).has(item.id);
+}
+
+module.exports = { classLastActivity, isClassStale, recordActivity, wakeIfActive, isNews, woken };
