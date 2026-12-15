@@ -1602,6 +1602,15 @@ function stampAnnouncementTimes(posts, now) {
 }
 
 /**
+ * What a phone's notification calls new classwork (18-language.js): a
+ * material is something to read, not an assignment, and a mix is neither.
+ */
+function newWorkWording(items) {
+  const materials = items.filter(x => /material/i.test(x.type || '')).length;
+  return materials === 0 ? 'pushNewWork' : materials === items.length ? 'pushNewMaterial' : 'pushNewItems';
+}
+
+/**
  * The announcements just read that are news: not seen before AND not older
  * than what memory already has from that class. Classroom's data calls
  * (16-classroom-calls.js) return a class's newest 100 announcements, where
@@ -1678,7 +1687,7 @@ function assignmentsForProgress(memory, readItems, reported, broken) {
 // word in this whole thing.
 module.exports = {
   parseDue, deadline, detectErrorPage, notify, diffWithPrevious, rememberCollection,
-  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress, newAnnouncementsOf,
+  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress, newAnnouncementsOf, newWorkWording,
   LOCK_FILE, PROFILE_DIR, killLeftoverBrowser,
   teacherNamesFromPeoplePage, classesNeedingTeacher, withKnownTeachers, saveClassroomTeachers, resolveClasses,
   flippedFromTurnedIn, looksMisread, keepTurnedIn, scrapeClassChecked, TURNED_IN_THRESHOLD, TURNED_IN_LOG,
@@ -2273,7 +2282,7 @@ if (require.main !== module) return;
     const oneClass = list => (new Set(list.map(x => x.class)).size === 1 && list[0].class) || '';
     let phoneTitle;
     if (newlyOpenedClasses.length) phoneTitle = t('pushNewCourse', newlyOpenedClasses.length);
-    else if (notableNew.length) phoneTitle = t('pushNewWork', notableNew.length, oneClass(notableNew));
+    else if (notableNew.length) phoneTitle = t(newWorkWording(notableNew), notableNew.length, oneClass(notableNew));
     else if (freshAnnouncements.length) phoneTitle = t('pushNewPost', freshAnnouncements.length, oneClass(freshAnnouncements));
     else phoneTitle = t('pushDueSoon', burning.length);
     const phone = { title: phoneTitle, subtitle: parts.length > 1 ? parts.join(', ') : '' };

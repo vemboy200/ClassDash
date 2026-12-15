@@ -861,6 +861,11 @@ const DICTIONARIES = {
     pushNewWork: (n, cls) => n === 1
       ? (cls ? `Новое задание: ${cls}` : 'Новое задание')
       : `${n} ${pluralizeRu(n, 'новое задание', 'новых задания', 'новых заданий')}${cls ? `: ${cls}` : ''}`,
+    pushNewMaterial: (n, cls) => n === 1
+      ? (cls ? `Новый материал: ${cls}` : 'Новый материал')
+      : `${n} ${pluralizeRu(n, 'новый материал', 'новых материала', 'новых материалов')}${cls ? `: ${cls}` : ''}`,
+    // Assignments and materials together, so never just one.
+    pushNewItems: (n, cls) => `${n} ${pluralizeRu(n, 'новое', 'новых', 'новых')}${cls ? `: ${cls}` : ''}`,
     pushNewPost: (n, cls) => n === 1
       ? (cls ? `Новое сообщение: ${cls}` : 'Новое сообщение')
       : `${n} ${pluralizeRu(n, 'новое сообщение', 'новых сообщения', 'новых сообщений')}${cls ? `: ${cls}` : ''}`,
@@ -1844,6 +1849,9 @@ const DICTIONARIES = {
     // A phone's notification (68-push.js): the app's name is already on it,
     // so the title says what happened instead of "School".
     pushNewWork: (n, cls) => (n === 1 ? 'New assignment' : `${n} new assignments`) + (cls ? ` from ${cls}` : ''),
+    pushNewMaterial: (n, cls) => (n === 1 ? 'New material' : `${n} new materials`) + (cls ? ` from ${cls}` : ''),
+    // Assignments and materials together, so never just one.
+    pushNewItems: (n, cls) => `${n} new items` + (cls ? ` from ${cls}` : ''),
     pushNewPost: (n, cls) => (n === 1 ? 'New post' : `${n} new posts`) + (cls ? ` from ${cls}` : ''),
     pushNewCourse: n => n === 1 ? 'New course' : `${n} new courses`,
     pushDueSoon: n => `${n} due soon`,
