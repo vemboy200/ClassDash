@@ -16,7 +16,6 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 - **Grade display switches:** Settings → Grades has new switches, on the computer and (separately) in the iPhone app's Settings → Grades. **Guess letter grades** (on) shows a letter like A* where the school only gives a percent. **Color letter grades** (off) gives each letter a color you pick, with A+ and A− sharing A's. **Big graphs on folded classes** (on) can be turned off to get the small graph beside the grade back. On the computer, **Hide the AI chat** takes the chat out of the Grades center.
 - **Q progress reports read right:** when a class's progress report ran onto a second page, the top of that page (the print date and your name) was read as more of the last assignment on the first page, so it showed up in that assignment's category and as an extra row under Category weights. And where Q prints a short title run together with its category, the title was read as part of the category. Both are read right now, and the next Q check replaces the wrong ones.
 
-- **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
 - **Faster on Windows:** almost every tap redraws the page in a helper process, and each one opened the saved keys first, which on Windows means starting PowerShell to decrypt them (most of a second each time). Drawing the page and checking whether Canvas has a token no longer open them; only what actually uses a key does.
 - **Announcements without class comments:** a Classroom announcement with comments under it showed them as part of its text ("1 class comment", who commented, what they said, "Add class comment…"), on the page and on the phone, and the AI scan read them too. The text now stops before the comments, and announcements saved with them are cleaned at the next check.
 - **Canvas token renews itself:** Canvas tokens now expire (after only 30 days at some schools). Turn on **Renew the token by itself** in Settings → Services → Canvas, and ClassDash makes a new token a few days before the old one runs out and deletes the old one, so you don't have to.
@@ -30,6 +29,10 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 - **iPhone: red X on sheets:** the X that closes or cancels a sheet (new reminder, instructions, photos) is now red instead of the accent colour.
 - **iPhone: Canvas links open in the Canvas app:** Open on a Canvas assignment now opens it in the Canvas Student app when it's installed, instead of Safari, like Classroom links already did. Without the app, it still opens in Safari.
 - **ClassDash Companion is on the App Store:** the iPhone app is now [on the App Store](https://apps.apple.com/app/id6840798140), free. TestFlight stays open for trying new versions early.
+
+## v3.1.1 (2026-12-14)
+
+- **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
 
 ## v3.1.0 (2026-12-04)
 
