@@ -722,11 +722,18 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     ...(withEdpuzzle ? [{ id: 'edpuzzle', name: 'Edpuzzle' }] : []),
     ...customs.map(c => ({ id: c.manifest.domain, name: c.name }))];
 
-  // The page's progress bar goes from "starting" to a real 0 of N (and N
-  // grows by Classroom's classes once they're listed). Canvas and Edpuzzle count as a step each, since
+  // The page's progress bar stays on "starting" (a total of 0) until
+  // Classroom has listed its classes, then goes to a real N of everything.
+  // Counting before that made it jump backwards: Canvas alone, done first,
+  // was 1 of 1, 100%, and with the classes added 2 of 8, 25% (seen
+  // 2026-12-14). Nothing waits for the list: what finishes meanwhile is
+  // counted once it's in. Canvas and Edpuzzle count as a step each, since
   // they take real time; the bar is honest about the work, not just about
   // how many classes there are.
-  live.setProgress(0, sources.length);
+  let allListed = !CLASSROOM_ENABLED;
+  const progressNow = () => (allListed ? { done: completed.length, total: sources.length } : { done: 0, total: 0 });
+  const showProgress = () => { const p = progressNow(); live.setProgress(p.done, p.total); };
+  showProgress();
 
   // Reported the moment a source finishes reading, without waiting for
   // the rest. Thanks to this, the summary page updates after EVERY
@@ -739,11 +746,11 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     console.log(`  done: ${result.cls.name} — ` +
                 `${Math.round((Date.now() - startTime) / 1000)}s, assignments ${result.items.length}`);
     completed.push(result);
-    live.setProgress(completed.length, sources.length);
+    showProgress();
     if (!onProgress) return;
     try {
       onProgress({
-        progress: { done: completed.length, total: sources.length },
+        progress: progressNow(),
         announcements: completed.flatMap(r => r.announcements || []),
         items: completed.flatMap(r => r.items),
         reading: completed.map(r => r.cls.name),
@@ -808,7 +815,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       const r = SERVICES.result(await CLASSROOM.read({
         ...CLASSROOM_BRIDGE, openPage: newPage, browserFailed: launchFailed, log: console.log,
         previous: previousItems, nonEmptyClasses,
-        started: classes => { sources.unshift(...classes); live.setProgress(completed.length, sources.length); },
+        started: classes => { sources.unshift(...classes); allListed = true; showProgress(); },
         done: part => reportProgress(asPart(part)),
       }));
       parts = r.sources;
@@ -817,6 +824,8 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       // whole, which leaves every class as it was.
       console.error(`  error on Classroom: ${e.message}`);
     }
+    // It failed before listing anything: the bar counts the rest.
+    if (!allListed) { allListed = true; showProgress(); }
     const cr = require('./services/classroom/15-classroom.js');
     if (cr.cookiesHaveExpired() || parts.some(p => /cookies expired/.test(p.error || ''))) COOKIES_EXPIRED = true;
     return parts.map(asPart);

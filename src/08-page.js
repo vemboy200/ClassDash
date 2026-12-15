@@ -3009,16 +3009,18 @@ function writePage(data, outputPath) {
   const progressBarFor = (progress) => {
   const progressPct = progress && progress.total
     ? Math.round(progress.done / progress.total * 100) : 0;
-  const progressLabel = progress
+  // No total yet: the classes are still being listed.
+  const progressStarting = !!progress && !progress.total;
+  const progressLabel = progressStarting ? t('progressStarting') : progress
     ? (progress.total && progress.done >= progress.total
         ? t('progressFinishing')
         : `${t('progressChecking')} ${progress.done} ${t('settingsOf')} ${progress.total}`)
     : '';
   const progressFinishing = !!(progress && progress.total && progress.done >= progress.total);
-  return `  <div class="check-progress${progressFinishing ? ' finishing' : ''}" id="check-progress" role="progressbar"
+  return `  <div class="check-progress${progressFinishing ? ' finishing' : ''}${progressStarting ? ' indeterminate' : ''}" id="check-progress" role="progressbar"
        aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPct}"${progress ? '' : ' hidden'}>
     <div class="check-progress-body">
-      <div class="check-progress-head"><span id="check-progress-label">${escapeHtml(progressLabel)}</span><span id="check-progress-pct">${progressPct}%</span></div>
+      <div class="check-progress-head"><span id="check-progress-label">${escapeHtml(progressLabel)}</span><span id="check-progress-pct">${progressStarting ? '' : `${progressPct}%`}</span></div>
       <div class="check-progress-track"><div class="check-progress-fill" id="check-progress-fill" style="width: ${progressPct}%"><span class="loading-icon check-progress-runner" aria-hidden="true"></span></div></div>
     </div>
   </div>`;
