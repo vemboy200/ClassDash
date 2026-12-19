@@ -394,6 +394,9 @@ ${main}
 
 ${footer()}
 
+<!-- Cloudflare Web Analytics for the website (not the app): counts page views
+     without cookies. Added by hand, since auto-install is off for clottie.com. -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "9f7ba8dd83614777824b70a85df74784"}'></script>
 </body>
 </html>
 `;
