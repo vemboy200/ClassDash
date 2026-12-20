@@ -1561,13 +1561,31 @@ ${c.categories.map(cat => `              <label class="gc-weight-row"><span>${es
           </details>
 `;
   };
+  // The class's scores on an assignment, where Canvas shares them (see
+  // canvasStats in 40-grades.js): a line from the class's low to its high,
+  // a tick at the mean and a square at the student's own score, like
+  // Canvas's own, with the numbers under it. Where Canvas sends quartiles,
+  // a box over the middle half of the class (Q1 to Q3) with a line at the
+  // median, like a box plot.
+  const at = (v, st) => st.max > st.min ? Math.max(0, Math.min(100, (v - st.min) / (st.max - st.min) * 100)) : 50;
+  const statsBar = a => {
+    const st = a.stats;
+    if (!st) return '';
+    const mine = typeof a.score === 'number' ? `<span class="gc-stats-you" style="left: ${at(a.score, st).toFixed(1)}%" title="${escapeHtml(t('gcStatsYou', num(a.score)))}"></span>` : '';
+    const label = t('gcStats', num(st.min), num(st.mean), num(st.max), typeof st.median === 'number' ? num(st.median) : null);
+    const quart = typeof st.lowerQ === 'number' && typeof st.upperQ === 'number';
+    const box = quart ? `<span class="gc-stats-box" style="left: ${at(st.lowerQ, st).toFixed(1)}%; width: ${(at(st.upperQ, st) - at(st.lowerQ, st)).toFixed(1)}%" title="${escapeHtml(t('gcStatsMiddle', num(st.lowerQ), num(st.upperQ)))}"></span>` +
+      (typeof st.median === 'number' ? `<span class="gc-stats-median" style="left: ${at(st.median, st).toFixed(1)}%"></span>` : '') : '';
+    const full = quart ? `${label}. ${t('gcStatsMiddle', num(st.lowerQ), num(st.upperQ))}` : label;
+    return `<div class="gc-stats" role="img" aria-label="${escapeHtml(full)}"><div class="gc-stats-line">${box}<span class="gc-stats-mean" style="left: ${at(st.mean, st).toFixed(1)}%"></span>${mine}</div><div class="gc-stats-text">${escapeHtml(label)}</div></div>`;
+  };
   // One table of assignments: a class's own, or another place's under it.
   const workTable = list => `          <div class="gc-table-wrap"><table class="gc-table">
             <thead><tr><th>${escapeHtml(t('gcDue'))}</th><th>${escapeHtml(t('gcAssignment'))}</th><th class="gc-score">${escapeHtml(t('gcScore'))}</th><th class="gc-pct">%</th></tr></thead>
             <tbody>
 ${list.map(a => `              <tr class="${a.missing ? 'gc-missing' : ''}">
                 <td class="gc-date">${escapeHtml(day(a.due))}</td>
-                <td>${a.link ? `<a href="${escapeHtml(a.link)}" target="_blank" rel="noopener">${escapeHtml(a.title || '')}</a>` : escapeHtml(a.title || '')}${a.missing ? ` <span class="gc-flag">${escapeHtml(t('gcMissing'))}</span>` : ''}${a.late ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcLate'))}</span>` : ''}${a.dropped ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcDropped'))}</span>` : ''}${a.extraCredit ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcExtraCredit'))}</span>` : ''}${a.category ? `<div class="gc-cat">${escapeHtml(a.category)}</div>` : ''}${a.comment ? `<div class="gc-comment">${escapeHtml(a.comment)}</div>` : ''}</td>
+                <td>${a.link ? `<a href="${escapeHtml(a.link)}" target="_blank" rel="noopener">${escapeHtml(a.title || '')}</a>` : escapeHtml(a.title || '')}${a.missing ? ` <span class="gc-flag">${escapeHtml(t('gcMissing'))}</span>` : ''}${a.late ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcLate'))}</span>` : ''}${a.dropped ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcDropped'))}</span>` : ''}${a.extraCredit ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcExtraCredit'))}</span>` : ''}${a.category ? `<div class="gc-cat">${escapeHtml(a.category)}</div>` : ''}${a.comment ? `<div class="gc-comment">${escapeHtml(a.comment)}</div>` : ''}${statsBar(a)}</td>
                 <td class="gc-score">${score(a)}</td>
                 <td class="gc-pct">${a.percent !== null ? escapeHtml(num(a.percent)) + '%' : ''}</td>
               </tr>`).join('\n')}
@@ -4288,6 +4306,15 @@ ${cardHtml[id]}
   .gc-missing .gc-flag { color: var(--hot); }
   .gc-late { color: var(--dim); }
   .gc-comment { color: var(--dim); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+  /* The class's low/mean/high: square ends and a square dot, no curves. */
+  .gc-stats { margin-top: 6px; max-width: 260px; }
+  .gc-stats-line { position: relative; height: 10px; margin: 0 4px; border-left: 2px solid var(--dim); border-right: 2px solid var(--dim); }
+  .gc-stats-line::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--dim); }
+  .gc-stats-mean { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--dim); }
+  .gc-stats-box { position: absolute; top: 1px; height: 8px; box-sizing: border-box; border: 2px solid var(--dim); background: var(--card); }
+  .gc-stats-median { position: absolute; top: 1px; width: 2px; height: 8px; margin-left: -1px; background: var(--text); }
+  .gc-stats-you { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; background: var(--tip); }
+  .gc-stats-text { color: var(--dim); font-size: 11px; margin-top: 2px; }
   .gc-ai { position: sticky; top: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 100px); box-sizing: border-box; }
   body.gc-no-ai .gc-ai { display: none; }
   .gc-ai h2 { margin: 0; }

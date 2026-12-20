@@ -455,9 +455,13 @@ async function readCanvas(ask) {
   for (const course of active) {
     // include[]=submission — to know whether it's already turned in.
     // No reason to show turned-in work as due soon.
+    // include[]=score_statistics — the class's low, mean and high on each
+    // graded assignment, for the Grades center. Canvas only sends it to a
+    // student when the teacher hasn't turned it off and at least 5
+    // students are graded; otherwise the field just isn't there.
     const assignments = await ask(
       `/api/v1/courses/${course.id}/assignments` +
-      '?include[]=submission&per_page=100&order_by=due_at');
+      '?include[]=submission&include[]=score_statistics&per_page=100&order_by=due_at');
     try { gradebook[course.name] = assignments.map(a => require('../q/40-grades.js').canvasAssignment(a)); } catch { /* the grades center just won't have this course's work */ }
     // The course's assignment groups (Tests, Homework…) with their weights
     // and drop rules, so ClassDash can estimate a grade the teacher hides.

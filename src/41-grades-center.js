@@ -134,7 +134,8 @@ function gradesText(classes) {
         : a.scoreText ? a.scoreText : `not graded${a.possible !== null ? `, out of ${a.possible}` : ''}`;
       const notes = `${typeof a.points === 'number' ? ` (Q counts it as ${a.points} points)` : ''}${a.extraCredit ? ' [extra credit]' : ''}${a.dropped ? ' [dropped by the teacher, doesn\'t count]' : a.omitted ? ' [doesn\'t count]' : ''}`;
       return `- ${a.due ? String(a.due).slice(0, 10) + ' ' : ''}${clip(a.title, 120)}${a.category ? ` [${clip(a.category, 40)}]` : ''}: ${score}${notes}${a.missing ? ' [MISSING]' : ''}${a.late ? ' [late]' : ''}` +
-        `${a.comment ? ` — teacher: "${clip(a.comment, 200)}"` : ''}`;
+        `${a.comment ? ` — teacher: "${clip(a.comment, 200)}"` : ''}` +
+        `${a.stats ? ` (whole class: low ${a.stats.min}, mean ${a.stats.mean}${typeof a.stats.median === 'number' ? `, median ${a.stats.median}` : ''}${typeof a.stats.lowerQ === 'number' ? `, middle half ${a.stats.lowerQ} to ${a.stats.upperQ}` : ''}, high ${a.stats.max})` : ''}`;
     });
     if (c.assignments.length > MAX_PER_CLASS) lines.push(`- (${c.assignments.length - MAX_PER_CLASS} older ones left out)`);
     const coming = (c.upcoming || []).map(u => `- ${u.due ? 'due ' + u.due.slice(0, 10) + ' ' : ''}${clip(u.title, 120)} (${u.platform})${u.overdue ? ' [OVERDUE]' : ''}`);

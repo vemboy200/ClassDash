@@ -551,7 +551,22 @@ function canvasAssignment(a) {
     link: a.html_url || null,
     group: a.assignment_group_id != null ? String(a.assignment_group_id) : null,
     omitted: !!a.omit_from_final_grade || a.grading_type === 'not_graded',
+    stats: canvasStats(a.score_statistics),
   };
+}
+
+/** The class's scores on one assignment, from Canvas's score_statistics:
+ *  low, mean and high always; the quartiles and median only where the
+ *  school's Canvas has them turned on. Only aggregates, never anyone's own
+ *  score. Null when Canvas didn't send them (the teacher hides them, or
+ *  fewer than 5 students are graded). */
+function canvasStats(s) {
+  if (!s || typeof s !== 'object') return null;
+  const n = x => typeof x === 'number' && isFinite(x) ? x : null;
+  const out = { min: n(s.min), max: n(s.max), mean: n(s.mean) };
+  if (out.min === null || out.max === null || out.mean === null) return null;
+  for (const [from, to] of [['lower_q', 'lowerQ'], ['median', 'median'], ['upper_q', 'upperQ']]) if (n(s[from]) !== null) out[to] = s[from];
+  return out;
 }
 
 /** A course's assignment groups, for estimating its grade: whether the

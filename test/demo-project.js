@@ -107,7 +107,7 @@ const gradeClass = (cls, grade, percent, assignments) => ({ class: cls, grade, p
 write('canvas-grades.json', {
   checkedAt: new Date(now - 3600000).toISOString(),
   classes: [
-    gradeClass('Biology', 'B+', 88.4, [graded('Cell membrane quiz', 17, 20), graded('Microscope lab', 45, 50), graded('Unit 2 test', 81, 100, { comment: 'Review the parts of the cell membrane.' })]),
+    gradeClass('Biology', 'B+', 88.4, [graded('Cell membrane quiz', 17, 20, { stats: { min: 9, max: 20, mean: 15.4 } }), graded('Microscope lab', 45, 50), graded('Unit 2 test', 81, 100, { comment: 'Review the parts of the cell membrane.', stats: { min: 42, max: 98, mean: 76.3, lowerQ: 68, median: 78, upperQ: 87 } })]),
     gradeClass('Algebra II', 'B-', 81.2, [graded('Problem Set 4.1', 18, 25, { late: true }), graded('Quiz 4.1-4.2', 15, 20), graded('Unit 3 test', 84, 100)]),
     gradeClass('World History', 'A-', 91.0, [graded('Chapter 11 reading quiz', 9, 10), graded('Map project', 47, 50)]),
     gradeClass('English 10', 'A', 94.6, [graded('Reading journal ch. 1-2', 20, 20), graded('Vocabulary quiz 7', 18, 20)]),

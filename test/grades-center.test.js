@@ -43,6 +43,10 @@ function open(proj, posted) {
   ok('Canvas: score, out of, percent, late and the link', c.score === 34 && c.possible === 40 && c.percent === 85 && c.late && !c.missing && c.link.endsWith('/a/5') && c.scoreText === null);
   ok('...excused and missing', grades.canvasAssignment({ id: 6, name: 'x', points_possible: 5, submission: { excused: true } }).scoreText === 'EX' &&
     grades.canvasAssignment({ id: 7, name: 'y', points_possible: 5, submission: { missing: true } }).missing);
+  const st = grades.canvasAssignment({ id: 8, points_possible: 115, submission: { score: 36 }, score_statistics: { min: 0, max: 115, mean: 68.6 } }).stats;
+  ok('...the class\'s low, mean and high when Canvas shares them', st && st.min === 0 && st.max === 115 && st.mean === 68.6 && !('median' in st), JSON.stringify(st));
+  ok('...quartiles and median when the school has them', JSON.stringify(grades.canvasAssignment({ id: 9, score_statistics: { min: 1, max: 9, mean: 5, lower_q: 3, median: 5.5, upper_q: 7 } }).stats) === JSON.stringify({ min: 1, max: 9, mean: 5, lowerQ: 3, median: 5.5, upperQ: 7 }));
+  ok('...none when the teacher hides them', grades.canvasAssignment({ id: 10 }).stats === null && grades.canvasAssignment({ id: 11, score_statistics: { min: 1 } }).stats === null);
 
   // ── estimating a grade from Canvas's categories ──
   const wt = grades.canvasWeighting({ apply_assignment_group_weights: true }, [
@@ -234,7 +238,8 @@ function open(proj, posted) {
   ok('Clear removes the saved chat', !fs.existsSync(center.CHAT_FILE));
   // ── a Canvas teacher who hides the overall grade ──
   fs.writeFileSync(path.join(proj, 'settings.json'), JSON.stringify(on));
-  grades.saveCanvasGrades([{ name: 'Made-up Canvas Art Per 4', enrollments: [{ type: 'student' }] }], { 'Made-up Canvas Art Per 4': work }, new Date(), { 'Made-up Canvas Art Per 4': wt });
+  const withStats = work.map((a, i) => i === 0 ? { ...a, stats: { min: 20, max: 50, mean: 35 } } : i === 1 ? { ...a, stats: { min: 0, max: 100, mean: 60, lowerQ: 40, median: 65, upperQ: 80 } } : a);
+  grades.saveCanvasGrades([{ name: 'Made-up Canvas Art Per 4', enrollments: [{ type: 'student' }] }], { 'Made-up Canvas Art Per 4': withStats }, new Date(), { 'Made-up Canvas Art Per 4': wt });
   const hiddenView = grades.gradesView().classes.find(x => x.source === 'canvas');
   ok('the estimate is in /api/grades, the grade itself still null', hiddenView.percent === null && hiddenView.grade === null && Math.abs(hiddenView.estimate.percent - 79.33) < 0.01, JSON.stringify(hiddenView));
   d = open(proj).document;
@@ -243,7 +248,16 @@ function open(proj, posted) {
   const artBlock = [...d.querySelectorAll('.gc-class')].find(x => /Canvas Art/.test(x.textContent));
   ok('the Grades center: the estimate, each category, and each assignment\'s category', /estimate: 79\.33% from Canvas's category weights/.test(artBlock.querySelector('.gc-estimate').textContent) &&
     /Made-up Homework \(40%\): 63\.33%/.test(artBlock.querySelector('.gc-categories').textContent) && /Made-up Final \(20%\): nothing graded yet/.test(artBlock.textContent) && /Made-up Tests/.test(artBlock.querySelector('.gc-cat').textContent));
+  const bars = artBlock.querySelectorAll('.gc-stats');
+  const you = bars[0] && bars[0].querySelector('.gc-stats-you');
+  ok('the class\'s low, mean and high under the assignments that have them, the mean halfway, the score marked', bars.length === 2 && !bars[0].querySelector('.gc-stats-box') &&
+    /low 20 · mean 35 · high 50/.test(bars[0].textContent) && bars[0].querySelector('.gc-stats-mean').getAttribute('style') === 'left: 50.0%' &&
+    (withStats[0].score === null ? !you : you && you.getAttribute('style') === `left: ${(Math.max(0, Math.min(100, (withStats[0].score - 20) / 30 * 100))).toFixed(1)}%`), bars[0] && bars[0].outerHTML);
+  const qbox = bars[1] && bars[1].querySelector('.gc-stats-box');
+  ok('...with quartiles: a box over the middle half and a line at the median', qbox && qbox.getAttribute('style') === 'left: 40.0%; width: 40.0%' &&
+    bars[1].querySelector('.gc-stats-median').getAttribute('style') === 'left: 65.0%' && /median 65/.test(bars[1].textContent) && /Middle half of the class: 40 to 80/.test(bars[1].getAttribute('aria-label')), bars[1] && bars[1].outerHTML);
   const aiText = center.gradesText(center.centerData());
+  ok('...and the AI reads them', /whole class: low 20, mean 35, high 50/.test(aiText) && /median 65, middle half 40 to 80, high 100/.test(aiText));
   ok('the AI reads the weights and the estimate', /Categories \(weighted\): Made-up Tests weight 60%: 45\/50 = 90%; Made-up Homework weight 40%: 19\/30 = 63\.33%, 1 lowest\/highest dropped/.test(aiText) &&
     /estimate of the grade from these: 79\.33%/.test(aiText) && /Made-up 10 \[Made-up Tests\]: 45\/50/.test(aiText), aiText);
   const shownCanvas = grades.gradesView().classes.find(x => x.source === 'canvas');
