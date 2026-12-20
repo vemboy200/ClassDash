@@ -749,7 +749,7 @@ function act(action, arg) {
   // below says which settings took, by name, which is all a log needs.
   // The Q password (saveGradesPassword) never is either, obviously.
   // Nor a question to the Grades center's AI or the workspace's.
-  logAction(action === 'config' || action === 'saveGradesPassword' || action === 'gradesAsk' || action === 'workspaceAsk' ? `${action} (payload not logged)` : `${action} ${arg}`);
+  logAction(action === 'config' || action === 'saveGradesPassword' || action === 'gradesAsk' || action === 'gradeGame' || action === 'workspaceAsk' ? `${action} (payload not logged)` : `${action} ${arg}`);
   switch (action) {
     // TEST BEFORE SAVING (Home Assistant's test-before-configure rule): a
     // save that changes a service's own settings (Canvas's address or token)
@@ -979,6 +979,28 @@ function act(action, arg) {
         logAction(result.ok ? `  grades question answered${result.savedWeights ? ', category weights saved' : ''}` : `  grades question not answered: ${result.why}${result.detail ? ' (' + result.detail + ')' : ''}`);
         const { t } = require('./18-language.js');
         return result.ok ? { ...result, action } : { ...result, action, why: t('gcWhy_' + result.why) + (result.detail ? ' ' + result.detail : '') };
+      });
+    }
+    // Guess my grade (70-grade-game.js): a move, as base64url JSON {key,
+    // ask/value | ai | guess | give}. Answers in words for the page; a
+    // reveal redraws, so the grade shows everywhere. Logs only the kind.
+    case 'gradeGame': {
+      let move;
+      try {
+        move = JSON.parse(Buffer.from(String(arg).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+      } catch (e) {
+        return { ok: false, action, why: 'could not parse: ' + e.message };
+      }
+      const game = require('./70-grade-game.js');
+      return game.play(move).then(r => {
+        const { t, locale } = require('./18-language.js');
+        const num = n => Number(n).toLocaleString(locale(), { maximumFractionDigits: 2 });
+        logAction(r.ok ? `  grade game: ${r.answer ? 'question answered' : 'grade shown'}` : `  grade game: ${r.why}`);
+        if (!r.ok) return { ...r, action, why: t('ggWhy_' + r.why) + (r.detail ? ' ' + r.detail : '') };
+        if (r.answer) return { ...r, action, line: game.questionText(r.questions[r.questions.length - 1], t, num) };
+        redraw();
+        const q = t('ggQuestions', r.questions);
+        return { ok: true, action, score: r.score, percent: r.percent, scoreText: num(r.score), percentText: num(r.percent) + '%', text: r.skipped ? t('ggShown', num(r.percent)) : t('ggResult', num(r.percent), num(r.guess), r.off, q) };
       });
     }
     case 'gradesChatClear': {

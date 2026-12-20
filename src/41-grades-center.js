@@ -119,7 +119,7 @@ const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); 
 function gradesText(classes) {
   return classes.map(c => {
     const head = `${c.class}${c.period ? ` (period ${c.period})` : ''}, from ${{ q: 'Q', canvas: 'Canvas', classroom: 'Google Classroom' }[c.source]}${c.superseded ? ' (not the grade this class goes by, Q\'s or Canvas\'s is; listed for its assignments)' : ''}: current grade ` +
-      `${c.grade || c.percent !== null ? `${c.grade || ''}${c.percent !== null ? ` ${c.percent}%` : ''}`.trim() : 'not shown'}` +
+      `${c.guessing ? 'hidden while the student guesses a new grade in it' : c.grade || c.percent !== null ? `${c.grade || ''}${c.percent !== null ? ` ${c.percent}%` : ''}`.trim() : 'not shown'}` +
       `${c.term ? ` (${c.term})` : ''}. Totals over graded work: ${c.totals.earned}/${c.totals.possible} points` +
       `${c.totals.percent !== null ? ` = ${c.totals.percent}%` : ''} across ${c.totals.graded} graded, ${c.totals.missing} missing.` +
       (c.estimate ? `\nCategories (${c.estimate.weighted ? 'weighted' : 'not weighted, every point counts the same'}): ` +
@@ -130,7 +130,7 @@ function gradesText(classes) {
         c.categories.map(cat => `${cat} ${c.typedWeights && typeof c.typedWeights[cat] === 'number' ? c.typedWeights[cat] + '%' : '(no weight yet)'}`).join('; ') + '.' : '') +
       (c.report ? `\nQ's progress report for ${c.report.term} (${c.report.from} to ${c.report.to}): ${c.report.grade || ''} ${c.report.percent !== null ? c.report.percent + '%' : ''}, ${c.report.earned}/${c.report.possible} points as Q counts them.` : '');
     const lines = c.assignments.slice(0, MAX_PER_CLASS).map(a => {
-      const score = a.excused ? 'excused' : a.score !== null ? `${a.score}${a.possible !== null ? `/${a.possible}` : ''}${a.percent !== null ? ` (${a.percent}%)` : ''}`
+      const score = a.guessing ? 'hidden: the student is playing a game guessing this score, so don\'t try to work it out or hint at it' : a.excused ? 'excused' : a.score !== null ? `${a.score}${a.possible !== null ? `/${a.possible}` : ''}${a.percent !== null ? ` (${a.percent}%)` : ''}`
         : a.scoreText ? a.scoreText : `not graded${a.possible !== null ? `, out of ${a.possible}` : ''}`;
       const notes = `${typeof a.points === 'number' ? ` (Q counts it as ${a.points} points)` : ''}${a.extraCredit ? ' [extra credit]' : ''}${a.dropped ? ' [dropped by the teacher, doesn\'t count]' : a.omitted ? ' [doesn\'t count]' : ''}`;
       return `- ${a.due ? String(a.due).slice(0, 10) + ' ' : ''}${clip(a.title, 120)}${a.category ? ` [${clip(a.category, 40)}]` : ''}: ${score}${notes}${a.missing ? ' [MISSING]' : ''}${a.late ? ' [late]' : ''}` +

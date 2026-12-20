@@ -721,7 +721,16 @@ function canvasPeriodLookup(map, links) {
 /** The name a class has in Q (or Canvas): what weights are saved under. */
 const qName = c => c.sourceClass || c.class;
 
-function gradesView(s = settings(), { assignments = false } = {}) {
+function gradesView(s = settings(), { assignments = false, raw = false } = {}) {
+  const view = gradesViewAll(s);
+  // Guess my grade (70-grade-game.js) hides new grades until they're
+  // guessed: everything reads the hidden version but the grade history.
+  if (!raw) view.classes = require('../../70-grade-game.js').apply(view.classes, s);
+  if (!assignments) view.classes = view.classes.map(({ assignments: _a, categories: _c, report: _r, ...c }) => c);
+  return view;
+}
+function gradesViewAll(s) {
+  const assignments = true;
   const saved = readGrades();
   const on = s.gradesProvider === 'q';
   const canvasOn = require('../../19-settings.js').canvasPlan(s).enabled;

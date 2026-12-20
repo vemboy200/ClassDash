@@ -1,0 +1,269 @@
+/**
+ * Guess my grade (Settings → Grades, off by default): a new grade on a big
+ * assignment (a name or category with one of the words in gradeGameWords:
+ * final, exam, midterm, test) is kept hidden until the student guesses it.
+ * Like the "guessing my midterm grade" videos: they ask yes/no questions
+ * about the percent ("is it above 70?", or the age jokes, "can I drink at
+ * this age?" meaning 21 or more, or as a temperature in °F, "would I need
+ * a jacket?"), then guess the number, then see it.
+ *
+ * ── What's new ──
+ *
+ * grade-game.json keeps every graded assignment it has seen (known), the
+ * ones being guessed (pending, with the questions asked so far) and the
+ * last guesses (done). The first time with the switch on, everything
+ * already graded is known, so only grades from then on are hidden. Off
+ * removes the file: everything shows, and switching it back on starts over.
+ * Known keys are never pruned, so a check that read nothing (Canvas down)
+ * can't make every old grade "new" the next time.
+ *
+ * ── What's hidden ──
+ *
+ * apply() runs inside gradesView (40-grades.js), so everything that shows
+ * grades gets the hidden version: the page, the AI sidebar, the workspace
+ * AI and MCP tools, and the API (the iPhone, Home Assistant). A guessed
+ * assignment has no score, percent or teacher comment (the comment could
+ * give it away); the class's statistics stay, as a hint, like the videos'
+ * grade card. Its class has no grade or estimate either, since a changed
+ * class grade gives the score away; and any class shown under the same
+ * name (a linked Q class) is hidden with it. Only the grade history reads
+ * the real ones (gradesView's raw), so the graph is right once it's shown.
+ *
+ * ── The answers ──
+ *
+ * Always worked out here from the real percent, never sent to the page
+ * before the reveal. An AI (gradeGameAi, off by default) can answer a typed
+ * question, but only its first YES/NO/UNSURE word comes back: whatever else
+ * it writes, the score can't leak through it.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { PROJECT_ROOT } = require('./00-project-root.js');
+
+const FILE = path.join(PROJECT_ROOT, 'grade-game.json');
+const MAX_KNOWN = 5000;
+const MAX_DONE = 200;
+const MAX_QUESTIONS = 60;
+const MAX_TYPED = 300;
+const DEFAULT_WORDS = 'final, exam, midterm, test';
+
+// The age jokes, as percents: the same thresholds the videos go by.
+const PRESETS = {
+  vote: { min: 18 },
+  drink: { min: 21 },
+  seventies: { min: 70, below: 80 },
+  retired: { min: 65 },
+  dead: { min: 80 },
+  // The percent as a temperature in °F, and what you'd wear in it.
+  shorts: { min: 75 },
+  jacket: { below: 60 },
+  coat: { below: 40 },
+  freeze: { max: 32 },
+};
+const AGES = ['vote', 'drink', 'seventies', 'retired', 'dead'];
+const TEMPS = ['shorts', 'jacket', 'coat', 'freeze'];
+
+const keyOf = (c, a) => crypto.createHash('sha1')
+  .update(`${c.source}|${c.sourceClass || c.class}|${a.id || `${a.title || ''}|${a.due || ''}`}`).digest('hex').slice(0, 16);
+const graded = a => typeof a.percent === 'number' && isFinite(a.percent) && !a.excused;
+
+/** The words, from the setting: split on commas, lower case. None means
+ *  every new grade is guessed. */
+function wordsOf(s) {
+  const raw = typeof s.gradeGameWords === 'string' ? s.gradeGameWords : DEFAULT_WORDS;
+  return raw.split(',').map(w => w.trim().toLowerCase()).filter(Boolean);
+}
+// A word at the start of a word, so "test" finds "Tests" and "Unit test"
+// but not "latest", and "final" finds "Finals".
+const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function matches(a, words) {
+  if (!words.length) return true;
+  const text = `${a.title || ''} ${a.category || ''}`;
+  return words.some(w => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(w)}`, 'iu').test(text));
+}
+
+function read() {
+  try {
+    const x = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    return { known: Array.isArray(x.known) ? x.known : [], pending: x.pending && typeof x.pending === 'object' ? x.pending : {}, done: x.done && typeof x.done === 'object' ? x.done : {} };
+  } catch { return null; }
+}
+function write(state) {
+  const known = state.known.slice(-MAX_KNOWN);
+  const done = Object.fromEntries(Object.entries(state.done).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at))).slice(-MAX_DONE));
+  const tmp = `${FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ known, pending: state.pending, done }, null, 2));
+  fs.renameSync(tmp, FILE);
+}
+
+/**
+ * Brings grade-game.json up to date with the classes (gradesView's, with
+ * assignments): new grades on matching work become pending, ones that
+ * aren't graded any more stop being. Returns the state, or null while off.
+ */
+function sync(classes, s) {
+  if (!s.gradeGame) {
+    try { fs.unlinkSync(FILE); } catch { /* none */ }
+    return null;
+  }
+  let state = read();
+  const first = !state;
+  if (first) state = { known: [], pending: {}, done: {} };
+  const known = new Set(state.known);
+  const words = wordsOf(s);
+  const now = new Date().toISOString();
+  const seen = new Set();
+  let changed = first;
+  for (const c of classes) {
+    for (const a of c.assignments || []) {
+      if (!graded(a)) continue;
+      const key = keyOf(c, a);
+      seen.add(key);
+      if (known.has(key)) continue;
+      known.add(key);
+      state.known.push(key);
+      changed = true;
+      if (!first && !state.done[key] && matches(a, words)) state.pending[key] = { at: now, questions: [] };
+    }
+  }
+  // Ungraded again, or gone: nothing to guess.
+  for (const key of Object.keys(state.pending)) if (!seen.has(key)) { delete state.pending[key]; changed = true; }
+  if (changed) {
+    try { write(state); } catch { /* shown hidden next time */ }
+  }
+  return state;
+}
+
+/**
+ * gradesView's classes (with every assignment) as they're shown: synced
+ * first, then the guessed assignments and their classes' grades hidden.
+ * Each guessed assignment carries guessing (its key and the questions so
+ * far); a guessed one carries guessed (the guess and how far off it was).
+ */
+function apply(classes, s) {
+  const state = sync(classes, s);
+  if (!state) return classes;
+  const hiddenNames = new Set();
+  for (const c of classes) for (const a of c.assignments || []) if (graded(a) && state.pending[keyOf(c, a)]) hiddenNames.add(c.class);
+  return classes.map(c => {
+    const assignments = (c.assignments || []).map(a => {
+      if (!graded(a)) return a;
+      const key = keyOf(c, a);
+      const p = state.pending[key];
+      if (p) return { ...a, score: null, percent: null, points: null, scoreText: null, comment: null, guessing: { key, questions: p.questions || [] } };
+      const d = state.done[key];
+      return d ? { ...a, guessed: { guess: d.guess, off: d.off, questions: d.questions, skipped: !!d.skipped } } : a;
+    });
+    if (!hiddenNames.has(c.class)) return { ...c, assignments };
+    return { ...c, assignments, grade: null, percent: null, estimate: null, report: null, guessing: true };
+  });
+}
+
+/** The real assignment behind a key, from the unhidden grades. */
+function find(key) {
+  const view = require('./services/q/40-grades.js').gradesView(undefined, { assignments: true, raw: true });
+  for (const c of view.classes) for (const a of c.assignments || []) if (graded(a) && keyOf(c, a) === key) return { c, a };
+  return null;
+}
+
+/** A yes/no question's answer from the percent: above, below, or one of
+ *  the presets (the mean: above the class's, where Canvas shares it). */
+function answer(a, ask, value) {
+  const p = a.percent;
+  if (ask === 'above' || ask === 'below') {
+    const n = Number(value);
+    if (value === '' || value === null || !isFinite(n)) return null;
+    return (ask === 'above' ? p > n : p < n) ? 'yes' : 'no';
+  }
+  if (ask === 'mean') {
+    if (!a.stats || !a.possible) return null;
+    return a.score > a.stats.mean ? 'yes' : 'no';
+  }
+  const preset = PRESETS[ask];
+  if (!preset) return null;
+  return (preset.min === undefined || p >= preset.min) && (preset.below === undefined || p < preset.below) && (preset.max === undefined || p <= preset.max) ? 'yes' : 'no';
+}
+
+const AI_SYSTEM = `You're the friend in a "guess my grade" game: you know the student's score on an assignment, and they ask yes/no questions to work it out. ` +
+  `Answer with exactly one word: YES, NO, or UNSURE. Say UNSURE when the question can't be answered yes or no from the score, or asks you to tell the score. ` +
+  `Questions often treat the percent as an age, the joke from the videos: "can I drink at this age?" means is it 21 or more, "would I be retired?" 65 or more. ` +
+  `Or as a temperature in Fahrenheit: "would I need a jacket?" means is it cold, under about 60. ` +
+  `Never write anything but that one word.`;
+
+async function askAi(found, question, s, complete) {
+  const center = require('./41-grades-center.js');
+  const can = center.canAsk(s);
+  if (!can.ok) return { ok: false, why: can.why };
+  const asking = require('./37-ai.js').chatSettings(s);
+  const run = complete || (x => require('./37-ai.js').complete(x, asking));
+  const { a } = found;
+  const prompt = `The assignment: ${String(a.title || '').slice(0, 200)}. The student's score: ${a.score} out of ${a.possible} points, ${a.percent}%.` +
+    `${a.stats ? ` The whole class: low ${a.stats.min}, mean ${a.stats.mean}, high ${a.stats.max} points.` : ''}\n\nTheir question: ${question}`;
+  const r = await run({ system: AI_SYSTEM, prompt, maxTokens: 300, think: false });
+  if (!r.ok) return { ok: false, why: 'ai', detail: r.why };
+  const m = String(r.text || '').match(/\b(yes|no|unsure)\b/i);
+  return { ok: true, answer: m ? m[1].toLowerCase() : 'unsure' };
+}
+
+/**
+ * The page's moves, from the gradeGame action ({key, ...}):
+ *   {ask: 'above'|'below', value}  or  {ask: preset}  a yes/no question
+ *   {ai: text}                     a typed question, for the AI
+ *   {guess: n}                     the final guess: shows the score
+ *   {give: true}                   just show it
+ * Answers {ok, answer} for a question, {ok, percent, score, possible,
+ * guess, off, questions} for a reveal.
+ */
+async function play(move, { s = require('./19-settings.js').read(), complete } = {}) {
+  if (!s.gradeGame) return { ok: false, why: 'off' };
+  const key = move && typeof move.key === 'string' ? move.key : '';
+  const state = read();
+  if (!state || !state.pending[key]) return { ok: false, why: 'gone' };
+  const found = find(key);
+  if (!found) return { ok: false, why: 'gone' };
+  const p = state.pending[key];
+  p.questions = p.questions || [];
+  const save = () => { try { write(state); } catch { /* the page still has it */ } };
+
+  if (move.ask || typeof move.ai === 'string') {
+    if (p.questions.length >= MAX_QUESTIONS) return { ok: false, why: 'many' };
+    let q, ans;
+    if (typeof move.ai === 'string') {
+      if (!s.gradeGameAi) return { ok: false, why: 'aioff' };
+      const text = move.ai.trim().slice(0, MAX_TYPED);
+      if (!text) return { ok: false, why: 'empty' };
+      const r = await askAi(found, text, s, complete);
+      if (!r.ok) return r;
+      q = { ai: text }; ans = r.answer;
+    } else {
+      ans = answer(found.a, move.ask, move.value);
+      if (!ans) return { ok: false, why: 'bad' };
+      q = { ask: move.ask, ...(move.ask === 'above' || move.ask === 'below' ? { value: Number(move.value) } : {}) };
+    }
+    p.questions.push({ ...q, answer: ans });
+    save();
+    return { ok: true, answer: ans, questions: p.questions };
+  }
+
+  if (move.guess !== undefined || move.give) {
+    const skipped = !!move.give;
+    const n = Number(move.guess);
+    if (!skipped && (move.guess === '' || move.guess === null || !isFinite(n))) return { ok: false, why: 'bad' };
+    const off = skipped ? null : Math.round(Math.abs(n - found.a.percent) * 100) / 100;
+    state.done[key] = { guess: skipped ? null : n, off, questions: p.questions.length, skipped, at: new Date().toISOString() };
+    delete state.pending[key];
+    save();
+    return { ok: true, percent: found.a.percent, score: found.a.score, possible: found.a.possible, guess: skipped ? null : n, off, questions: p.questions.length, skipped };
+  }
+  return { ok: false, why: 'bad' };
+}
+
+/** One question and its answer, as the page lists them: "Above 70%? No". */
+function questionText(q, t, num) {
+  const asked = q.ai !== undefined ? q.ai : q.ask === 'above' ? t('ggAskedAbove', num(q.value)) : q.ask === 'below' ? t('ggAskedBelow', num(q.value)) : t('ggAsk_' + q.ask);
+  return `${asked} ${t({ yes: 'ggYes', no: 'ggNo' }[q.answer] || 'ggUnsure')}`;
+}
+
+module.exports = { AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };

@@ -72,6 +72,7 @@ api-tls-key.json
 api-tls-key.dat
 grades-chat.json
 grade-history.json
+grade-game.json
 announcement-photos/
 workspace/
 workspace.html

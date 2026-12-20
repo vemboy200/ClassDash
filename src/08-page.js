@@ -1319,7 +1319,24 @@ ${['all', 'drops', 'off'].map(m => `          <option value="${m}"${(s.gradeAler
         <span class="field-name">${escapeHtml(t('gradesAiHidden'))}</span>
         <input type="checkbox" class="toggle" data-bool-key="gradesAiHidden"${s.gradesAiHidden ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('gradesAiHiddenHint'))}</span>
-      </label>`;
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradeGame'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradeGame"${s.gradeGame ? ' checked' : ''} onchange="var r = document.getElementById('grade-game-more'); if (r) r.hidden = !this.checked">
+        <span class="field-hint">${escapeHtml(t('gradeGameHint'))}</span>
+      </label>
+      <div id="grade-game-more"${s.gradeGame ? '' : ' hidden'}>
+      <label class="setting-row wide">
+        <span class="field-name">${escapeHtml(t('gradeGameWords'))}</span>
+        <input type="text" data-key="gradeGameWords" value="${escapeHtml(s.gradeGameWords)}" spellcheck="false">
+        <span class="field-hint">${escapeHtml(t('gradeGameWordsHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('gradeGameAi'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="gradeGameAi"${s.gradeGameAi ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('gradeGameAiHint'))}</span>
+      </label>
+      </div>`;
 }
 
 /** The grades list on the page: the current grade per class, from Q (as of
@@ -1329,6 +1346,8 @@ ${['all', 'drops', 'off'].map(m => `          <option value="${m}"${(s.gradeAler
  *  and percent the school shows, or, where the teacher hides the percent,
  *  ClassDash's estimate from the assignments, marked with a ~. */
 function gradeMark(c) {
+  // Guess my grade (70-grade-game.js): a new grade in it is being guessed.
+  if (c.guessing) return `<span class="hint gg-masked" title="${escapeHtml(t('ggMaskedTitle'))}">${escapeHtml(t('ggMasked'))}</span>`;
   const pct = n => escapeHtml(n.toLocaleString(locale(), { maximumFractionDigits: 2 }));
   const estimate = c.percent === null && c.estimate ? ` <span class="grade-percent grade-estimate" title="${escapeHtml(t('gradesEstimateTitle'))}">~${pct(c.estimate.percent)}%</span>` : '';
   if (!c.grade && c.percent === null) return estimate ? estimate.trim() : `<span class="hint">${escapeHtml(t('gradesHidden'))}</span>`;
@@ -1436,7 +1455,7 @@ function gradesSection() {
   const rows = shown.map(c => `        <li class="grade-row">
           <span class="grade-period">${c.period ? escapeHtml(c.period) : ''}</span>
           <span class="grade-class">${escapeHtml(c.class)}${mixed ? ` <span class="grade-source">${SOURCE_LABEL[c.source]}</span>` : ''}</span>
-          <span class="grade-mark">${gradeMark(c)}${gradeTrend(history[c.class])}</span>
+          <span class="grade-mark">${gradeMark(c)}${c.guessing ? '' : gradeTrend(history[c.class])}</span>
         </li>`).join('\n');
   // How old the grades shown are: one time when they're from one place, each
   // place's own when from several (Q can be days behind Canvas when it
@@ -1579,15 +1598,42 @@ ${c.categories.map(cat => `              <label class="gc-weight-row"><span>${es
     const full = quart ? `${label}. ${t('gcStatsMiddle', num(st.lowerQ), num(st.upperQ))}` : label;
     return `<div class="gc-stats" role="img" aria-label="${escapeHtml(full)}"><div class="gc-stats-line">${box}<span class="gc-stats-mean" style="left: ${at(st.mean, st).toFixed(1)}%"></span>${mine}</div><div class="gc-stats-text">${escapeHtml(label)}</div></div>`;
   };
+  // Guess my grade (70-grade-game.js): a hidden score's game, under its
+  // name, folded until Guess it. The answers come from the server
+  // (gradeGame action); the score isn't anywhere on the page until then.
+  const game = require('./70-grade-game.js');
+  const gameAi = !!s.gradeGameAi;
+  const guessBox = a => {
+    const g = a.guessing;
+    const presets = [...game.AGES, ...(a.stats ? ['mean'] : [])];
+    const buttons = list => list.map(p => `<button type="button" class="mini-btn" data-ask="${p}" onclick="gradeGameAsk(this)">${escapeHtml(t('ggAsk_' + p))}</button>`).join(' ');
+    return `<div class="gg" data-key="${escapeHtml(g.key)}">
+                  <button type="button" class="mini-btn gg-open" onclick="openGradeGame(this)" aria-expanded="false">${escapeHtml(t('ggOpen'))}</button> <span class="gg-tag">${escapeHtml(t('ggHidden'))}</span>
+                  <div class="gg-panel" hidden>
+                    <p class="hint">${escapeHtml(t('ggIntro'))}</p>
+                    <ol class="gg-log">${g.questions.map(q => `<li>${escapeHtml(game.questionText(q, t, num))}</li>`).join('')}</ol>
+                    <div class="gg-row"><input type="number" class="gg-n" min="0" max="200" step="any" inputmode="decimal" aria-label="${escapeHtml(t('ggPercent'))}"> % <button type="button" class="mini-btn" data-ask="above" onclick="gradeGameAsk(this)">${escapeHtml(t('ggAbove'))}</button> <button type="button" class="mini-btn" data-ask="below" onclick="gradeGameAsk(this)">${escapeHtml(t('ggBelow'))}</button></div>
+                    <div class="gg-row gg-presets">${buttons(presets)}</div>
+                    <p class="gg-note">${escapeHtml(t('ggAgesUs'))}</p>
+                    <div class="gg-row gg-presets gg-temps">${buttons(game.TEMPS)}</div>
+${gameAi ? `                    <div class="gg-row"><input type="text" class="gg-ai" maxlength="300" placeholder="${escapeHtml(t('ggAiPlaceholder'))}"> <button type="button" class="mini-btn" onclick="gradeGameAskAi(this)">${escapeHtml(t('ggAiAsk'))}</button></div>
+` : ''}                    <div class="gg-row"><button type="button" class="mini-btn gg-guess" onclick="gradeGameGuess(this)">${escapeHtml(t('ggGuess'))}</button> <button type="button" class="mini-btn" onclick="gradeGameGuess(this, true)">${escapeHtml(t('ggGive'))}</button></div>
+                    <p class="hint gg-status" role="status"></p>
+                  </div>
+                </div>`;
+  };
+  const guessedNote = a => a.guessed && !a.guessed.skipped && typeof a.guessed.guess === 'number'
+    ? `<div class="gg-past">${escapeHtml(t('ggPast', num(a.guessed.guess), num(a.guessed.off), t('ggQuestions', a.guessed.questions)))}</div>` : '';
+  const hiddenScore = a => `<span class="gg-q">??</span>${a.possible !== null ? `<span class="gc-dim">/${escapeHtml(num(a.possible))}</span>` : ''}`;
   // One table of assignments: a class's own, or another place's under it.
   const workTable = list => `          <div class="gc-table-wrap"><table class="gc-table">
             <thead><tr><th>${escapeHtml(t('gcDue'))}</th><th>${escapeHtml(t('gcAssignment'))}</th><th class="gc-score">${escapeHtml(t('gcScore'))}</th><th class="gc-pct">%</th></tr></thead>
             <tbody>
 ${list.map(a => `              <tr class="${a.missing ? 'gc-missing' : ''}">
                 <td class="gc-date">${escapeHtml(day(a.due))}</td>
-                <td>${a.link ? `<a href="${escapeHtml(a.link)}" target="_blank" rel="noopener">${escapeHtml(a.title || '')}</a>` : escapeHtml(a.title || '')}${a.missing ? ` <span class="gc-flag">${escapeHtml(t('gcMissing'))}</span>` : ''}${a.late ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcLate'))}</span>` : ''}${a.dropped ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcDropped'))}</span>` : ''}${a.extraCredit ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcExtraCredit'))}</span>` : ''}${a.category ? `<div class="gc-cat">${escapeHtml(a.category)}</div>` : ''}${a.comment ? `<div class="gc-comment">${escapeHtml(a.comment)}</div>` : ''}${statsBar(a)}</td>
-                <td class="gc-score">${score(a)}</td>
-                <td class="gc-pct">${a.percent !== null ? escapeHtml(num(a.percent)) + '%' : ''}</td>
+                <td>${a.link ? `<a href="${escapeHtml(a.link)}" target="_blank" rel="noopener">${escapeHtml(a.title || '')}</a>` : escapeHtml(a.title || '')}${a.missing ? ` <span class="gc-flag">${escapeHtml(t('gcMissing'))}</span>` : ''}${a.late ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcLate'))}</span>` : ''}${a.dropped ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcDropped'))}</span>` : ''}${a.extraCredit ? ` <span class="gc-flag gc-late">${escapeHtml(t('gcExtraCredit'))}</span>` : ''}${a.category ? `<div class="gc-cat">${escapeHtml(a.category)}</div>` : ''}${a.comment ? `<div class="gc-comment">${escapeHtml(a.comment)}</div>` : ''}${statsBar(a)}${a.guessing ? guessBox(a) : guessedNote(a)}</td>
+                <td class="gc-score">${a.guessing ? hiddenScore(a) : score(a)}</td>
+                <td class="gc-pct">${a.guessing ? '<span class="gg-q">?</span>' : a.percent !== null ? escapeHtml(num(a.percent)) + '%' : ''}</td>
               </tr>`).join('\n')}
             </tbody>
           </table></div>`;
@@ -1601,9 +1647,9 @@ ${list.map(a => `              <tr class="${a.missing ? 'gc-missing' : ''}">
             <span class="grade-period">${c.period ? escapeHtml(c.period) : ''}</span>
             <span class="gc-class-name">${escapeHtml(c.class)} <span class="grade-source">${SOURCE_LABEL[c.source]}</span></span>
             <span class="grade-mark">${mark(c)}</span>
-${gradeHistoryChart(history[c.class])}          </summary>
-          <p class="hint gc-totals">${escapeHtml(t('gcTotals', num(c.totals.earned), num(c.totals.possible), c.totals.percent === null ? null : num(c.totals.percent), c.totals.graded, c.totals.missing))}</p>
-${c.report ? `          <p class="hint gc-report">${escapeHtml(t('gcReport', c.report.term, day(c.report.from), day(c.report.to)))}</p>
+${c.guessing ? '' : gradeHistoryChart(history[c.class])}          </summary>
+${c.guessing ? '' : `          <p class="hint gc-totals">${escapeHtml(t('gcTotals', num(c.totals.earned), num(c.totals.possible), c.totals.percent === null ? null : num(c.totals.percent), c.totals.graded, c.totals.missing))}</p>
+`}${c.report ? `          <p class="hint gc-report">${escapeHtml(t('gcReport', c.report.term, day(c.report.from), day(c.report.to)))}</p>
 ` : ''}${c.estimate ? `          <p class="hint gc-estimate${c.estimate.matches === false ? ' gc-off' : ''}">${escapeHtml(c.estimate.typed
     ? t('gcEstimateTyped', num(c.estimate.percent), c.estimate.matches, c.report && c.report.percent !== null ? num(c.report.percent) : c.percent !== null ? num(c.percent) : null)
     : t('gcEstimate', num(c.estimate.percent), c.estimate.weighted))}</p>
@@ -4315,6 +4361,19 @@ ${cardHtml[id]}
   .gc-stats-median { position: absolute; top: 1px; width: 2px; height: 8px; margin-left: -1px; background: var(--text); }
   .gc-stats-you { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; background: var(--tip); }
   .gc-stats-text { color: var(--dim); font-size: 11px; margin-top: 2px; }
+  .gg { margin-top: 6px; }
+  .gg-tag { color: var(--dim); font-size: 11px; }
+  .gg-panel { margin-top: 6px; padding: 8px; border: 2px solid var(--dim); background: var(--card); max-width: 420px; }
+  .gg-panel p { margin: 0 0 6px; }
+  .gg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .gg-row .gg-n { width: 5em; }
+  .gg-row .gg-ai { flex: 1 1 12em; min-width: 0; }
+  .gg-log { margin: 0; padding-left: 1.4em; font-size: 12px; }
+  .gg-log:empty { display: none; }
+  .gg-result { font-weight: bold; }
+  .gg-q { font-weight: bold; }
+  .gg-past { color: var(--dim); font-size: 11px; margin-top: 4px; }
+  .gg-panel .gg-note { color: var(--dim); font-size: 11px; margin: 4px 0 0; }
   .gc-ai { position: sticky; top: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 100px); box-sizing: border-box; }
   body.gc-no-ai .gc-ai { display: none; }
   .gc-ai h2 { margin: 0; }
@@ -4779,6 +4838,9 @@ const WORDS = ${JSON.stringify({
   gradesCheckNow: t('gradesCheckNow'),
   gradesHide: t('gradesHide'),
   gcThinking: t('gcThinking'),
+  ggNeedsNumber: t('ggNeedsNumber'),
+  ggFailed: t('ggFailed'),
+  ggDone: t('ggDone'),
   ...Object.fromEntries(require('./51-model-picker.js').STRING_KEYS.map(k => [k, t(k)])),
   gcThought: t('aiPostThinking'),
   gcAskFailed: t('gcAskFailed'),
@@ -7155,6 +7217,91 @@ function clearGradesChat() {
   document.getElementById('gc-status').textContent = WORDS.gcCleared;
   dispatchAction('gradesChatClear', '');
 }
+
+// Guess my grade (70-grade-game.js): each move goes to the server, which
+// knows the score; the page only ever gets the answer, and the score with
+// the reveal. Done reloads with the Grades center open, so the grade shows.
+function openGradeGame(button) {
+  var panel = button.closest('.gg').querySelector('.gg-panel');
+  panel.hidden = !panel.hidden;
+  button.setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) { var n = panel.querySelector('.gg-n'); if (n) n.focus(); }
+}
+function gradeGameMove(box, move, done) {
+  var status = box.querySelector('.gg-status');
+  if (!canAct()) { status.textContent = WORDS.gcNeedsApp; return; }
+  var buttons = box.querySelectorAll('.gg-panel button');
+  Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
+  status.textContent = '';
+  move.key = box.getAttribute('data-key');
+  dispatchAction('gradeGame', toBase64Url(JSON.stringify(move)), function (r) {
+    Array.prototype.forEach.call(buttons, function (b) { b.disabled = false; });
+    if (r && r.ok) done(r);
+    else status.textContent = WORDS.ggFailed + ' ' + ((r && r.why) || '');
+  });
+}
+function gradeGameLog(box, r) {
+  var li = document.createElement('li');
+  li.textContent = r.line;
+  box.querySelector('.gg-log').appendChild(li);
+}
+function gradeGameAsk(button) {
+  var box = button.closest('.gg');
+  var ask = button.getAttribute('data-ask');
+  var move = { ask: ask };
+  if (ask === 'above' || ask === 'below') {
+    var v = box.querySelector('.gg-n').value.trim();
+    if (v === '' || !isFinite(Number(v))) { box.querySelector('.gg-status').textContent = WORDS.ggNeedsNumber; return; }
+    move.value = Number(v);
+  }
+  gradeGameMove(box, move, function (r) { gradeGameLog(box, r); });
+}
+function gradeGameAskAi(button) {
+  var box = button.closest('.gg');
+  var field = box.querySelector('.gg-ai');
+  var q = field.value.trim();
+  if (!q) return;
+  gradeGameMove(box, { ai: q }, function (r) { gradeGameLog(box, r); field.value = ''; });
+}
+function gradeGameGuess(button, give) {
+  var box = button.closest('.gg');
+  var move = { give: !!give };
+  if (!give) {
+    var v = box.querySelector('.gg-n').value.trim();
+    if (v === '' || !isFinite(Number(v))) { box.querySelector('.gg-status').textContent = WORDS.ggNeedsNumber; return; }
+    move = { guess: Number(v) };
+  }
+  gradeGameMove(box, move, function (r) {
+    // The score shows in its row at once; the rest of the page (the
+    // class's grade, its graph) with the reload Done does.
+    var row = box.closest('tr');
+    var cell = row && row.querySelector('.gc-score .gg-q');
+    if (cell && typeof r.score === 'number') cell.textContent = r.scoreText;
+    var pct = row && row.querySelector('.gc-pct .gg-q');
+    if (pct && typeof r.percent === 'number') pct.textContent = r.percentText;
+    var open = box.querySelector('.gg-open'), tag = box.querySelector('.gg-tag');
+    if (open) open.remove();
+    if (tag) tag.remove();
+    var panel = box.querySelector('.gg-panel');
+    panel.hidden = false;
+    panel.textContent = '';
+    var p = document.createElement('p');
+    p.className = 'gg-result';
+    p.textContent = r.text;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'mini-btn'; b.textContent = WORDS.ggDone;
+    b.onclick = function () {
+      try { sessionStorage.setItem('classdash-open-grades-center', '1'); } catch (e) {}
+      location.reload();
+    };
+    panel.appendChild(p); panel.appendChild(b);
+    b.focus();
+  });
+}
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || !e.target || !e.target.classList) return;
+  if (e.target.classList.contains('gg-ai')) { e.preventDefault(); gradeGameAskAi(e.target); }
+});
 
 // The box in the sidebar for a cloud AI: adds it to gradesAiAgreed (keeping
 // any others), then redraws so the chat opens up.

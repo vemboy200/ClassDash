@@ -379,6 +379,11 @@ const DEFAULTS = {
   gradeColorA: '#1f9d55', gradeColorB: '#2f6fed', gradeColorC: '#c99a00', gradeColorD: '#e8700a', gradeColorF: '#d62828',
   // The Grades center without its AI chat.
   gradesAiHidden: false,
+  // Guess my grade (70-grade-game.js): off until switched on; the AI only
+  // answers typed questions with its own switch.
+  gradeGame: false,
+  gradeGameWords: 'final, exam, midterm, test',
+  gradeGameAi: false,
 };
 
 // The dashboard's cards that edit mode can take off. The assignment lists
@@ -406,6 +411,7 @@ const TYPES = {
   gradesProvider: 'gradesProvider', gradesAddress: 'gradesAddress', gradesUsername: 'string', gradesHidden: 'boolean', navCollapsed: 'boolean', dashHidden: 'dashCards', gradesAiAgreed: 'aiAgreed', gradesWeights: 'gradesWeights',
   gradeAlerts: 'gradeAlerts',
   gradeGraphBig: 'boolean', gradeGuess: 'boolean', gradeColors: 'boolean', gradesAiHidden: 'boolean',
+  gradeGame: 'boolean', gradeGameWords: 'string', gradeGameAi: 'boolean',
   gradeColorA: 'color', gradeColorB: 'color', gradeColorC: 'color', gradeColorD: 'color', gradeColorF: 'color',
   aiScanOnlyIdle: 'boolean', aiScanMinFreeGb: 'number',
 };
