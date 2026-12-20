@@ -14,7 +14,13 @@ const cal = require(path.join(proj, '33-school-calendar.js'));
 const pad = n => String(n).padStart(2, '0');
 const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const ics = key => key.replace(/-/g, '');
-const today = new Date();
+// "Today" for this test: a fixed Monday clear of the feed's dated events
+// below, not the real today. With the real one, the Banking Days had to be
+// fitted around those events whatever the date, and that ran out of room
+// near Winter Break: on 2026-12-19 the next free weekday was 2027-01-04,
+// past the two weeks, so both "next two weeks" checks failed. The feed's
+// staleness check still uses the real clock (it's about when it was read).
+const today = new Date(2027, 1, 1);
 const inDays = n => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
 // A weekday a few days out, so it's in the next two weeks whatever today is,
 // and with nothing else from the feed below on it or a week later. Without
