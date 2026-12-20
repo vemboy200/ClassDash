@@ -31,6 +31,69 @@ struct GradeWork: Identifiable {
     var missing = false
     var late = false
     var excused = false
+    var stats: GradeStats? = nil
+}
+
+/// The class's scores on one assignment, where Canvas shares them: low,
+/// mean and high, plus the quartiles and median where the school's Canvas
+/// has them. Only aggregates, never anyone else's own score.
+struct GradeStats: Codable, Equatable {
+    var min: Double
+    var max: Double
+    var mean: Double
+    var lowerQ: Double?
+    var median: Double?
+    var upperQ: Double?
+}
+
+/// Canvas's class-scores line, in pixels: square ends from the class's low
+/// to its high, a tick at the mean, a box over the middle half with a line
+/// at the median where there are quartiles, and a square at your score.
+struct GradeStatsBar: View {
+    let stats: GradeStats
+    let score: Double?
+
+    private func at(_ v: Double, _ width: CGFloat) -> CGFloat {
+        guard stats.max > stats.min else { return width / 2 }
+        return CGFloat(Swift.min(1, Swift.max(0, (v - stats.min) / (stats.max - stats.min)))) * width
+    }
+
+    private var label: String {
+        let n = { (d: Double) in d.formatted(.number.precision(.fractionLength(0...2))) }
+        var s = "Class: low \(n(stats.min)) · mean \(n(stats.mean))"
+        if let m = stats.median { s += " · median \(n(m))" }
+        return s + " · high \(n(stats.max))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            GeometryReader { geo in
+                let w = geo.size.width - 4
+                ZStack(alignment: .topLeading) {
+                    Rectangle().fill(Theme.dim).frame(width: 2, height: 10)
+                    Rectangle().fill(Theme.dim).frame(width: 2, height: 10).offset(x: w + 2)
+                    Rectangle().fill(Theme.dim).frame(width: w, height: 2).offset(x: 2, y: 4)
+                    if let q1 = stats.lowerQ, let q3 = stats.upperQ {
+                        Rectangle().fill(Theme.card).frame(width: Swift.max(4, at(q3, w) - at(q1, w)), height: 8)
+                            .overlay(Rectangle().strokeBorder(Theme.dim, lineWidth: 2))
+                            .offset(x: 2 + at(q1, w), y: 1)
+                        if let m = stats.median {
+                            Rectangle().fill(Theme.text).frame(width: 2, height: 8).offset(x: 1 + at(m, w), y: 1)
+                        }
+                    }
+                    Rectangle().fill(Theme.dim).frame(width: 2, height: 10).offset(x: 1 + at(stats.mean, w))
+                    if let s = score {
+                        Rectangle().fill(Theme.new).frame(width: 8, height: 8).offset(x: -2 + at(s, w), y: 1)
+                    }
+                }
+            }
+            .frame(height: 10)
+            .frame(maxWidth: 260)
+            Text(label).font(.system(size: 11)).foregroundStyle(Theme.dim)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label + (stats.lowerQ != nil && stats.upperQ != nil ? ". Middle half of the class: \(stats.lowerQ!.formatted()) to \(stats.upperQ!.formatted())" : ""))
+    }
 }
 
 struct GradeCardData: Identifiable {
@@ -294,6 +357,7 @@ struct GradeCard: View {
     }
 
     private func workRow(_ w: GradeWork) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(w.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(2)
@@ -308,6 +372,8 @@ struct GradeCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+        if let st = w.stats { GradeStatsBar(stats: st, score: w.excused ? nil : w.score) }
+        }
     }
 
     @ViewBuilder private func score(_ w: GradeWork) -> some View {
@@ -483,7 +549,7 @@ extension GradeCardData {
             }
             let work = (d?.assignments ?? []).map { a in
                 GradeWork(title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
-                          scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false)
+                          scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false, stats: a.stats)
             }
             return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work), detailed: detail != nil)
         }

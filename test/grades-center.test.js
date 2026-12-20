@@ -93,6 +93,7 @@ function open(proj, posted) {
     ok('...and its graded work, missing marked', bio && bio.assignments.length === 3 && bio.assignments.some(a => a.title === 'Made-up Lab' && a.score === 9 && a.possible === 10) &&
       bio.assignments.some(a => a.title === 'Made-up Quiz <b>' && a.missing && a.score === null), JSON.stringify(bio && bio.assignments));
     ok('...without teachers\' comments', !JSON.stringify(detail).includes('Made-up nice work'));
+    ok('...and no class stats where there are none', !JSON.stringify(detail).includes('"stats"'));
   }
 
   // ── who can be asked ──
@@ -257,6 +258,9 @@ function open(proj, posted) {
   ok('...with quartiles: a box over the middle half and a line at the median', qbox && qbox.getAttribute('style') === 'left: 40.0%; width: 40.0%' &&
     bars[1].querySelector('.gc-stats-median').getAttribute('style') === 'left: 65.0%' && /median 65/.test(bars[1].textContent) && /Middle half of the class: 40 to 80/.test(bars[1].getAttribute('aria-label')), bars[1] && bars[1].outerHTML);
   const aiText = center.gradesText(center.centerData());
+  const artDetail = require(path.join(proj, '17-api.js')).HANDLERS['/api/grades/detail']().classes.find(c => /Canvas Art/.test(c.class));
+  ok('...and the phone gets them in /api/grades/detail', artDetail && artDetail.assignments.filter(a => a.stats).length === 2 &&
+    artDetail.assignments.some(a => a.stats && a.stats.median === 65 && a.stats.lowerQ === 40 && a.stats.upperQ === 80), JSON.stringify(artDetail && artDetail.assignments.map(a => a.stats || null)));
   ok('...and the AI reads them', /whole class: low 20, mean 35, high 50/.test(aiText) && /median 65, middle half 40 to 80, high 100/.test(aiText));
   ok('the AI reads the weights and the estimate', /Categories \(weighted\): Made-up Tests weight 60%: 45\/50 = 90%; Made-up Homework weight 40%: 19\/30 = 63\.33%, 1 lowest\/highest dropped/.test(aiText) &&
     /estimate of the grade from these: 79\.33%/.test(aiText) && /Made-up 10 \[Made-up Tests\]: 45\/50/.test(aiText), aiText);

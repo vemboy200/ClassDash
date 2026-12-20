@@ -178,6 +178,8 @@ struct APIGradeDetail: Codable {
     struct Work: Codable {
         var title: String?; var due: String?; var score: Double?; var possible: Double?; var percent: Double?
         var scoreText: String?; var category: String?; var missing: Bool?; var late: Bool?; var excused: Bool?
+        /// The class's scores, where Canvas shares them.
+        var stats: GradeStats?
     }
     struct Class: Codable { var `class`: String?; var source: String?; var history: [Point]?; var assignments: [Work]? }
     var classes: [Class]?

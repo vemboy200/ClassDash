@@ -418,6 +418,9 @@ function gradeDetail() {
         missing: !!a.missing,
         late: !!a.late,
         excused: !!a.excused,
+        // The class's low/mean/high (and quartiles) where Canvas shares
+        // them, drawn under the assignment; only aggregates.
+        ...(a.stats ? { stats: a.stats } : {}),
       })),
     })),
   };

@@ -96,17 +96,17 @@ enum Demo {
     ]
 
     private static func ago(_ days: Int) -> Date { .now.addingTimeInterval(-Double(days) * 86400) }
-    private static func w(_ title: String, _ days: Int, _ score: Double?, _ possible: Double, _ category: String? = nil, missing: Bool = false, late: Bool = false) -> GradeWork {
-        GradeWork(title: title, due: ago(days), score: score, possible: possible, scoreText: nil, category: category, missing: missing, late: late)
+    private static func w(_ title: String, _ days: Int, _ score: Double?, _ possible: Double, _ category: String? = nil, missing: Bool = false, late: Bool = false, stats: GradeStats? = nil) -> GradeWork {
+        GradeWork(title: title, due: ago(days), score: score, possible: possible, scoreText: nil, category: category, missing: missing, late: late, stats: stats)
     }
 
     static let grades = [
         ClassGrade(name: "Spanish II", percent: 96.1, letter: "A", weeks: [9, 10, 10, 11, 11, 12], work: [
-            w("Vocabulario: la comida", 2, 19, 20, "Homework"), w("Quiz: el pretérito", 6, 47, 50, "Quizzes"),
+            w("Vocabulario: la comida", 2, 19, 20, "Homework"), w("Quiz: el pretérito", 6, 47, 50, "Quizzes", stats: GradeStats(min: 22, max: 50, mean: 39.4, lowerQ: 34, median: 41, upperQ: 45)),
             w("Presentación oral", 12, 25, 25, "Projects"), w("Cuaderno p. 42", 15, 10, 10, "Homework"),
         ]),
         ClassGrade(name: "English 11", percent: 94.2, letter: "A", weeks: [11, 10, 11, 11, 12, 11], work: [
-            w("Reading journal: Of Mice and Men ch. 3", 3, 9, 10, "Classwork"), w("Essay draft", 9, 46, 50, "Writing"),
+            w("Reading journal: Of Mice and Men ch. 3", 3, 9, 10, "Classwork"), w("Essay draft", 9, 46, 50, "Writing", stats: GradeStats(min: 28, max: 49, mean: 40.2)),
             w("Vocabulary set 7", 10, 18, 20, "Homework", late: true), w("Socratic seminar", 16, 20, 20, "Participation"),
         ]),
         ClassGrade(name: "Chemistry", percent: 91.4, letter: "A-", weeks: [8, 9, 11, 10, 10, 11], work: [
