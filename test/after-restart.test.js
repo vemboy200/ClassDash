@@ -7,7 +7,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), cp = requi
 const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); if (!c) process.exitCode = 1; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const proj = T.makeProject({ 'settings.json': { language: 'en', email: 'a@b', canvas: '', apiPort: 18997 } });
+// Its own port: api-resilience.test.js has 18997, and with both at once
+// (node --test runs files side by side) this one's server couldn't start.
+const proj = T.makeProject({ 'settings.json': { language: 'en', email: 'a@b', canvas: '', apiPort: 18996 } });
 process.chdir(proj);
 const security = require(path.join(proj, '23-api-security.js'));
 const pidFile = security.PID_FILE;
@@ -16,6 +18,23 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch { return
 
 // A live process standing in for "whatever got the server's old pid".
 const stranger = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+
+// Every server the saves and ensureApi start below is stopped when the test
+// ends, passed or failed. A failed check used to skip the stop, leaving a
+// server on the port that made the next run fail too. Only a process running
+// from this test's own project folder (by its unique name: macOS lists it
+// under /private) is stopped, never one that just has a pid seen here.
+const seen = new Set();
+const note = pid => { if (pid && pid !== stranger.pid) seen.add(pid); return pid; };
+process.on('exit', () => {
+  try { note(security.readPid()); } catch {}
+  for (const pid of seen) {
+    let cmd = '';
+    try { cmd = cp.execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }); } catch { continue; }
+    if (cmd.includes(path.basename(proj))) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  }
+  try { stranger.kill('SIGKILL'); } catch {}
+});
 
 (async () => {
   // ── the pid file ──
@@ -39,13 +58,13 @@ const stranger = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'
   // ── ensureApi, which the app runs when it opens ──
   actions.main('config', b64({ apiLan: false }));
   // The save itself starts the server; stop it, and leave a pid file from before a "restart".
-  const started = security.readPid();
+  const started = note(security.readPid());
   if (started) { try { process.kill(started, 'SIGKILL'); } catch {} }
   await sleep(200);
   fs.writeFileSync(pidFile, JSON.stringify({ pid: stranger.pid, boot: Math.round(lastBoot - 864e5) }));
   const r = actions.main('ensureApi', '');
   let fresh = null;
-  for (let i = 0; i < 40 && !fresh; i++) { await sleep(150); fresh = security.readPid(); if (fresh === stranger.pid) fresh = null; }
+  for (let i = 0; i < 40 && !fresh; i++) { await sleep(150); fresh = note(security.readPid()); if (fresh === stranger.pid) fresh = null; }
   ok('ensureApi starts the server again after a restart', r.ok && r.started === true && fresh && alive(fresh), JSON.stringify(r));
   ok('...and once it\'s running, it leaves it be', actions.main('ensureApi', '').started === false);
   ok('...and the new pid file says which start of the computer it\'s from', typeof JSON.parse(fs.readFileSync(pidFile, 'utf8')).boot === 'number');
