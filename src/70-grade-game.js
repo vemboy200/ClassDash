@@ -260,10 +260,31 @@ async function play(move, { s = require('./19-settings.js').read(), complete } =
   return { ok: false, why: 'bad' };
 }
 
+/**
+ * What the phone needs to draw the game (/api/grades/detail): every button's
+ * words in the computer's language, and which questions there are. line()
+ * and past() word a question and a finished guess; they're not sent.
+ */
+function phoneInfo(s) {
+  const { t, locale } = require('./18-language.js');
+  const num = n => Number(n).toLocaleString(locale(), { maximumFractionDigits: 2 });
+  const info = {
+    ai: !!s.gradeGameAi,
+    ages: AGES.map(id => ({ id, label: t('ggAsk_' + id) })),
+    temps: TEMPS.map(id => ({ id, label: t('ggAsk_' + id) })),
+    mean: { id: 'mean', label: t('ggAsk_mean') },
+    words: Object.fromEntries(['ggOpen', 'ggHidden', 'ggIntro', 'ggPercent', 'ggAbove', 'ggBelow', 'ggAgesUs', 'ggAiPlaceholder', 'ggAiAsk', 'ggGuess', 'ggGive', 'ggDone', 'ggMasked', 'ggNeedsNumber', 'ggFailed']
+      .map(k => [k.slice(2, 3).toLowerCase() + k.slice(3), t(k)])),
+  };
+  Object.defineProperty(info, 'line', { value: q => questionText(q, t, num), enumerable: false });
+  Object.defineProperty(info, 'past', { value: g => t('ggPast', num(g.guess), num(g.off), t('ggQuestions', g.questions)), enumerable: false });
+  return info;
+}
+
 /** One question and its answer, as the page lists them: "Above 70%? No". */
 function questionText(q, t, num) {
   const asked = q.ai !== undefined ? q.ai : q.ask === 'above' ? t('ggAskedAbove', num(q.value)) : q.ask === 'below' ? t('ggAskedBelow', num(q.value)) : t('ggAsk_' + q.ask);
   return `${asked} ${t({ yes: 'ggYes', no: 'ggNo' }[q.answer] || 'ggUnsure')}`;
 }
 
-module.exports = { AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };
+module.exports = { phoneInfo, AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };

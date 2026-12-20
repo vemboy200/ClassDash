@@ -32,6 +32,10 @@ struct GradeWork: Identifiable {
     var late = false
     var excused = false
     var stats: GradeStats? = nil
+    /// Guess my grade (GradeGame.swift): hidden until guessed, or how close
+    /// the guess was.
+    var guessing: GradeGuessing? = nil
+    var guessed: String? = nil
 }
 
 /// The class's scores on one assignment, where Canvas shares them: low,
@@ -105,6 +109,10 @@ struct GradeCardData: Identifiable {
     let work: [GradeWork]
     /// False when the computer's ClassDash is too old to send history and work.
     var detailed = true
+    /// A new grade in it is being guessed: its grade is hidden till then.
+    var guessing = false
+    /// The game's words, while Guess my grade is on.
+    var game: GradeGameInfo? = nil
 }
 
 // MARK: - The graph
@@ -313,6 +321,9 @@ struct GradeCard: View {
     @Binding var open: Bool
     @AppStorage(GradeLook.bigGraphKey) private var bigGraph = true
     @AppStorage(GradeLook.guessKey) private var guess = true
+    @Environment(Store.self) private var store
+    /// The assignment whose grade is being guessed, in its sheet.
+    @State private var playing: GradeWork?
 
     /// The big graph, or, with Settings → Grades → Big graphs off, a small one
     /// in the header while folded and the big one once open.
@@ -336,18 +347,24 @@ struct GradeCard: View {
             }
         }
         .pixelCard()
+        .sheet(item: $playing) { w in GradeGameSheet(work: w, game: data.game ?? DemoGradeGame.info).environment(store) }
     }
 
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(data.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                if let p = data.percent { Text(String(format: "%.1f%%", p)).font(.system(size: 12)).foregroundStyle(Theme.dim) }
+                if let p = data.percent, !data.guessing { Text(String(format: "%.1f%%", p)).font(.system(size: 12)).foregroundStyle(Theme.dim) }
             }
             Spacer(minLength: 8)
             if !big && !data.history.isEmpty { SmallGradeGraph(points: data.history) }
-            GradeLetter(letter: data.letter, percent: guess ? data.percent : nil)
-                .frame(minWidth: 34, alignment: .trailing)
+            if data.guessing {
+                Text((data.game ?? DemoGradeGame.info).w("masked", "Guess first"))
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
+            } else {
+                GradeLetter(letter: data.letter, percent: guess ? data.percent : nil)
+                    .frame(minWidth: 34, alignment: .trailing)
+            }
             Image(systemName: "chevron.down")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Theme.dim)
@@ -373,12 +390,29 @@ struct GradeCard: View {
         }
         .accessibilityElement(children: .combine)
         if let st = w.stats { GradeStatsBar(stats: st, score: w.excused ? nil : w.score) }
+        if w.guessing != nil {
+            HStack(spacing: 8) {
+                Button((data.game ?? DemoGradeGame.info).w("open", "Guess it")) { playing = w }
+                    .buttonStyle(PixelButtonStyle(primary: true))
+                    .frame(width: 120)
+                Text((data.game ?? DemoGradeGame.info).w("hidden", "Hidden until you guess it")).font(.system(size: 12)).foregroundStyle(Theme.dim)
+            }
+        } else if let g = w.guessed {
+            Text(g).font(.system(size: 11)).foregroundStyle(Theme.dim)
+        }
         }
     }
 
     @ViewBuilder private func score(_ w: GradeWork) -> some View {
         let num = { (d: Double) in d.formatted(.number.precision(.fractionLength(0...2))) }
-        if w.excused {
+        if w.guessing != nil {
+            HStack(spacing: 0) {
+                Text("??").foregroundStyle(Theme.text)
+                if let p = w.possible { Text("/" + num(p)).foregroundStyle(Theme.dim) }
+            }
+            .font(.system(size: 14, weight: .bold, design: .monospaced))
+            .accessibilityLabel("Hidden until you guess it")
+        } else if w.excused {
             Text("Excused").font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.dim)
         } else if let s = w.score {
             HStack(spacing: 0) {
@@ -549,9 +583,11 @@ extension GradeCardData {
             }
             let work = (d?.assignments ?? []).map { a in
                 GradeWork(title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
-                          scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false, stats: a.stats)
+                          scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false, stats: a.stats,
+                          guessing: a.guessing, guessed: a.guessed)
             }
-            return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work), detailed: detail != nil)
+            return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work), detailed: detail != nil,
+                                 guessing: c.guessing == true || d?.guessing == true, game: detail?.game)
         }
     }
 
@@ -566,7 +602,9 @@ extension GradeCardData {
             history.append(GradePoint(at: now.addingTimeInterval(-Double(g.weeks.count - 1 - i) * 7 * 86400 - 3600), value: v,
                                       grade: i == g.weeks.count - 1 ? g.letter : Self.letter(v)))
         }
-        return GradeCardData(name: g.name, percent: g.percent, letter: g.letter, history: history, work: newestFirst(g.work))
+        // The sample's hidden test: no graph, like a real class being guessed.
+        let guessing = g.work.contains { $0.guessing != nil }
+        return GradeCardData(name: g.name, percent: g.percent, letter: g.letter, history: guessing ? [] : history, work: newestFirst(g.work), guessing: guessing)
     }
 
     /// A US letter for a made-up percent.

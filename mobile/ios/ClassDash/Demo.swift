@@ -96,8 +96,8 @@ enum Demo {
     ]
 
     private static func ago(_ days: Int) -> Date { .now.addingTimeInterval(-Double(days) * 86400) }
-    private static func w(_ title: String, _ days: Int, _ score: Double?, _ possible: Double, _ category: String? = nil, missing: Bool = false, late: Bool = false, stats: GradeStats? = nil) -> GradeWork {
-        GradeWork(title: title, due: ago(days), score: score, possible: possible, scoreText: nil, category: category, missing: missing, late: late, stats: stats)
+    private static func w(_ title: String, _ days: Int, _ score: Double?, _ possible: Double, _ category: String? = nil, missing: Bool = false, late: Bool = false, stats: GradeStats? = nil, guessing: GradeGuessing? = nil) -> GradeWork {
+        GradeWork(title: title, due: ago(days), score: guessing == nil ? score : nil, possible: possible, scoreText: nil, category: category, missing: missing, late: late, stats: stats, guessing: guessing)
     }
 
     static let grades = [
@@ -110,6 +110,8 @@ enum Demo {
             w("Vocabulary set 7", 10, 18, 20, "Homework", late: true), w("Socratic seminar", 16, 20, 20, "Participation"),
         ]),
         ClassGrade(name: "Chemistry", percent: 91.4, letter: "A-", weeks: [8, 9, 11, 10, 10, 11], work: [
+            // Guess my grade: a new test, hidden until it's guessed (GradeGame.swift).
+            w("Unit 4 test", 1, nil, 100, "Tests", stats: GradeStats(min: 48, max: 99, mean: DemoGradeGame.mean), guessing: GradeGuessing(key: DemoGradeGame.key, questions: [])),
             w("Lab: Reaction rates", 4, 27, 30, "Labs"), w("Unit 3 test", 8, 88, 100, "Tests"),
             w("Stoichiometry practice", 11, 15, 15, "Homework"), w("Lab: Titration", 18, 26, 30, "Labs"),
         ]),

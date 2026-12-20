@@ -399,14 +399,22 @@ function scheduleApiView(now) {
  *  point per change) and its assignments, without teachers' comments or
  *  unknown columns, so a phone gets what it draws and no more. */
 function gradeDetail() {
-  const view = require('./services/q/40-grades.js').gradesView(undefined, { assignments: true });
+  const s = require('./19-settings.js').read();
+  const view = require('./services/q/40-grades.js').gradesView(s, { assignments: true });
   const history = require('./45-grade-history.js').historyByClass(view);
   const num = x => typeof x === 'number' && isFinite(x) ? x : null;
+  const game = s.gradeGame ? require('./70-grade-game.js').phoneInfo(s) : null;
   return {
+    // Guess my grade (70-grade-game.js): the buttons' words, in the
+    // computer's language, so the phone draws the same game. Only while on.
+    ...(game ? { game } : {}),
     classes: (view.classes || []).filter(c => !c.superseded).map(c => ({
       class: c.class,
       source: c.source,
-      history: (history[c.class] || []).map(p => ({ at: p.at, percent: num(p.percent), grade: p.grade || null, ...(p.est ? { est: true } : {}) })),
+      // A class with a grade being guessed: no history, since its newest
+      // point is the class's grade with the hidden score in it.
+      ...(c.guessing ? { guessing: true } : {}),
+      history: c.guessing ? [] : (history[c.class] || []).map(p => ({ at: p.at, percent: num(p.percent), grade: p.grade || null, ...(p.est ? { est: true } : {}) })),
       assignments: (c.assignments || []).map(a => ({
         title: a.title || null,
         due: a.due || null,
@@ -421,6 +429,10 @@ function gradeDetail() {
         // The class's low/mean/high (and quartiles) where Canvas shares
         // them, drawn under the assignment; only aggregates.
         ...(a.stats ? { stats: a.stats } : {}),
+        // Being guessed: its key for the gradeGame action and the questions
+        // so far, as words. Guessed: how close the guess was.
+        ...(a.guessing && game ? { guessing: { key: a.guessing.key, questions: a.guessing.questions.map(q => game.line(q)) } } : {}),
+        ...(a.guessed && game && a.guessed.guess !== null ? { guessed: game.past(a.guessed) } : {}),
       })),
     })),
   };

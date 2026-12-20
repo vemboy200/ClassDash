@@ -84,6 +84,15 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   const sent = posted.find(m => m.action === 'gradeGame');
   ok('...Above? sends the key and the number, nothing else', sent && JSON.stringify(JSON.parse(Buffer.from(sent.arg, 'base64url').toString())) === JSON.stringify({ ask: 'above', value: 70, key: box.getAttribute('data-key') }), sent && sent.arg);
 
+  // ── the phone's view (/api/grades/detail) ──
+  const api = require(path.join(proj, '17-api.js'));
+  const phone = api.HANDLERS['/api/grades/detail']();
+  const pc = phone.classes[0], pm = pc.assignments.find(x => x.title === 'Made-up Midterm Exam');
+  ok('phone: the game\'s words, and the class hidden with no graph history', phone.game && phone.game.ages.length === 5 && phone.game.temps.length === 4 && phone.game.words.guess === 'Guess and reveal' &&
+    pc.guessing === true && pc.history.length === 0, JSON.stringify(phone.game && phone.game.words));
+  ok('...the midterm with its key and no score', pm.guessing && pm.guessing.key === mid.guessing.key && pm.score === null && pm.percent === null && !JSON.stringify(phone).includes('"81'));
+  ok('...the grades list says the class is being guessed', api.HANDLERS['/api/grades']().classes[0].guessing === true && api.HANDLERS['/api/grades']().classes[0].percent === null);
+
   // ── playing, through the action ──
   const key = mid.guessing.key;
   let r = act(proj, { key, ask: 'above', value: 70 });
@@ -99,6 +108,7 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   view = grades.gradesView(undefined, { assignments: true });
   ok('...then everything shows again', view.classes[0].percent === 88 && view.classes[0].assignments.find(x => x.id === '3').score === 81);
   d = open(proj).document;
+  ok('...and the phone gets the guess line too', api.HANDLERS['/api/grades/detail']().classes[0].assignments.find(x => x.title === 'Made-up Midterm Exam').guessed === 'You guessed 80%, off by 1 (2 questions)');
   ok('...with how close the guess was under it', d.querySelector('.gg-past') && d.querySelector('.gg-past').textContent === 'You guessed 80%, off by 1 (2 questions)');
   r = act(proj, { key, ask: 'above', value: 1 });
   ok('...and nothing more to ask', !r.ok && /isn't hidden any more/.test(r.why));

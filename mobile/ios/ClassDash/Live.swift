@@ -165,7 +165,9 @@ struct APIGrades: Codable {
     struct Class: Codable { var source: String?; var period: Loose?; var `class`: String?; var grade: Loose?; var percent: Double?; var term: Loose?
         /// Another source's grade for the same class, one this class doesn't go by
         /// (Q first, then Canvas, then Classroom: ranked in 40-grades.js).
-        var superseded: Bool? }
+        var superseded: Bool?
+        /// A new grade in it is hidden until it's guessed (Guess my grade).
+        var guessing: Bool? }
     var provider: String?
     var classes: [Class]?
 }
@@ -180,9 +182,14 @@ struct APIGradeDetail: Codable {
         var scoreText: String?; var category: String?; var missing: Bool?; var late: Bool?; var excused: Bool?
         /// The class's scores, where Canvas shares them.
         var stats: GradeStats?
+        /// Guess my grade: hidden until guessed, or how close the guess was.
+        var guessing: GradeGuessing?
+        var guessed: String?
     }
-    struct Class: Codable { var `class`: String?; var source: String?; var history: [Point]?; var assignments: [Work]? }
+    struct Class: Codable { var `class`: String?; var source: String?; var history: [Point]?; var assignments: [Work]?; var guessing: Bool? }
     var classes: [Class]?
+    /// Guess my grade's words, while it's on (GradeGame.swift).
+    var game: GradeGameInfo?
 }
 
 struct APISchedule: Codable {
@@ -655,6 +662,24 @@ final class Store {
                 return .failed("The connection dropped while the AI was reading, but it keeps going on your computer. Pull down in a minute to see what it added.")
             }
             return .failed(error.localizedDescription)
+        }
+    }
+
+    /// One move in Guess my grade (GradeGame.swift): POST /api/action
+    /// gradeGame, as the computer's page does. The computer has the score and
+    /// answers; with sample data the phone makes one up.
+    func gradeGame(_ move: [String: Any]) async -> GradeGameReply {
+        if isDemo { return DemoGradeGame.shared.play(move) }
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { return GradeGameReply(ok: false, why: "Not connected to a computer.") }
+        do {
+            let arg = Data(try JSONSerialization.data(withJSONObject: move)).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+            let json = try JSONSerialization.data(withJSONObject: ["action": "gradeGame", "arg": arg])
+            // Its own client: a typed question can wait on a local AI.
+            let c = Client(base: try await findRoute(), key: key, pinned: p.fingerprint, timeout: 180)
+            return try await c.post("/api/action", json: json, as: GradeGameReply.self)
+        } catch {
+            return GradeGameReply(ok: false, why: error.localizedDescription)
         }
     }
 
