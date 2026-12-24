@@ -983,7 +983,8 @@ function act(action, arg) {
     }
     // Guess my grade (70-grade-game.js): a move, as base64url JSON {key,
     // ask/value | ai | guess | give}. Answers in words for the page; a
-    // reveal redraws, so the grade shows everywhere. Logs only the kind.
+    // reveal redraws, so the grade shows everywhere (someone else's round,
+    // friend, changes nothing, so it doesn't). Logs only the kind.
     case 'gradeGame': {
       let move;
       try {
@@ -995,12 +996,11 @@ function act(action, arg) {
       return game.play(move).then(r => {
         const { t, locale } = require('./18-language.js');
         const num = n => Number(n).toLocaleString(locale(), { maximumFractionDigits: 2 });
-        logAction(r.ok ? `  grade game: ${r.answer ? 'question answered' : 'grade shown'}` : `  grade game: ${r.why}`);
+        logAction(r.ok ? `  grade game: ${r.friend ? 'someone else\'s round, ' : ''}${r.answer ? 'question answered' : 'grade shown'}` : `  grade game: ${r.why}`);
         if (!r.ok) return { ...r, action, why: t('ggWhy_' + r.why) + (r.detail ? ' ' + r.detail : '') };
         if (r.answer) return { ...r, action, line: game.questionText(r.questions[r.questions.length - 1], t, num) };
-        redraw();
-        const q = t('ggQuestions', r.questions);
-        return { ok: true, action, score: r.score, percent: r.percent, scoreText: num(r.score), percentText: num(r.percent) + '%', text: r.skipped ? t('ggShown', num(r.percent)) : t('ggResult', num(r.percent), num(r.guess), r.off, q) };
+        if (!r.friend) redraw();
+        return { ok: true, action, score: r.score, percent: r.percent, scoreText: num(r.score), percentText: num(r.percent) + '%', ...game.revealText(r, t, num) };
       });
     }
     case 'gradesChatClear': {

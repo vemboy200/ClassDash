@@ -113,6 +113,75 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   r = act(proj, { key, ask: 'above', value: 1 });
   ok('...and nothing more to ask', !r.ok && /isn't hidden any more/.test(r.why));
 
+  // ── let someone else guess ──
+  const pageText = el => el.textContent + ' ' + [...el.querySelectorAll('*')].map(x => [...x.attributes].map(y => y.value).join(' ')).join(' ');
+  const summaryAt = fs.statSync(path.join(proj, 'summary.html')).mtimeMs;
+  const saved = fs.readFileSync(game.FILE, 'utf8');
+  r = act(proj, { key, friend: true, ask: 'below', value: 90 });
+  ok('someone else: a question is answered on the finished grade', r.ok && r.line === 'Below 90%? Yes' && !/81/.test(JSON.stringify(r)), JSON.stringify(r));
+  r = act(proj, { key, friend: true, guess: 78, asked: 1 });
+  ok('...their guess, next to the owner\'s', r.ok && r.text === 'It was 81%. This guess was 78%: off by 3, after 1 question.' && r.ownerText === 'The student\'s own guess was 80%: off by 1, after 2 questions.', JSON.stringify(r));
+  r = act(proj, { key, friend: true, give: true });
+  ok('...or just shown', r.ok && r.text === 'It was 81%.' && /80%/.test(r.ownerText));
+  ok('...a guess that isn\'t a number, or an unknown grade, is refused', !act(proj, { key, friend: true, guess: '' }).ok && !act(proj, { key: 'toString', friend: true, guess: 5 }).ok);
+  ok('...nothing saved, and the page not redrawn', fs.readFileSync(game.FILE, 'utf8') === saved && fs.statSync(path.join(proj, 'summary.html')).mtimeMs === summaryAt);
+  ok('...so the grade stays shown everywhere else', api.HANDLERS['/api/grades']().classes[0].percent === 88);
+  ok('...the phone gets its key, with the button\'s words', (x => x.classes[0].assignments.find(y => y.title === 'Made-up Midterm Exam').guessedKey === key && x.game.words.friend === 'Let someone else guess')(api.HANDLERS['/api/grades/detail']()));
+  {
+    const sentTo = [];
+    const fw = open(proj, sentTo), fd = fw.document, cover = fd.getElementById('gg-cover');
+    const answer = (x, res) => fw.classdashBridgeResult(sentTo.filter(m => m.action === 'gradeGame')[x].id, res);
+    const played = x => JSON.parse(Buffer.from(sentTo.filter(m => m.action === 'gradeGame')[x].arg, 'base64url').toString());
+    const shown = el => fw.getComputedStyle(el).visibility !== 'hidden';
+    fw.toggleGradesCenter(true);
+    fd.querySelector('.gg-friend-open').click();
+    ok('page: a cover that shows, with the rest of the page hidden', !cover.hidden && shown(cover) && shown(cover.querySelector('.gg-guess')) &&
+      ['.gc-score', '.gg-past', '.gc-history-chart', '#grades-section', '#app-nav'].every(q => !fd.querySelector(q) || !shown(fd.querySelector(q))) && fd.querySelector('.gc-score') !== null);
+    ok('...with nothing about the answer in it: not the score, the class grade or the owner\'s guess', !/\b(81|88|80|B\+)\b/.test(pageText(cover).replace('and about 80 for', '')) && !cover.querySelector('.gc-stats-you'), pageText(cover).slice(0, 600));
+    ok('...the class\'s low, mean and high stay as a hint', !!cover.querySelector('.gc-stats-mean') && !!cover.querySelector('[data-ask="mean"]'));
+    cover.querySelector('.gg-n').value = '78';
+    cover.querySelector('[data-ask="above"]').click();
+    ok('...a question goes out as a friend\'s', played(0).friend === true && played(0).key === key && played(0).value === 78, JSON.stringify(played(0)));
+    answer(0, { ok: true, line: 'Above 78%? Yes' });
+    cover.querySelector('.gg-guess').click();
+    ok('...and the guess with how many questions it took', played(1).friend === true && played(1).guess === 78 && played(1).asked === 1);
+    answer(1, { ok: true, scoreText: '81', text: 'It was 81%.', ownerText: 'Own guess 80%.' });
+    ok('...the end shows both', /It was 81%\./.test(cover.textContent) && /Own guess 80%\./.test(cover.textContent) && cover.querySelector('.gg-round-score').textContent === '81/100');
+    const key2 = k => fd.body.dispatchEvent(new fw.KeyboardEvent('keydown', { key: k, bubbles: true }));
+    key2('Escape');
+    ok('...Escape closes only the cover, and everything is back', cover.hidden && !cover.children.length && !fd.getElementById('grades-center').hidden && shown(fd.querySelector('.gc-score')) && /off by 1/.test(fd.querySelector('.gg-past').textContent));
+    fd.querySelector('.gg-friend-open').click();
+    cover.querySelector('.gg-n').value = '50';
+    cover.querySelector('[data-ask="below"]').click();
+    fw.closeFriendRound();
+    fd.querySelector('.gg-friend-open').click();
+    answer(2, { ok: true, line: 'Below 50%? No' });
+    ok('...an answer to a round that was left doesn\'t land in the next one', cover.querySelectorAll('.gg-log li').length === 0);
+  }
+
+  // ── half a percent off is nailed ──
+  {
+    const { t: say } = require(path.join(proj, '18-language.js'));
+    const n = x => x.toLocaleString('ru', { maximumFractionDigits: 2 });
+    ok('nailed: up to and including 0.5', game.nailed(0) && game.nailed(0.5) && !game.nailed(0.51) && !game.nailed(null));
+    ok('...worded so, with a comma in the numbers too', /nailed it/.test(game.pastText({ guess: 81, off: 0.5, questions: 1 }, say, n)) && /off by 0,51/.test(game.pastText({ guess: 81, off: 0.51, questions: 1 }, say, n)));
+    let id = 20;
+    const plays = async (percent, guess) => {
+      const mine = String(id++);
+      save([ca(1, 'Made-up Unit 1 Test', 40, 50), ca(3, 'Made-up Midterm Exam', 81, 100), ca(Number(mine), 'Made-up Test ' + mine, percent, 100)]);
+      const x = grades.gradesView(undefined, { assignments: true }).classes[0].assignments.find(y => y.id === mine);
+      const first = await game.play({ key: x.guessing.key, guess });
+      const again = await game.play({ key: x.guessing.key, friend: true, guess });
+      return [first, again].map(y => game.nailed(y.off) && /nailed it/.test(game.revealText(y, say, String).text)).join();
+    };
+    // 80.8 - 80.3 and 81.3 - 80.8 don't come out as exactly 0.5.
+    ok('...a guess exactly 0.5 off, both ways round and through floating point', [await plays(81.5, 81), await plays(81.5, 82), await plays(80.8, 80.3), await plays(80.8, 81.3)].every(y => y === 'true,true'));
+    ok('...0.51 and 0.6 off aren\'t', [await plays(81.51, 81), await plays(81.6, 81)].every(y => y === 'false,false'));
+  }
+  // The rest starts from the grades as they were.
+  save([ca(1, 'Made-up Unit 1 Test', 40, 50), ca(2, 'Made-up Homework', 9, 10), ca(3, 'Made-up Midterm Exam', 81, 100), ca(4, 'Made-up Homework 2', 10, 10)]);
+  grades.gradesView(undefined, { assignments: true });
+
   // ── the AI answers one word, whatever it writes ──
   save([...[ca(1, 'Made-up Unit 1 Test', 40, 50), ca(2, 'Made-up Homework', 9, 10), ca(3, 'Made-up Midterm Exam', 81, 100), ca(4, 'Made-up Homework 2', 10, 10)], ca(5, 'Made-up Final', 93, 100)]);
   set({ gradeGame: true, gradeGameAi: true });
@@ -127,6 +196,16 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   ok('...anything else is Not sure', r.ok && r.answer === 'unsure');
   r = await game.play({ key: fin.guessing.key, give: true }, { s });
   ok('Just show me: the score, no guess', r.ok && r.skipped && r.percent === 93 && r.guess === null);
+
+  {
+    const before = fs.readFileSync(game.FILE, 'utf8');
+    r = await game.play({ key: fin.guessing.key, friend: true, ai: 'is it 93?' }, { s, complete: async () => ({ ok: true, text: 'Yes! It is 93%.' }) });
+    ok('someone else can ask the AI too, one word back and nothing kept', r.ok && r.answer === 'yes' && !/93%/.test(JSON.stringify(r)) && fs.readFileSync(game.FILE, 'utf8') === before, JSON.stringify(r));
+    r = await game.play({ key: fin.guessing.key, friend: true, ai: 'is it 93?' }, { s: { ...s, gradeGameAi: false }, complete: async () => ({ ok: true, text: 'Yes' }) });
+    ok('...only with its switch on', !r.ok && r.why === 'aioff');
+    r = await game.play({ key: fin.guessing.key, friend: true, guess: 90 }, { s });
+    ok('...and on a grade that was just shown, there\'s no owner\'s guess to compare', r.ok && r.owner === null && r.off === 3);
+  }
 
   // ── off again: the file goes, everything shows ──
   save([ca(5, 'Made-up Final', 93, 100), ca(6, 'Made-up Test 3', 50, 100)]);

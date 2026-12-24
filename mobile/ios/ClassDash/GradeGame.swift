@@ -8,6 +8,11 @@
 // gradeGame); the phone never has it before the reveal. The buttons' words
 // come from the computer too (/api/grades/detail's game), in its language.
 // With sample data, DemoGradeGame below stands in for the computer.
+//
+// Let someone else guess is the same sheet on a finished grade, for a friend
+// or parent holding the phone: friend is sent with every move, the computer
+// saves nothing, and it's shown full screen so the grade behind it isn't
+// peeking out. The questions asked live only here.
 
 import SwiftUI
 
@@ -40,11 +45,15 @@ struct GradeGameReply: Decodable {
     var text: String?
     var scoreText: String?
     var percentText: String?
+    /// Someone else's round: the owner's own guess, to compare with.
+    var ownerText: String?
 }
 
 struct GradeGameSheet: View {
     let work: GradeWork
     let game: GradeGameInfo
+    /// Someone else's round on a grade that's already shown.
+    var friend = false
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -72,7 +81,7 @@ struct GradeGameSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.bg)
-            .navigationTitle(game.w("open", "Guess it"))
+            .navigationTitle(friend ? game.w("friendTitle", "Guess this grade") : game.w("open", "Guess it"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -86,7 +95,7 @@ struct GradeGameSheet: View {
             }
         }
         .presentationDetents([.large])
-        .onAppear { log = work.guessing?.questions ?? [] }
+        .onAppear { if !friend { log = work.guessing?.questions ?? [] } }
     }
 
     private var header: some View {
@@ -106,7 +115,7 @@ struct GradeGameSheet: View {
     }
 
     @ViewBuilder private var playing: some View {
-        Text(game.w("intro", "Ask yes/no questions about your percent, then guess it."))
+        Text(friend ? game.w("friendIntro", "Ask yes/no questions about the percent, then guess it.") : game.w("intro", "Ask yes/no questions about your percent, then guess it."))
             .font(.system(size: 14)).foregroundStyle(Theme.dim)
         if !log.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
@@ -157,12 +166,16 @@ struct GradeGameSheet: View {
 
     private func reveal(_ r: GradeGameReply) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(r.text ?? "").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pixelCard()
+            VStack(alignment: .leading, spacing: 6) {
+                Text(r.text ?? "").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.text)
+                if let o = r.ownerText { Text(o).font(.system(size: 14)).foregroundStyle(Theme.dim) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pixelCard()
             Button(game.w("done", "Done")) {
                 dismiss()
-                Task { await store.sync() }
+                // Someone else's round changed nothing to fetch.
+                if !friend { Task { await store.sync() } }
             }
             .buttonStyle(PixelButtonStyle(primary: true))
         }
@@ -198,16 +211,18 @@ struct GradeGameSheet: View {
         if !give {
             guard let n = typedNumber else { problem = game.w("needsNumber", "Type a percent first."); return }
             move = ["guess": n]
+            if friend { move["asked"] = log.count }
         }
         numberFocused = false
         send(move)
     }
 
     private func send(_ move: [String: Any], then: @escaping () -> Void = {}) {
-        guard !busy, let key = work.guessing?.key else { return }
+        guard !busy, let key = friend ? work.guessedKey : work.guessing?.key else { return }
         numberFocused = false; typedFocused = false
         busy = true; problem = nil
         var m = move; m["key"] = key
+        if friend { m["friend"] = true }
         Task {
             let r = await store.gradeGame(m)
             busy = false
@@ -227,6 +242,18 @@ struct GradeGameSheet: View {
     private var asked = 0
     /// The sample's class average, out of 100 (Demo.swift's stats for it).
     nonisolated static let mean = 76.5
+    /// A sample grade that's already been guessed, for Let someone else
+    /// guess: the work in the sample data with friendKey as its guessedKey
+    /// has this percent, and this guess by the student.
+    nonisolated static let friendKey = "demo-guessed-test"
+    nonisolated static let friendPercent = 88.0
+    nonisolated static let friendOwner = (guess: 85.0, questions: 4)
+    nonisolated static let friendPast = "You guessed 85%, off by 3 (4 questions)"
+
+    /// Like nailed() in 70-grade-game.js: half a percent off still counts.
+    private static func nailed(_ off: Double) -> Bool { off <= 0.5 }
+    private static func offBy(_ guess: Double, _ percent: Double) -> Double { (abs(guess - percent) * 100).rounded() / 100 }
+    private static func questions(_ n: Int) -> String { n == 1 ? "1 question" : "\(n) questions" }
 
     static let info = GradeGameInfo(
         ai: false,
@@ -237,7 +264,8 @@ struct GradeGameSheet: View {
                 "agesUs": "The age questions go by US ages: 18 to vote, 21 to drink, 65 to retire, and about 80 for the last one. Where you live they might be different."])
 
     func play(_ move: [String: Any]) -> GradeGameReply {
-        let p = percent
+        let friend = move["friend"] as? Bool == true
+        let p = friend ? Self.friendPercent : percent
         let num = { (d: Double) in d.formatted(.number.precision(.fractionLength(0...2))) }
         if let ask = move["ask"] as? String {
             var yes: Bool
@@ -259,17 +287,22 @@ struct GradeGameSheet: View {
             case "mean": yes = p > Self.mean
             default: return GradeGameReply(ok: false, why: "That didn't work.")
             }
-            asked += 1
+            if !friend { asked += 1 }
             return GradeGameReply(ok: true, answer: yes ? "yes" : "no", line: "\(label) \(yes ? "Yes" : "No")")
         }
-        defer { percent = Double(Int.random(in: 45...98)); asked = 0 }
-        let score = GradeGameReply(ok: true, scoreText: num(p), percentText: num(p) + "%")
+        defer { if !friend { percent = Double(Int.random(in: 45...98)); asked = 0 } }
+        var score = GradeGameReply(ok: true, scoreText: num(p), percentText: num(p) + "%")
+        if friend {
+            let own = Self.friendOwner, off = Self.offBy(own.guess, p)
+            score.ownerText = "The student's own guess was \(num(own.guess))%: \(Self.nailed(off) ? "nailed it, in" : "off by \(num(off)), after") \(Self.questions(own.questions))."
+        }
         if move["give"] as? Bool == true { var r = score; r.text = "It was \(num(p))%."; return r }
         let g = move["guess"] as? Double ?? 0
-        let off = (abs(g - p) * 100).rounded() / 100
-        let q = asked == 1 ? "1 question" : "\(asked) questions"
+        let off = Self.offBy(g, p)
+        let q = Self.questions(friend ? move["asked"] as? Int ?? 0 : asked)
+        let who = friend ? "This guess was" : "You guessed"
         var r = score
-        r.text = off < 0.5 ? "It was \(num(p))%. You guessed \(num(g))%: nailed it, in \(q)!" : "It was \(num(p))%. You guessed \(num(g))%: off by \(num(off)), after \(q)."
+        r.text = Self.nailed(off) ? "It was \(num(p))%. \(who) \(num(g))%: nailed it, in \(q)!" : "It was \(num(p))%. \(who) \(num(g))%: off by \(num(off)), after \(q)."
         return r
     }
 }

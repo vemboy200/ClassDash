@@ -185,6 +185,8 @@ struct APIGradeDetail: Codable {
         /// Guess my grade: hidden until guessed, or how close the guess was.
         var guessing: GradeGuessing?
         var guessed: String?
+        /// A finished one's key, for letting someone else guess it.
+        var guessedKey: String?
     }
     struct Class: Codable { var `class`: String?; var source: String?; var history: [Point]?; var assignments: [Work]?; var guessing: Bool? }
     var classes: [Class]?
