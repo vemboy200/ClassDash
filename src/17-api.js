@@ -202,6 +202,9 @@ function toPublic(x, now) {
     linked: x.parts
       ? { done: x.partsDone, total: x.partsTotal, parts: x.parts.map(p => ({ ...p })) }
       : null,
+    // Work on another platform that looks like the same (71-link-suggestions.js):
+    // null, or the other one's id, title, platform and link.
+    linkSuggestion: x.suggestion || null,
     platform: x.platform || 'Google Classroom',
     type: x.type || null,
     link: x.link || null,
@@ -1164,7 +1167,7 @@ function watchForChanges() {
   // (The Mac reports a Cyrillic name in another Unicode form, hence normalize.)
   // The collected data too, for the same reason: a follower's copy of a file
   // arrives by rename, which would end a watch on the file itself.
-  const CARD_FILES = new Set(['не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt', 'assignment-links.json', 'last-collection.json', 'messages.json', 'virtual-assignments.json', 'check-status.json'].map(name => name.normalize('NFC')));
+  const CARD_FILES = new Set(['не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt', 'assignment-links.json', 'not-same-work.json', 'last-collection.json', 'messages.json', 'virtual-assignments.json', 'check-status.json'].map(name => name.normalize('NFC')));
   try {
     fs.watch(PROJECT_ROOT, (kind, name) => {
       if (!name || CARD_FILES.has(String(name).normalize('NFC'))) debounced();

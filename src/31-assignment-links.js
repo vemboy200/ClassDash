@@ -16,9 +16,13 @@
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
+const { suggestLinks, pairKey } = require('./71-link-suggestions.js');
 
 const FILE = path.join(PROJECT_ROOT, 'assignment-links.json');
 const STATE_FILE = path.join(PROJECT_ROOT, 'last-collection.json');
+// Pairs that aren't the same work, so they're never suggested again
+// (71-link-suggestions.js): [[id, id], ...].
+const NOT_SAME_FILE = path.join(PROJECT_ROOT, 'not-same-work.json');
 
 function readLinks() {
   try {
@@ -76,9 +80,44 @@ function link(a, b) {
   return { ok: true, items };
 }
 
-/** Undoes the whole link the assignment is part of. */
+function readNotSame() {
+  try {
+    const list = JSON.parse(fs.readFileSync(NOT_SAME_FILE, 'utf8'));
+    return Array.isArray(list) ? list.filter(p => Array.isArray(p) && p.length === 2) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Remembers that these assignments aren't each other's: every pair of them. */
+function rememberNotSame(ids) {
+  const list = readNotSame();
+  const known = new Set(list.map(([a, b]) => pairKey(a, b)));
+  const before = list.length;
+  ids.forEach((a, i) => ids.slice(i + 1).forEach(b => { if (!known.has(pairKey(a, b))) list.push([a, b]); }));
+  if (list.length === before) return;
+  // Renamed into place: the server reads this the moment it changes, and half
+  // a file would read as no answers at all.
+  const temp = `${NOT_SAME_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(list, null, 2));
+  fs.renameSync(temp, NOT_SAME_FILE);
+}
+
+/** "Not the same" on a suggestion. Saying it twice is fine. */
+function dismiss(a, b) {
+  a = String(a || '').trim(); b = String(b || '').trim();
+  if (!a || !b || a === b) return { ok: false, why: 'needs two different assignments' };
+  rememberNotSame([a, b]);
+  return { ok: true };
+}
+
+/**
+ * Undoes the whole link the assignment is part of. Whoever splits a link has
+ * said its parts aren't the same work, so they aren't suggested again either.
+ */
 function unlink(id) {
   const list = readLinks();
+  rememberNotSame(list.filter(g => g.items.includes(id)).flatMap(g => g.items));
   const next = list.filter(g => !g.items.includes(id));
   if (next.length === list.length) return { ok: false, why: 'not linked' };
   writeLinks(next);
@@ -146,4 +185,38 @@ function mergeLinked(items, links = readLinks(), dueOf = x => (x.due_iso ? new D
   return out;
 }
 
-module.exports = { FILE, readLinks, link, unlink, mergeLinked, isDone };
+/**
+ * Puts `suggestion` ({ id, title, platform, link } of the other one) on the
+ * items of sortIntoBuckets()'s buckets that look like the same work. Only on
+ * what's still to do: not materials, "Not urgent", hidden, removed or turned
+ * in. A linked item is out altogether, even one whose other part is gone.
+ */
+function addSuggestions({ burning, later, overdue, done, gone }) {
+  if (require('./19-settings.js').read().assignmentLinkSuggestions === false) return;
+  const { linkMap, linkedName } = require('./29-class-links.js');
+  const map = linkMap();
+  const linked = new Set(readLinks().flatMap(g => g.items));
+  const open = [...burning, ...later, ...overdue.filter(x => !x.hidden)];
+  const closed = [...done, ...overdue.filter(x => x.hidden), ...gone.filter(isDone)];
+  const facts = isOpen => x => ({
+    id: x.id, title: x.title, platform: x.platform || 'Google Classroom',
+    // The page's items don't have their linked class yet, the API's do.
+    class: linkedName(x.sourceClass || x.class, map),
+    // A note means the date is a stand-in for one the teacher never set.
+    due: x.note ? null : x.due_at || (x.due_iso ? new Date(x.due_iso) : null),
+    link: x.link, description: x.description, open: isOpen,
+  });
+  // The link action's two ids are split at a comma.
+  const usable = x => x.id && !String(x.id).includes(',') && !linked.has(x.id);
+  const pairs = suggestLinks([...open.filter(usable).map(facts(true)), ...closed.filter(usable).map(facts(false))],
+    new Set(readNotSame().map(([a, b]) => pairKey(a, b))));
+  if (!pairs.length) return;
+  const byId = new Map(open.map(x => [x.id, x]));
+  const about = x => ({ id: x.id, title: x.title, platform: x.platform || 'Google Classroom', link: x.link || null });
+  for (const { a, b } of pairs) {
+    byId.get(a).suggestion = about(byId.get(b));
+    byId.get(b).suggestion = about(byId.get(a));
+  }
+}
+
+module.exports = { FILE, NOT_SAME_FILE, readLinks, link, unlink, dismiss, mergeLinked, addSuggestions, isDone };

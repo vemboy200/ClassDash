@@ -246,6 +246,7 @@ function dashboardView(data) {
     description: typeof x.description === 'string' && x.description.trim() ? x.description : null,
     locked: x.locked ? { why: x.locked.why, at: iso(x.locked.at), module: x.locked.module || null } : null,
     parts: x.parts || null, partsDone: x.partsDone || 0, partsTotal: x.partsTotal || 0,
+    suggestion: x.suggestion || null,
   });
 
   // Materials only show new ones: old ones are already read.
@@ -2076,6 +2077,11 @@ ${classLinksField(s.classLinks)}
         <span class="field-name">${escapeHtml(t('settingsAssignmentLinksSameClass'))}</span>
         <input type="checkbox" class="toggle" data-bool-key="assignmentLinksSameClass"${s.assignmentLinksSameClass ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsAssignmentLinksSameClassHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsLinkSuggestions'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="assignmentLinkSuggestions"${s.assignmentLinkSuggestions !== false ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsLinkSuggestionsHint'))}</span>
       </label>` },
     { id: 'calendar', label: t('settingsSectionCalendar'), desc: t('settingsDescCalendar'), swap: 'schedule', body: calendarSettings() },
     { id: 'schedule', label: t('settingsSectionSchedule'), desc: t('settingsDescSchedule'), swap: 'calendar', body: `
@@ -4458,6 +4464,14 @@ ${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { g
   .instructions-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; padding: 4px 0 6px; }
   .instructions-text a { color: var(--new); }
   .row.gone .instructions { opacity: .55; border-style: dashed; }
+  /* "Looks like the same work as …": small print under the card. */
+  .link-suggestion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 5px 10px 0; font-size: 13px; color: var(--dim); }
+  .link-suggestion[hidden] { display: none; }
+  .link-suggestion-text { overflow-wrap: anywhere; min-width: 0; }
+  .link-suggestion button { font: inherit; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .link-suggestion button:hover { color: var(--new); }
+  .link-suggestion button:disabled { cursor: progress; opacity: .6; }
+  body.linking .link-suggestion { display: none; }
   /* A card's buttons, full size in their usual place beside the card, but
      only while the card is hovered (or focused); always on a touch screen.
      They slide out from the card's edge and fade in: a grid column going
@@ -4825,6 +4839,7 @@ const WORDS = ${JSON.stringify({
   progressStarting: t('progressStarting'),
   progressFinishing: t('progressFinishing'),
   linkPick: t('linkPick'),
+  linkSuggestionFailed: t('linkSuggestionFailed'),
   linkPickSameClass: t('linkPickSameClass'),
   linkNoTargets: t('linkNoTargets'),
   linkFailed: t('linkFailed'),
@@ -9203,6 +9218,25 @@ function unlinkItem(e, button) {
   dispatchAction('unlinkAssignment', button.closest('.row').getAttribute('data-id'), afterLinkChange);
   if (!canAct()) setTimeout(function () { location.reload(); }, 1500);
   return false;
+}
+
+// Link or Not the same on a suggestion. What went wrong is said in the line
+// itself: the link bar, where picking by hand says it, isn't open.
+function answerSuggestion(button, action) {
+  var line = button.closest('.link-suggestion');
+  var buttons = line.querySelectorAll('button');
+  for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+  var arg = button.closest('.row').getAttribute('data-id') + ',' + line.getAttribute('data-other');
+  dispatchAction(action, arg, function (res) {
+    if (res && res.ok === false) {
+      for (var i = 0; i < buttons.length; i++) buttons[i].disabled = false;
+      line.querySelector('.link-suggestion-text').textContent = WORDS.linkSuggestionFailed + (res.why ? ': ' + res.why : '');
+      return;
+    }
+    line.hidden = true;
+    reloadOrWaitForData();
+  });
+  if (!canAct()) setTimeout(function () { location.reload(); }, 1500);
 }
 
 document.addEventListener('keydown', function (e) {
