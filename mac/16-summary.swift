@@ -88,6 +88,32 @@ func resolveProjectDir() -> (path: String, valid: Bool) {
 var (projectDir, hasValidProjectDir) = resolveProjectDir()
 var pagePath: String { projectDir + "/summary.html" }
 
+// BEGIN Swap in app
+// Puts a new copy of the app where the old one is. The new one is copied beside
+// it first, and the old one is only moved out of the way once that worked, so a
+// full disk or a copy that breaks off leaves the installed app as it was.
+func swapInApp(from new: String, to destination: String) throws {
+    let files = FileManager.default
+    let incoming = destination + ".new", old = destination + ".old"
+    // Left by an update that was cut off. If only the old one is there, it's the app.
+    if !files.fileExists(atPath: destination), files.fileExists(atPath: old) { try files.moveItem(atPath: old, toPath: destination) }
+    try? files.removeItem(atPath: incoming)
+    try? files.removeItem(atPath: old)
+    do { try files.copyItem(atPath: new, toPath: incoming) } catch {
+        try? files.removeItem(atPath: incoming)
+        throw error
+    }
+    let had = files.fileExists(atPath: destination)
+    if had { try files.moveItem(atPath: destination, toPath: old) }
+    do { try files.moveItem(atPath: incoming, toPath: destination) } catch {
+        if had { try? files.moveItem(atPath: old, toPath: destination) }
+        try? files.removeItem(atPath: incoming)
+        throw error
+    }
+    try? files.removeItem(atPath: old)
+}
+// END Swap in app
+
 /// Records what the window did with a link, next to the notifier's own log.
 ///
 /// THE WINDOW IS AS SILENT AS THE NOTIFIER WAS.
@@ -3611,10 +3637,7 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         logWindow("install update: copying to /Applications")
         let destination = "/Applications/ClassDash.app"
         do {
-            if FileManager.default.fileExists(atPath: destination) {
-                try FileManager.default.removeItem(atPath: destination)
-            }
-            try FileManager.default.copyItem(atPath: mountedApp, toPath: destination)
+            try swapInApp(from: mountedApp, to: destination)
         } catch {
             DispatchQueue.main.async { self.showInstallFailedAlert("couldn't install to /Applications: \(error.localizedDescription)") }
             return
