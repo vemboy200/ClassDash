@@ -2005,7 +2005,9 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         // settings were applied, by name).
         // Nor a workspace save or export: what was written on a PDF. Nor the
         // workspace's study tools (study...): the student's own flashcards.
-        logWindow(["config", "wsSave", "wsExport"].contains(action) || action.hasPrefix("study") ? "bridge: \(action) (payload not logged)" : "bridge: \(action) \(arg)")
+        // Nor the Q password, or a question to an AI: the same list as
+        // act()'s in 21-notifier-actions.js.
+        logWindow(["config", "wsSave", "wsExport", "saveGradesPassword", "gradesAsk", "gradeGame", "workspaceAsk"].contains(action) || action.hasPrefix("study") ? "bridge: \(action) (payload not logged)" : "bridge: \(action) \(arg)")
 
         // The setup actions need native dialogs (a file picker, alerts, a
         // browser window), so they never reach the notifier script.
