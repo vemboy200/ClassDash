@@ -57,8 +57,9 @@ ok('the Mac app logs an argument only through actionForLog()', !swift.split('\n'
   ok('a password too long for the keychain command never reaches it', ran === 0 && why === 'the password is too long', why);
 
   // ── the Mac app's ──
-  if (!cp.spawnSync('which', ['swiftc']).stdout.toString().trim()) {
-    console.log('window-log: swiftc not found, skipping the compiled checks');
+  // GitHub's Linux machines have swiftc too, but not the Mac-only autoreleasepool.
+  if (process.platform !== 'darwin' || !cp.spawnSync('which', ['swiftc']).stdout.toString().trim()) {
+    console.log('window-log: needs a Mac with swiftc, skipping the compiled checks');
     return;
   }
   const from = swift.indexOf('// BEGIN Window log'), to = swift.indexOf('// END Window log');
