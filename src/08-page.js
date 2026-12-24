@@ -673,13 +673,45 @@ function settingsBadge() {
   return n ? `<span class="nav-badge">${n}</span>` : '';
 }
 
+/**
+ * Automatic checks stopped on purpose (71-check-pause.js): the line that says
+ * so, and until when, with Resume for a pause. Plain words in the ordinary
+ * color, since nothing is wrong. Empty when they aren't stopped, and for
+ * quiet hours when there are no automatic checks to hold back.
+ */
+function checksPausedLine(now = new Date()) {
+  const s = readSettings();
+  const quiet = require('./71-check-pause.js').state(s, now.getTime());
+  if (!quiet.paused || (quiet.reason === 'hours' && !checksByItself(s))) return '';
+  // Under a day away, the time alone can only mean one moment.
+  const when = ms => new Date(ms).toLocaleString(locale(), { ...(ms - now.getTime() >= 24 * 3600e3 ? { weekday: 'short' } : {}), hour: 'numeric', minute: '2-digit' });
+  const text = quiet.reason === 'hours' ? t('checksQuietHours', when(quiet.until))
+    : quiet.until > quiet.pausedUntil ? t('checksPausedThenHours', when(quiet.pausedUntil), when(quiet.until))
+    : t('checksPaused', when(quiet.until));
+  return `<div class="checks-paused"><span>${escapeHtml(text)}</span>${quiet.pausedUntil
+    ? ` <button type="button" class="mini-btn" onclick="resumeChecks(this)">${escapeHtml(t('checksResume'))}</button>` : ''}<span class="result checks-paused-result"></span></div>`;
+}
+function checksByItself(s) {
+  const { clampMinutes } = require('./52-check-schedule.js');
+  return clampMinutes(s.freshCheckAwakeMinutes) > 0 || clampMinutes(s.freshCheckAsleepMinutes) > 0;
+}
+/** The line above, or the buttons that start a pause: in the status panel and
+ *  in Settings → Checking. Nothing when there are no automatic checks. */
+function checksPauseControls(now) {
+  const line = checksPausedLine(now);
+  if (/resumeChecks/.test(line) || !checksByItself(readSettings())) return line;
+  return `${line}<div class="checks-pause"><span>${escapeHtml(t('checksPauseFor'))}</span>${[1, 3, 8, 24].map(h =>
+    ` <button type="button" class="mini-btn" onclick="pauseChecks(this, ${h * 60})">${escapeHtml(t('checksPauseHours', h))}</button>`).join('')}<span class="result checks-paused-result"></span></div>`;
+}
+
 function dashPieces(updatedAt, now) {
   const time = updatedAt.toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return {
     sync: syncIndicator(),
     status: checkStatusIndicator(),
-    statusPanel: checkStatusPanel(),
-    updated: `<div class="nav-updated">${escapeHtml(t('updated'))} ${escapeHtml(time)}</div>`,
+    statusPanel: checkStatusPanel(now),
+    updated: `<div class="nav-updated">${escapeHtml(t('updated'))} ${escapeHtml(time)}${checksPausedLine(now)}</div>`,
+    checksPause: checksPauseControls(now),
     bannersTop: setupAndSignInBanners(),
     bannersBelow: pendingScheduleAndUpdateBanners(now),
     notices: settingsNotices(),
@@ -2161,7 +2193,27 @@ ${field('freshCheckAsleepMinutes', t('settingsFreshCheckAsleep'), String(s.fresh
         <span class="field-name">${escapeHtml(t('settingsFreshCheckCharging'))}</span>
         <input type="checkbox" class="toggle" data-bool-key="freshCheckOnlyWhenCharging"${s.freshCheckOnlyWhenCharging ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsFreshCheckChargingHint'))}</span>
-      </label>` },
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsQuietHours'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="quietHours"${s.quietHours ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsQuietHoursHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsQuietHoursStart'))}</span>
+        <input type="time" data-key="quietHoursStart" value="${escapeHtml(s.quietHoursStart)}">
+        <span class="field-hint"></span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsQuietHoursEnd'))}</span>
+        <input type="time" data-key="quietHoursEnd" value="${escapeHtml(s.quietHoursEnd)}">
+        <span class="field-hint">${escapeHtml(t('settingsQuietHoursEndHint'))}</span>
+      </label>
+      <div class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsChecksPause'))}</span>
+        <span class="field-with-value">${livePiece('checksPause', checksPauseControls(new Date()))}</span>
+        <span class="field-hint">${escapeHtml(t('settingsChecksPauseHint'))}</span>
+      </div>` },
     // The update's page (updatePage), opened from the Updates card at the
     // top, not a row of the menu.
     { id: 'update', notInMenu: true, label: t('updatePageTitle'), body: `
@@ -2506,7 +2558,7 @@ function checkStatusIndicator() {
  * lives in the sidebar, and this panel opens beside it, fixed, outside
  * the sidebar's own scrolling column.
  */
-function checkStatusPanel() {
+function checkStatusPanel(now) {
   const status = checkStatus();
   const row = (key, label) => {
     const s = shownStatus(status[key]);
@@ -2524,6 +2576,7 @@ function checkStatusPanel() {
   return `  <div class="check-status-panel" id="check-status-panel" hidden>
     <div class="check-status-panel-title">${escapeHtml(t('checkStatusTitle'))}</div>
 ${rows.length ? rows.join('\n') : `      <div class="check-status-row"><span class="check-status-word">${escapeHtml(t('checkSummaryNone'))}</span></div>`}
+    ${checksPauseControls(now)}
   </div>`;
 }
 
@@ -2812,7 +2865,7 @@ function pixelCornerCss() {
   const BUTTONS = '.reload, .check-status, .quiet, .filters button, .mini-btn, .dash-edit, .dash-hide, ' +
     '.show-hidden-btn, .reminder-toggle-btn, .reminder-add button';
   const each = (list, suffix) => list.split(', ').map(s => s + suffix).join(', ');
-  const FIELDS = '.setting-row input[type="text"], .setting-row input[type="password"], ' +
+  const FIELDS = '.setting-row input[type="text"], .setting-row input[type="time"], .setting-row input[type="password"], ' +
     '.setting-row select, #schedule-settings select, #schedule-settings input, .reminder-add input[type="text"], ' +
     '.reminder-add input[type="datetime-local"], .class-picker, .gc-weight-row input, #gc-question, .gc-history-frame';
   const PILLS = '.count, .plat, .removed-badge, .lock-badge, .class-next-badge, .check-row .count-badge, .gc-flag';
@@ -3201,6 +3254,9 @@ ${cardHtml[id]}
   .check-summary { min-width: 0; overflow: hidden; text-align: left; }
   .check-summary-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-updated { color: var(--dim); font-size: 12px; padding: 2px 10px 0; }
+  .checks-paused, .checks-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+  .nav-updated .checks-paused { font-size: 12px; margin-top: 4px; color: var(--text); }
+  .check-status-panel .checks-paused, .check-status-panel .checks-pause { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 8px; }
   /* Folded down to the icons: no names, each item centred. */
   body.nav-collapsed { --nav-w: 64px; }
   .app-nav.collapsed .nav-brand, .app-nav.collapsed .nav-label, .app-nav.collapsed .reload-label,
@@ -3958,7 +4014,7 @@ ${cardHtml[id]}
      stretched to the full row width, leaving no room for its label. First
      it collapsed to zero width (names vanished entirely), then to one
      word per line. The cause wasn't the label — it was its neighbor. */
-  .setting-row input[type="text"], .setting-row input[type="password"], .setting-row select,
+  .setting-row input[type="text"], .setting-row input[type="time"], .setting-row input[type="password"], .setting-row select,
   #schedule-settings select, #schedule-settings input {
     font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 7px;
     border: 2px solid var(--ink); background: var(--bg); color: var(--text);
@@ -4799,6 +4855,7 @@ const WORDS = ${JSON.stringify({
   photosPerClass: t('photosPerClass', '{n}'),
   collapse: t('collapse'),
   freshCheckHint: t('freshCheckHint'),
+  checksPauseFailed: t('checksPauseFailed'),
   freshCheckLabel: t('freshCheckLabel'),
   stopLabel: t('stopLabel'),
   stopCheckHint: t('stopCheckHint'),
@@ -6097,6 +6154,20 @@ function showGradeTip(e) {
 }
 document.addEventListener('mousemove', showGradeTip);
 document.addEventListener('mouseleave', function () { showGradeTip({ target: null }); });
+
+// Automatic checks off for a while, and back on (71-check-pause.js). What shows
+// changes when the server says it did; only a failure is said here.
+function pauseChecks(btn, minutes) { changeChecksPause(btn, 'pauseChecks', String(minutes)); }
+function resumeChecks(btn) { changeChecksPause(btn, 'resumeChecks', ''); }
+function changeChecksPause(btn, action, arg) {
+  var says = btn.parentNode.querySelector('.checks-paused-result');
+  btn.disabled = true;
+  if (says) says.textContent = '';
+  dispatchAction(action, arg, function (res) {
+    btn.disabled = false;
+    if (says && (!res || !res.ok)) says.textContent = WORDS.checksPauseFailed + (res && res.why ? ': ' + res.why : '');
+  });
+}
 
 function toggleCheckStatusDetail() {
   var panel = document.getElementById('check-status-panel');

@@ -4,7 +4,7 @@ ClassDash runs a small HTTPS server on your own computer, so the data can go som
 
 The server runs as long as ClassDash does, including with its window closed: ClassDash then stays in the menu bar (Mac) or the tray (Windows), whose icon says whether the server is running. **Quit ClassDash** there stops it. Only **this computer can reach it** until you turn on **Allow LAN access**. Turn it on for anything on another device, like Home Assistant or a phone. It's still encrypted and needs the access key, but a laptop goes to school and public Wi-Fi too, so only turn it on if you trust the networks it joins. If you had the Home API on and on the network before v3, LAN access is already on.
 
-Most of it is read-only — the same data this window shows, grades included: each class in `/api/classes` carries the grade it goes by, so Home Assistant can show and graph it, and `/api/grades` has every place's. A few handles change something instead: hiding or un-hiding an assignment, marking one not urgent and back, changing a display setting, starting a check (a quick one or a full one), or stopping one that's running. Every one of those needs `POST` instead of a plain request, and does exactly what the matching button on this page does — nothing a client with the access key couldn't already do by hand from here. The full list of handles, and what to send each one, is in [CONTRIBUTING.md](../CONTRIBUTING.md#api--technical-detail).
+Most of it is read-only — the same data this window shows, grades included: each class in `/api/classes` carries the grade it goes by, so Home Assistant can show and graph it, and `/api/grades` has every place's. A few handles change something instead: hiding or un-hiding an assignment, marking one not urgent and back, changing a display setting, starting a check (a quick one or a full one), stopping one that's running, or pausing the automatic ones. Every one of those needs `POST` instead of a plain request, and does exactly what the matching button on this page does — nothing a client with the access key couldn't already do by hand from here. The full list of handles, and what to send each one, is in [CONTRIBUTING.md](../CONTRIBUTING.md#api--technical-detail).
 
 With **Allow LAN access** on, ClassDash also announces itself on your home network (mDNS, the same thing printers and AirPlay speakers use), as "ClassDash on" your computer's name. Home Assistant can find it that way without you typing an address, and follow it when your computer's address changes. You still check the fingerprint and paste the access key yourself. The announcement holds the port, the certificate fingerprint and whether this computer is a sync master, a follower or neither, never the access key. It reaches Home Assistant when Home Assistant is on the same network (Home Assistant OS, or Docker with host networking); otherwise, type the address as before. A VPN on the computer running ClassDash, like Cloudflare WARP, can keep the announcement from reaching the network while it's on.
 
@@ -45,6 +45,68 @@ A paired phone turns its notifications on with `POST /api/push` and `{"token": "
 A paired iPhone's Live Activity (`src/69-live-activity.js`) works the same way: `POST /api/live` with any of `{"startToken": "<hex push-to-start token>", "activity": {"date": "YYYY-MM-DD", "token": "<hex>"}, "sandbox": false, "auto": true, "lead": 30, "minutesOnly": true, "branded": false}`, or `{"off": true}`; `GET /api/live` answers `{"on", "auto", "lead", "startToken", "running"}` (whether there's a start token, never the token). Every 20 seconds the computer starts it `lead` minutes before the first class with bell times (when `auto`), updates it at each bell and ends it after the last class, through the relay's `/v1/live` with only period numbers and Unix-second times.
 
 When a check shows a notification on the computer, the same title, subtitle and text go to each phone that wants that kind, sealed with its key (AES-256-GCM: 12-byte nonce, ciphertext, 16-byte tag, base64, which is CryptoKit's `SealedBox` combined layout), through the push relay (`relay/push-relay.js`, at `https://sussynotifications.clottie.com/v1/push`; `CLASSDASH_PUSH_RELAY` points elsewhere). If Apple says the token is gone, the computer forgets that phone's notifications.
+
+## Pausing automatic checks
+
+For a program that knows when checking is pointless, like a Home Assistant automation that runs while you're asleep. Only automatic checks stop: `/api/reload`, `/api/check` and the buttons still work.
+
+| Route | What it does |
+|---|---|
+| `POST /api/checks/pause` | Pauses until an end you give: `{"minutes": 480}` or `{"until": "2026-01-31T06:30:00-08:00"}`, one of the two. A time without a time zone is the computer's own. Pausing again replaces the end. |
+| `POST /api/checks/resume` | Ends the pause now. No body needed, and fine when nothing is paused. It doesn't end quiet hours. |
+
+**A pause always has an end**, so an automation that fails can't leave checking off for days. Without one, or with one that's in the past, the answer is a 400 with `{"error": "..."}`. More than 24 hours is cut to 24 hours, and `capped` says so. It survives a restart. When it ends, one check runs within about a minute, unless something was checked in the last 10 minutes.
+
+Pause answers `{"ok": true, "action": "pauseChecks", "capped": false, "automaticChecks": {…}}`, and resume `{"ok": true, "action": "resumeChecks", "resumed": true, "automaticChecks": {…}}`, where `resumed` is whether there was a pause to end. `automaticChecks` is the same as in `GET /api/status`:
+
+| Field | What it is |
+|---|---|
+| `paused` | `true` while automatic checks are stopped on purpose, by a pause or by quiet hours (Settings → Checking) |
+| `reason` | `"pause"`, `"hours"` or `null`. `"pause"` when it's both. |
+| `until` | When automatic checks can run again, counting both: a pause that ends during quiet hours goes on to their end. ISO time, or `null`. |
+| `pausedUntil` | The pause's own end, or `null` when there's no pause. This is the one for a switch that pauses and resumes. |
+
+It's sent on `/api/stream` too, as soon as it changes, also when a pause or quiet hours start or end by themselves. The once-a-minute heartbeat has it as well. It says nothing about whether automatic checks are turned on at all. On a computer that [follows another](#sync-between-two-computers), both routes go to the master while it's connected.
+
+The quiet hours themselves are ordinary settings for `POST /api/settings`: `quietHours` (true or false), `quietHoursStart` and `quietHoursEnd` (`"23:00"`).
+
+In Home Assistant, with the access key in `secrets.yaml` as `classdash_auth: "Bearer <the access key>"`:
+
+```yaml
+rest_command:
+  classdash_pause:
+    url: "https://<the computer's address>:8734/api/checks/pause"
+    method: post
+    verify_ssl: false  # the certificate is ClassDash's own
+    content_type: "application/json"
+    headers:
+      Authorization: !secret classdash_auth
+    payload: '{"minutes": {{ minutes }}}'
+  classdash_resume:
+    url: "https://<the computer's address>:8734/api/checks/resume"
+    method: post
+    verify_ssl: false
+    content_type: "application/json"
+    headers:
+      Authorization: !secret classdash_auth
+    payload: "{}"
+
+automation:
+  - alias: "ClassDash: no checks while I'm asleep"
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.asleep
+    actions:
+      - if: "{{ trigger.to_state.state == 'on' }}"
+        then:
+          - action: rest_command.classdash_pause
+            data:
+              minutes: 600
+        else:
+          - action: rest_command.classdash_resume
+```
+
+If the second half never runs, checking still comes back 10 hours later.
 
 ## Sync between two computers
 

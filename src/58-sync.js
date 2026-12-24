@@ -36,6 +36,8 @@ const COPIED_FILES = [
   'classes.json', 'canvas-classes.json', 'edpuzzle-classes.json',
   'messages.json', 'new.json',
   'class-activity.json', 'check-status.json',
+  // A pause of the master's automatic checks (71-check-pause.js).
+  'check-pause.json',
   'school-calendar.json', 'school-schedule.json',
   'ai-scan.json',
   'grades.json', 'canvas-grades.json', 'classroom-grades.json', 'grade-history.json',
@@ -60,6 +62,7 @@ const SHARED_SETTINGS = [
   // page, how many photos they keep) and what they notify about, and which
   // dashboard cards are hidden, which are the person's, not the screen's.
   'announcementPhotos', 'freshCheckAwakeMinutes', 'freshCheckAsleepMinutes', 'freshCheckOnlyWhenCharging',
+  'quietHours', 'quietHoursStart', 'quietHoursEnd',
   'classTimeoutMs', 'emptyTimeoutMs', 'passLimitMs', 'summaryHours', 'gradeAlerts', 'dashHidden',
 ];
 
@@ -537,7 +540,7 @@ function clearProposal() {
 // happens here and is written down, and the master gets it on reconnecting.
 //
 // Three kinds:
-//   RUNS_ON_MASTER   a check or scan: the master does it while connected, this
+//   RUNS_ON_MASTER   a check or scan, or pausing checks: the master does it while connected, this
 //                    computer when it can't be reached. Never queued, since a
 //                    check from an hour ago isn't worth running later.
 //   LOCAL_TOO        a line added to or taken off a list, safe to do twice, so
@@ -547,7 +550,7 @@ function clearProposal() {
 //
 // Anything else isn't listed because it belongs to this computer (its sign-ins,
 // its window, its AI keys), and just happens here as always.
-const RUNS_ON_MASTER = new Set(['check', 'quickCheck', 'reload', 'stopCheck', 'aiScan', 'checkGrades']);
+const RUNS_ON_MASTER = new Set(['check', 'quickCheck', 'reload', 'stopCheck', 'aiScan', 'checkGrades', 'pauseChecks', 'resumeChecks']);
 const LOCAL_TOO = new Set(['quiet', 'unquiet', 'hide', 'unhide', 'deleteAssignment', 'linkAssignments', 'unlinkAssignment']);
 const FORWARDED = new Set([
   'virtualCreate', 'virtualEdit', 'virtualDone', 'virtualUndone', 'virtualHide', 'virtualUnhide', 'virtualDelete',
