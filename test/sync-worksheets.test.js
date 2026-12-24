@@ -191,7 +191,7 @@ const state = () => (act(follower, 'syncStatus').status || {}).state;
   await until(() => state() === 'cutOff');
   const script = path.join(master, '58-sync.js');
   const now58 = fs.readFileSync(script, 'utf8'), now17 = fs.readFileSync(path.join(master, '17-api.js'), 'utf8');
-  fs.writeFileSync(script, now58.replace('return { version, files, settings, collectedWith, worksheets };', 'return { version, files, settings, collectedWith };'));
+  fs.writeFileSync(script, now58.replace('collectedWith, worksheets, guessing };', 'collectedWith };'));
   fs.writeFileSync(path.join(master, '17-api.js'), now17.replace("urlPath === worksheets.ROUTE || urlPath.startsWith(worksheets.ROUTE + '/')", 'false'));
   page(follower, one).write('for-an-old-master');
   await start(master, port);

@@ -228,8 +228,16 @@ function manifest() {
   // something about them changed is said here.
   let worksheets = null;
   try { worksheets = require('./74-sync-worksheets.js').version(); } catch (e) { console.error('sync: could not list the worksheets:', e.message); }
-  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith, worksheets })).digest('hex');
-  return { version, files, settings, collectedWith, worksheets };
+  // Classes with a grade being guessed here, which a follower's own alerts must
+  // leave the numbers out of (77-follower-news.js). Left out when it can't be
+  // told, which a follower takes as "any of them". A follower lists its own files
+  // with this too, and nobody follows a follower.
+  let guessing;
+  try {
+    guessing = all.gradeGame && !isFollowing() ? require('./services/q/40-grades.js').gradesView(all).classes.filter(c => c.guessing).map(c => c.class).sort() : [];
+  } catch (e) { console.error('sync: could not tell which grades are hidden:', e.message); }
+  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith, worksheets, guessing })).digest('hex');
+  return { version, files, settings, collectedWith, worksheets, guessing };
 }
 
 /** Whether a name someone asked for is a copied file, and so may be sent. */

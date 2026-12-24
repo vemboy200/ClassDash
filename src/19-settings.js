@@ -104,6 +104,10 @@ const DEFAULTS = {
   // Home API port.
   apiPort: 8734,
 
+  // Notifications on a computer that follows another (77-follower-news.js). Its
+  // own choice, not shared, and off: the computer it follows notifies already.
+  followerNotify: false,
+
   // Whether Google Classroom is read at all. On by default: it's what this
   // project started as, and everyone who set it up before this existed has
   // it. Turning it off is what lets a school that only uses Canvas run with
@@ -402,7 +406,7 @@ const TYPES = {
   account: 'number', classTimeoutMs: 'number', emptyTimeoutMs: 'number',
   treatUndatedAsUrgent: 'boolean', skipStaleClasses: 'boolean',
   showEmptyClasses: 'boolean', hideInactiveClasses: 'boolean',
-  apiLan: 'boolean',
+  apiLan: 'boolean', followerNotify: 'boolean',
   staleMonths: 'staleMonths',
   announcementPhotos: 'announcementPhotos',
   passLimitMs: 'number', apiPort: 'number',

@@ -191,6 +191,7 @@ const SERVICES = require('./61-services.js');
 const CANVAS = SERVICES.load('canvas');
 const { setFeedEmail, withoutComments } = require('./services/classroom/12-feed.js');
 const { t, locale } = require('./18-language.js');
+const newsWords = require('./76-news-words.js');
 const SETTINGS = require('./19-settings.js').read();
 
 // Development aid, off unless explicitly configured — see
@@ -2079,15 +2080,6 @@ if (require.main !== module) return;
     return `${text} — in ${days} days`;
   };
 
-  // A short due phrase for the popup: "today", "tomorrow", "in 5 days"
-  const popupWhen = (due) => {
-    const days = daysUntil(now, due);
-    if (days < 0) return t('overdueByDays', days * -1);
-    if (days === 0) return t('today');
-    if (days === 1) return t('tomorrow');
-    return t('inDays', days);
-  };
-
   // "1 new", "2 new", "5 new" — otherwise it reads robotic.
   const pluralizeRu = (n, one, few, many) => {
     const h = n % 100;
@@ -2237,72 +2229,16 @@ if (require.main !== module) return;
     return;
   }
 
-  if (notableNew.length || newlyOpenedClasses.length || freshAnnouncements.length ||
-      (isDigestTime && burning.length)) {
-    // THE POPUP BODY IS JUST THE TITLE AND DUE DATE. No "class such-and-
-    // such, no due date set, treating as by tomorrow" — the previous
-    // version ran three lines, impossible to read on the go. Details live
-    // on the page, the popup just points there.
-    //
-    // Takes the NEAREST one by due date: the lists are already sorted by date.
-    const candidates = notableNew.length ? notableNew : burning;
-    const first = candidates.length
-      ? (candidates.find(x => x.due_at) || candidates[0])
-      : null;
-
-    // A newly opened course is news on its own, and it outranks a list of assignments.
-    let body;
-    if (newlyOpenedClasses.length) {
-      body = `${t('courseOpened')} ${newlyOpenedClasses[0]}`;
-    } else if (freshAnnouncements.length && !notableNew.length) {
-      // No new assignments, but a teacher wrote something — show that.
-      const post = freshAnnouncements[0];
-      body = `${post.author}: ${(post.text || post.title || '').split('\n')[0]}`;
-    } else if (first) {
-      const due = first.due_at
-        ? (first.note ? t('noDueDateSet') : popupWhen(first.due_at))
-        : '';
-      body = due ? `${first.title} — ${due}` : first.title;
-    } else {
-      body = t('openDigestHint');
-    }
-
-    // Counters moved into the subtitle and are spelled out in words.
-    // The previous version, "School · new: 32", the user read as "thirty-
-    // two popups" — and they were right, that's exactly how it reads.
-    const parts = [];
-    if (newlyOpenedClasses.length) {
-      parts.push(t('countCourses', newlyOpenedClasses.length));
-    }
-    if (notableNew.length) parts.push(t('countNew', notableNew.length));
-    if (freshAnnouncements.length) {
-      parts.push(t('countPosts', freshAnnouncements.length));
-    }
-    if (isDigestTime && burning.length) parts.push(t('countDue', burning.length));
-
-    // Something new to a phone, or (only the summary hour's due-soon list)
-    // a due-soon reminder: each can be turned off on its own there.
-    const news = notableNew.length || newlyOpenedClasses.length || freshAnnouncements.length;
-
-    // On a phone the app's name already heads the notification, so "School"
-    // says nothing there: the title says what happened, and from which class
-    // when it's all one class. The counts stay below it only when there's
-    // more than one kind of thing.
-    const oneClass = list => (new Set(list.map(x => x.class)).size === 1 && list[0].class) || '';
-    let phoneTitle;
-    if (newlyOpenedClasses.length) phoneTitle = t('pushNewCourse', newlyOpenedClasses.length);
-    else if (notableNew.length) phoneTitle = t(newWorkWording(notableNew), notableNew.length, oneClass(notableNew));
-    else if (freshAnnouncements.length) phoneTitle = t('pushNewPost', freshAnnouncements.length, oneClass(freshAnnouncements));
-    else phoneTitle = t('pushDueSoon', burning.length);
-    const phone = { title: phoneTitle, subtitle: parts.length > 1 ? parts.join(', ') : '' };
-
-    notify(t('schoolLabel'), parts.join(', '), body, news ? 'new' : 'due', phone);
+  // Its words are in 76-news-words.js, shared with a computer following this one.
+  const popup = newsWords.newsPopup({ notableNew, newlyOpenedClasses, freshAnnouncements, burning: isDigestTime ? burning : [], now, wording: newWorkWording });
+  if (popup) {
+    notify(t('schoolLabel'), popup.subtitle, popup.body, popup.kind, popup.phone);
 
     // Logged exactly what was shown. Otherwise the output can't tell
     // apart "a popup went out" from "the script silently decided not
     // to show one", leaving nothing but a guess as to whether it worked.
-    console.log(`\nShowed a popup: School · ${parts.join(', ')}`);
-    console.log(`                     ${body}`);
+    console.log(`\nShowed a popup: School · ${popup.subtitle}`);
+    console.log(`                     ${popup.body}`);
 
   } else {
     console.log(isDigestTime || !DIGEST_HOURS.length
@@ -2372,17 +2308,12 @@ function recordGradeChanges() {
     const grades = require('./services/q/40-grades.js');
     const changes = history.record(grades.gradesView(s, { raw: true }));
     // A class with a grade being guessed (Settings → Grades → Guess my
-    // grade, 70-grade-game.js) is alerted without its numbers, and always,
-    // since "drops" would give away which way it went.
+    // grade, 70-grade-game.js) is alerted without its numbers.
     const guessing = new Set(grades.gradesView(s).classes.filter(c => c.guessing).map(c => c.class));
-    const alerts = history.alertsFor(changes.filter(ch => !guessing.has(ch.class)), s.gradeAlerts)
-      .concat(s.gradeAlerts === 'off' ? [] : changes.filter(ch => guessing.has(ch.class)));
-    if (!alerts.length) return;
-    const lines = alerts.map(ch => guessing.has(ch.class) ? t('ggAlert', ch.class) : history.changeText(ch, locale()));
-    const body = lines.slice(0, 3).join('\n') + (lines.length > 3 ? '\n' + t('gradeAlertMore', lines.length - 3) : '');
-    notify(t('schoolLabel'), t('gradeAlertTitle', alerts.length), body, 'grades',
-      { title: t('gradeAlertTitle', alerts.length), subtitle: '' });
-    console.log(`\nShowed a grade alert: ${alerts.length} ${alerts.length === 1 ? 'class' : 'classes'}`);
+    const alert = newsWords.gradeAlert(changes, guessing, s.gradeAlerts);
+    if (!alert) return;
+    notify(t('schoolLabel'), alert.title, alert.body, 'grades', { title: alert.title, subtitle: '' });
+    console.log(`\nShowed a grade alert: ${alert.count} ${alert.count === 1 ? 'class' : 'classes'}`);
   } catch (e) {
     console.warn('grade history not recorded:', e.message);
   }

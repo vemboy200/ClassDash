@@ -4826,6 +4826,8 @@ const WORDS = ${JSON.stringify({
   syncWhy_remoteUnreachable: t('syncWhy_remoteUnreachable'),
   syncStopHead: t('syncStopHead'),
   syncStopKeep: t('syncStopKeep'),
+  syncNotify: t('syncNotify'),
+  syncNotifyHint: t(process.platform === 'darwin' ? 'syncNotifyHintMac' : 'syncNotifyHintOther'),
   syncStopRestore: t('syncStopRestore'),
   syncStopConfirm: t('syncStopConfirm'),
   syncFollowersHead: t('syncFollowersHead'),
@@ -6418,6 +6420,17 @@ function drawSyncFollowing(body, res) {
   row.appendChild(withValue);
   row.appendChild(syncEl('span', 'field-hint', syncRemoteWorked ? WORDS.syncRemoteWorks : WORDS.syncRemoteHint));
   body.appendChild(row);
+  var notifyRow = syncEl('label', 'setting-row');
+  notifyRow.appendChild(syncEl('span', 'field-name', WORDS.syncNotify));
+  var notify = syncEl('input', 'toggle');
+  notify.type = 'checkbox';
+  notify.id = 'sync-notify';
+  notify.checked = !!res.notify;
+  // Let go of, since the pane isn't redrawn while something in it has the focus.
+  notify.onchange = function () { notify.blur(); syncDo('config', { followerNotify: notify.checked }); };
+  notifyRow.appendChild(notify);
+  notifyRow.appendChild(syncEl('span', 'field-hint', syncFill(WORDS.syncNotifyHint, { name: name })));
+  body.appendChild(notifyRow);
   body.appendChild(syncEl('h3', '', WORDS.syncStopHead));
   var actions = syncEl('div', 'sync-actions');
   var stop = function (restore) {
@@ -6433,7 +6446,7 @@ function drawSync(res) {
   var body = document.getElementById('sync-body');
   if (!body) return;
   // Unchanged, it's left alone, so what someone's typing isn't lost.
-  var drawing = JSON.stringify([res.status && [res.status.state, res.status.via, res.status.waiting, res.status.lastSync], res.pending, res.proposal, res.followers, res.remoteUrl, !!syncFacts, syncError, syncNearbyList]);
+  var drawing = JSON.stringify([res.status && [res.status.state, res.status.via, res.status.waiting, res.status.lastSync], res.pending, res.proposal, res.followers, res.remoteUrl, res.notify, !!syncFacts, syncError, syncNearbyList]);
   if (drawing === syncLastDrawn) return;
   // "Last copied" moves every few seconds during a check.
   if (body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;

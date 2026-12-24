@@ -549,6 +549,7 @@ async function syncSummary(action) {
     localUrl: saved.master ? saved.master.localUrl || null : null,
     remoteUrl: saved.master ? saved.master.remoteUrl || null : null,
     setAside: require('fs').existsSync(sync.ASIDE_DIR),
+    notify: require('./19-settings.js').read().followerNotify,
   };
 }
 
@@ -613,7 +614,7 @@ function syncAct(action, arg) {
       const given = decodeArg(arg) || {};
       return sync.leave(m).then(left => {
         sync.writeSync({});
-        for (const file of [sync.STATUS_FILE, sync.QUEUE_FILE, require('./75-sync-conflicts.js').REFUSED_FILE]) { try { require('fs').unlinkSync(file); } catch {} }
+        for (const file of [sync.STATUS_FILE, sync.QUEUE_FILE, require('./75-sync-conflicts.js').REFUSED_FILE, require('./77-follower-news.js').FILE]) { try { require('fs').unlinkSync(file); } catch {} }
         const restored = given.restore === true && sync.restoreAside();
         logAction(`  stopped following ${m.name}`);
         redrawCards();

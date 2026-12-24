@@ -36,6 +36,7 @@ sync-proposal.json
 sync-status.json
 sync-queue.json
 sync-refused.json
+follower-news.json
 before-sync/
 api-server.pid
 api-log.txt
