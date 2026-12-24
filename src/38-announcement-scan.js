@@ -42,11 +42,16 @@
  * kept, notInText, sameTitle or sameWork (match is the one already on the
  * list), or notAdded. Nothing of the announcement's own text: that's in
  * messages.json already. One
- * scan at a time (ai-scan.lock): a second one started meanwhile just stops.
+ * scan at a time (ai-scan.lock): one started meanwhile by another process just
+ * stops. Within one process (the server, which every page and phone asks) it
+ * waits its turn, and one for an announcement already being read joins that
+ * scan and gets its answer. What's being read is in live/ai-scan
+ * (28-live-state.js), so every open page and the phone show it on the card.
  */
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
+const live = require('./28-live-state.js');
 
 const STATE_FILE = path.join(PROJECT_ROOT, 'ai-scan.json');
 const LOCK_FILE = path.join(PROJECT_ROOT, 'ai-scan.lock');
@@ -328,8 +333,13 @@ function takeLock() {
   try {
     const pid = Number(fs.readFileSync(LOCK_FILE, 'utf8'));
     if (pid && pid !== process.pid) { try { process.kill(pid, 0); return false; } catch { /* stale */ } }
+    fs.unlinkSync(LOCK_FILE);
   } catch { /* none */ }
-  fs.writeFileSync(LOCK_FILE, String(process.pid));
+  // wx: fails if another process made it since, so two can't both have it.
+  try { fs.writeFileSync(LOCK_FILE, String(process.pid), { flag: 'wx' }); } catch (e) {
+    if (e.code === 'EEXIST') return false;
+    throw e;
+  }
   return true;
 }
 const dropLock = () => { try { fs.unlinkSync(LOCK_FILE); } catch {} };
@@ -485,7 +495,30 @@ async function scanCopy(settings, deps = {}) {
   }
 }
 
-async function scan({ ids, newOnly } = {}, deps = {}) {
+// The scans this process is doing or has waiting, oldest first.
+const inFlight = [];
+
+function scan(what = {}, deps = {}) {
+  const ids = what.ids ? what.ids.map(String) : null;
+  const same = ids && inFlight.find(f => f.ids && ids.every(id => f.ids.includes(id)));
+  if (same) return same.promise;
+  // Each scan reads the state file at its start and writes all of it back, so
+  // two side by side would lose one's record.
+  const ahead = inFlight.length ? inFlight[inFlight.length - 1].promise : null;
+  const job = { ids };
+  inFlight.push(job);
+  job.promise = (async () => {
+    try {
+      if (ahead) await ahead.catch(() => { /* whoever asked for it hears */ });
+      return await runScan(what, deps);
+    } finally {
+      inFlight.splice(inFlight.indexOf(job), 1);
+    }
+  })();
+  return job.promise;
+}
+
+async function runScan({ ids, newOnly } = {}, deps = {}) {
   const settings = deps.settings || require('./19-settings.js').read();
   if (!settings.aiProvider || settings.aiProvider === 'none') return { ok: false, why: 'AI is off' };
   // Picked before it became chats only (Claude Code): not used here.
@@ -499,7 +532,11 @@ async function scan({ ids, newOnly } = {}, deps = {}) {
     seedKnown();
     if (newOnly) return { ok: true, scanned: 0, kept: [], dropped: 0, failed: 0 };
   }
-  if (!takeLock()) return { ok: false, why: 'a scan is already running' };
+  if (!takeLock()) {
+    const reading = live.readScan(PROJECT_ROOT);
+    const same = !!ids && ids.every(id => reading.includes(String(id)));
+    return { ok: false, busy: true, why: same ? 'this announcement is already being read' : 'a scan is already running' };
+  }
   try {
     // The settings the model is asked with: LM Studio's are pointed at the
     // scan's own small copy once it's loaded (scanCopy), before the first ask.
@@ -515,12 +552,16 @@ async function scan({ ids, newOnly } = {}, deps = {}) {
 
     const result = { ok: true, scanned: 0, kept: [], dropped: 0, failed: 0 };
     const others = existing();
-    for (const a of todo) {
+    // Picked ones all count as being read until each is done; the automatic
+    // scan says one at a time, since it may stop before the rest.
+    if (!newOnly) live.setScan(PROJECT_ROOT, todo.map(a => a.id));
+    for (const [i, a] of todo.entries()) {
       // The automatic scan steps aside between announcements (mayScanNow);
       // memory only counts until its own copy of the model is in.
       if (newOnly) {
         const may = mayScanNow(settings, deps, { memory: !asking });
         if (!may.ok) { result.held = may.why; break; }
+        live.setScan(PROJECT_ROOT, [a.id]);
       }
       if (!asking) {
         const copy = await scanCopy(settings, deps);
@@ -567,9 +608,11 @@ async function scan({ ids, newOnly } = {}, deps = {}) {
       known.add(a.id);
       result.scanned++;
       writeState({ known: [...known], scanned: state.scanned });
+      if (!newOnly) live.setScan(PROJECT_ROOT, todo.slice(i + 1).map(x => x.id));
     }
     return result;
   } finally {
+    live.setScan(PROJECT_ROOT, []);
     dropLock();
   }
 }

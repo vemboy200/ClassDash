@@ -19,6 +19,7 @@ const { read: readSettings, appliedFetchSettings, pendingFetchKeys, secretSaved 
 const secrets = require('./16-secrets.js');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
+const trends = require('./77-trends.js');
 // The API's token/fingerprint aren't settings — nothing here writes
 // them, 23-api-security.js is the only writer — just values this page
 // reads at redraw time to show in the panel. See that file's own
@@ -309,6 +310,9 @@ function dashboardView(data) {
     // "You can relax" is a verdict; the page holds it back while a check runs.
     nothingDue: !data.burning.length && !data.later.length && !newMaterials.length,
     aiOn,
+    // The announcements an AI scan is reading right now, whoever started it.
+    // Not on the cards themselves, so one starting doesn't redraw its card.
+    scanning: require('./28-live-state.js').readScan(PROJECT_ROOT),
     reminderClasses: reminderClassChoices(settings),
     nextMeetings: schoolSchedule.nextMeetings(now),
     pieces: dashPieces(data.updatedAt || now, now),
@@ -1556,6 +1560,16 @@ function leadSvg() {
     [0, 0, 12, 2, '#5b5f66'], [1, 0, 10, 1, '#8a8f98'], [0, 0, 1, 2, '#3a3d42'],
   ])}</svg>`;
 }
+// The desk and its status line, on their own: the trend archive (77-trends.js)
+// plays them without the rest.
+function inventorDeskBody() {
+  return `          <div class="gc-desk" id="gc-desk">
+            <div class="gc-drag gc-cb" id="gc-cb" role="img" aria-label="${escapeHtml(t('gcInventLaptop'))}" data-start="16,30" style="left: 16px; top: 30px">${chromebookSvg()}</div>
+            <div class="gc-drag gc-lead" id="gc-lead" role="img" aria-label="${escapeHtml(t('gcInventLead'))}" data-start="320,120" style="left: 320px; top: 120px">${leadSvg()}</div>
+          </div>
+          <p class="hint gc-invent-status"><span class="gc-invent-smoking">${escapeHtml(t('gcInventSmoking'))}</span><span class="gc-invent-done">${escapeHtml(t('gcInventDone'))} <button type="button" class="mini-btn" onclick="inventorReset()">${escapeHtml(t('gcInventAgain'))}</button></span></p>
+`;
+}
 function inventorDesk(classes) {
   const fs = classes.map(gradeLetter).filter(L => L && L.text.trim().charAt(0).toUpperCase() === 'F');
   if (!fs.length) return '';
@@ -1566,12 +1580,7 @@ function inventorDesk(classes) {
             <p class="gc-invent-by">— ${escapeHtml(t('gcInventQuoteBy'))}</p>
             <p class="gc-invent-warn">${escapeHtml(t('gcInventNotAdvice'))} ${escapeHtml(t('gcInventWarn'))}</p>
           </div>
-          <div class="gc-desk" id="gc-desk">
-            <div class="gc-drag gc-cb" id="gc-cb" role="img" aria-label="${escapeHtml(t('gcInventLaptop'))}" data-start="16,30" style="left: 16px; top: 30px">${chromebookSvg()}</div>
-            <div class="gc-drag gc-lead" id="gc-lead" role="img" aria-label="${escapeHtml(t('gcInventLead'))}" data-start="320,120" style="left: 320px; top: 120px">${leadSvg()}</div>
-          </div>
-          <p class="hint gc-invent-status"><span class="gc-invent-smoking">${escapeHtml(t('gcInventSmoking'))}</span><span class="gc-invent-done">${escapeHtml(t('gcInventDone'))} <button type="button" class="mini-btn" onclick="inventorReset()">${escapeHtml(t('gcInventAgain'))}</button></span></p>
-        </section>
+${inventorDeskBody()}        </section>
 `;
 }
 
@@ -2275,7 +2284,7 @@ ${field('passLimitMs', t('settingsPassLimit'), String(s.passLimitMs), t('setting
           <button type="button" class="mini-btn" data-native-only onclick="clearBrowserPath()">${escapeHtml(t('settingsBrowserPathClear'))}</button>
         </span>
         <span class="field-hint">${escapeHtml(t('settingsBrowserPathHint'))}</span>
-      </div>` },
+      </div>${trends.trendArchive(s.trendsFound || [], inventorDeskBody(), escapeHtml)}` },
   ];
 
   const ORDER = ['services', 'sign-ins', 'ai', 'classes', 'schedule', 'calendar', 'grades', 'fetching', 'display', 'sync', 'api', 'advanced'];
@@ -4500,7 +4509,7 @@ ${cardHtml[id]}
   .gc-ai-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .gc-agree p { margin: 0 0 6px; }
   #gc-pick { margin-top: -4px; }
-${require('./72-final-calculator.js').CSS}${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
+${require('./72-final-calculator.js').CSS}${require('./51-model-picker.js').CSS}${trends.CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
   .grades-hidden .grade-mark > * { display: none; }
   .grades-hidden .grade-mark::after { content: '•••'; color: var(--dim); letter-spacing: 2px; }
   .schedule-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin: 0 0 10px; }
@@ -4958,6 +4967,7 @@ const WORDS = ${JSON.stringify({
   ggDone: t('ggDone'),
   ...Object.fromEntries(require('./51-model-picker.js').STRING_KEYS.map(k => [k, t(k)])),
   ...Object.fromEntries(require('./72-final-calculator.js').STRING_KEYS.map(k => [k, t(k)])),
+  ...Object.fromEntries(trends.STRING_KEYS.map(k => [k, t(k)])),
   gcThought: t('aiPostThinking'),
   gcAskFailed: t('gcAskFailed'),
   gcWeightsBad: t('gcWeightsBad'),
@@ -6307,6 +6317,7 @@ function showSettingsSection(name) {
   }
   document.getElementById('settings-menu').hidden = true;
   window.scrollTo(0, 0);
+  closeTrendStage();
   if (name === 'ai') refreshAiStates();
   if (name === 'api') watchDevices();
   if (name === 'sync') watchSync();
@@ -7114,6 +7125,7 @@ ${require('./72-final-calculator.js').SCRIPT}
 function toggleGradesCenter(open) {
   var panel = document.getElementById('grades-center');
   if (!panel) return;
+  if (open) closeTrendStage();
   panel.hidden = !open;
   syncPages();
   if (open) { finalCalcHidden(); drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
@@ -7142,7 +7154,7 @@ function gradesPicker() {
 var INVENT_MS = 30000, INVENT_PX = ${INVENTOR_PX};
 var inventTimers = [];
 function inventLater(fn, ms) { inventTimers.push(setTimeout(fn, ms)); }
-(function () {
+function inventorDrag() {
   var desk = document.getElementById('gc-desk');
   if (!desk) return;
   var box = document.getElementById('gc-invent');
@@ -7166,7 +7178,8 @@ function inventLater(fn, ms) { inventTimers.push(setTimeout(fn, ms)); }
     }
     item.addEventListener('pointermove', move); item.addEventListener('pointerup', up); item.addEventListener('pointercancel', up);
   });
-})();
+}
+inventorDrag();
 // The lead's tip (its left end) within 14px of the port.
 function leadAtPort() {
   var port = document.querySelector('#gc-cb .gc-cb-port'), lead = document.querySelector('#gc-lead svg');
@@ -7182,6 +7195,7 @@ function inventorInsert() {
   lead.style.left = (cb.offsetLeft + 28 * INVENT_PX) + 'px';
   lead.style.top = (cb.offsetTop + 15.5 * INVENT_PX) + 'px';
   box.classList.add('gc-smoking');
+  trendFound('inventors');
   var started = Date.now();
   (function puff() {
     if (!box.classList.contains('gc-smoking')) return;
@@ -7229,6 +7243,7 @@ function inventorReset() {
   box.classList.remove('gc-smoking', 'gc-hot', 'gc-done');
   desk.querySelectorAll('.gc-drag').forEach(function (x) { var at = x.dataset.start.split(','); x.style.left = at[0] + 'px'; x.style.top = at[1] + 'px'; });
 }
+${trends.SCRIPT}
 document.addEventListener('keydown', function (e) {
   var panel = document.getElementById('grades-center');
   if (e.key === 'Escape' && panel && !panel.hidden) toggleGradesCenter(false);
@@ -7651,28 +7666,68 @@ function testAi(button) {
 // reloads and opens it there (remembered across the reload).
 function scanPost(button) {
   var id = button.getAttribute('data-id');
-  var status = button.closest('.post-row').querySelector('.ai-post-status');
-  // The last scan's fold-out steps aside meanwhile: its result (an old
-  // "couldn't connect", say) read as this scan's own.
-  var previous = button.closest('.post-row').querySelector('.ai-result');
-  if (previous) previous.hidden = true;
-  button.disabled = true;
-  button.textContent = WORDS.aiScanningButton;
-  status.hidden = false;
-  status.classList.remove('calendar-error');
-  status.textContent = WORDS.aiPostRunning;
+  scansMine[id] = true;
+  showScans();
   dispatchAction('aiScan', toBase64Url(JSON.stringify([id])), function (r) {
-    button.disabled = false;
-    button.textContent = WORDS.aiPostScan;
+    delete scansMine[id];
+    showScans();
     if (!r || !r.ok) {
-      status.textContent = WORDS.aiTestFailed + ' ' + ((r && r.why) || '');
-      status.classList.add('calendar-error');
-      if (previous) previous.hidden = false;
+      // Someone else's scan is reading this one: the card already says so.
+      if (r && r.busy && scansRunning().indexOf(id) !== -1) return;
+      // Looked up again: the card may have been redrawn meanwhile.
+      var rows = document.querySelectorAll('.post-row');
+      for (var i = 0; i < rows.length; i++) {
+        var status = rows[i].getAttribute('data-id') === id && rows[i].querySelector('.ai-post-status');
+        if (!status) continue;
+        status.hidden = false;
+        status.textContent = WORDS.aiTestFailed + ' ' + ((r && r.why) || '');
+        status.classList.add('calendar-error');
+      }
       return;
     }
     calendarRemember('classdash-open-scan', id);
     location.reload();
   });
+}
+
+// The announcements being read by the AI right now: the ones this page asked
+// for (scansMine), and the ones anyone else did, from the phone, another
+// window or the scan after a check. A served page is told by the server
+// (dashView.scanning), which also notices a scan that died; a page on disk
+// reads live/ai-scan (28-live-state.js) and does that itself.
+var scansMine = {};
+var scanLive = null;
+var scansShown = false;
+
+function scansRunning() {
+  // Cut off from the server there's no telling, so it isn't claimed.
+  if (DASH_LIVE) return (!connectionDown && dashView && dashView.scanning) || [];
+  return scanLive && scanLive.running && Date.now() - scanLive.at < LIVE_STALE_MS ? scanLive.ids || [] : [];
+}
+
+// Shows it on those cards, and takes it off the ones that are done.
+function showScans() {
+  var reading = scansRunning().concat(Object.keys(scansMine));
+  if (!reading.length && !scansShown) return;
+  scansShown = reading.length > 0;
+  var rows = document.querySelectorAll('.post-row');
+  for (var i = 0; i < rows.length; i++) {
+    var button = rows[i].querySelector('.ai-scan-btn');
+    var status = rows[i].querySelector('.ai-post-status');
+    if (!button || !status) continue;
+    var on = reading.indexOf(rows[i].getAttribute('data-id')) !== -1;
+    if (on === !!rows[i].scanShown) continue;
+    rows[i].scanShown = on;
+    // The last scan's fold-out steps aside meanwhile: its result (an old
+    // "couldn't connect", say) read as this scan's own.
+    var previous = rows[i].querySelector('.ai-result');
+    if (previous) previous.hidden = on;
+    button.disabled = on;
+    button.textContent = on ? WORDS.aiScanningButton : WORDS.aiPostScan;
+    status.hidden = !on;
+    status.classList.remove('calendar-error');
+    status.textContent = on ? WORDS.aiPostRunning : '';
+  }
 }
 
 function openScanAfterReload() {
@@ -9753,6 +9808,7 @@ function onLiveState(run, version) {
   if (run) lastRun = run;
   if (version && version > newestVersion) newestVersion = version;
   var running = applyRunState(lastRun);
+  showScans();
   // Strictly newer, never just different: if the version ever lags or goes
   // missing this can leave a page un-refreshed, but can't make one reload
   // forever.
@@ -9773,6 +9829,7 @@ function onLiveState(run, version) {
 window.classdashLiveChanged = function (state) {
   livePushed = true;
   clearTimeout(liveTimer);
+  if (state && state.scan) scanLive = state.scan;
   if (state) onLiveState(state.run, state.version);
   checkStudyTimer();
 };
@@ -9804,9 +9861,15 @@ function pollLive() {
   loadLiveFile('check-run.js', function (haveRun) {
     var run = haveRun ? window.classdashCheckRun : null;
     loadLiveFile('page-version.js', function (haveVersion) {
-      if (livePushed) return;
-      var running = onLiveState(run, haveVersion ? window.classdashPageVersion : 0);
-      scheduleLivePoll(running ? LIVE_POLL_RUNNING : LIVE_POLL_IDLE);
+      var finish = function (haveScan) {
+        if (livePushed) return;
+        if (haveScan && window.classdashAiScan) scanLive = window.classdashAiScan;
+        var running = onLiveState(run, haveVersion ? window.classdashPageVersion : 0);
+        scheduleLivePoll(running ? LIVE_POLL_RUNNING : LIVE_POLL_IDLE);
+      };
+      // A served page hears about scans from the server instead.
+      if (DASH_LIVE || !haveVersion) finish(false);
+      else loadLiveFile('ai-scan.js', finish);
     });
   });
 }
@@ -10142,6 +10205,7 @@ function dashApplyNow(redrawAll) {
   }
   filterAnnouncements();
   measurePosts();
+  showScans();
   if (first) {
     document.body.classList.add('dash-loaded');
     openScanAfterReload();

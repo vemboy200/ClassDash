@@ -81,7 +81,7 @@ const { daysUntil, allKnownClasses, knownClassStatus, classTeachers, classPlatfo
 const classLinks = require('./29-class-links.js');
 const schoolCalendar = require('./33-school-calendar.js');
 const schoolSchedule = require('./35-school-schedule.js');
-const { readCollection } = require('./28-live-state.js');
+const { readCollection, readScan, clearDeadScan, STALE_MS } = require('./28-live-state.js');
 const { isClassStale } = require('./22-class-activity.js');
 // Cert/token generation, the running-process pid file, and the auth
 // check itself all live in their own leaf module — 21-notifier-actions.js
@@ -536,10 +536,12 @@ const HANDLERS = {
   // With what the page's card has besides the text: whether the last check
   // brought it (fresh), its attachments (a saved photo as an address on this
   // server, the rest as web links, the same ones dashboardView keeps), and
-  // what the last AI scan of it did, without the AI's raw answer.
+  // what the last AI scan of it did, without the AI's raw answer. scanning:
+  // the AI is reading it right now, whoever started that.
   '/api/announcements': (d) => {
     const fresh = new Set((() => { try { return JSON.parse(fs.readFileSync(FRESH_FILE, 'utf8')).announcements || []; } catch { return []; } })());
     const scanned = (() => { try { return require('./38-announcement-scan.js').readState().scanned || {}; } catch { return {}; } })();
+    const reading = readScan(PROJECT_ROOT);
     const { PHOTO_PATH } = require('./services/classroom/39-announcement-photos.js');
     const web = u => /^https?:\/\//i.test(String(u || ''));
     const attachment = a => {
@@ -563,6 +565,7 @@ const HANDLERS = {
       fresh: fresh.has(p.id),
       attachments: (Array.isArray(p.attachments) ? p.attachments : []).filter(Boolean).map(attachment).filter(Boolean),
       scan: scan(scanned[p.id]),
+      scanning: reading.includes(String(p.id)),
     }));
   },
 
@@ -1168,6 +1171,7 @@ function watchForChanges() {
   let timer = null;
   let dashTimer = null;
   let syncTimer = null;
+  let scanTimer = null;
   const pushDashSoon = () => {
     clearTimeout(dashTimer);
     dashTimer = setTimeout(pushDash, DASH_PUSH_DELAY_MS);
@@ -1178,6 +1182,11 @@ function watchForChanges() {
   };
   const debounced = () => {
     soonTellFollowers();
+    // An AI scan whose process died writes nothing more, so nothing would wake
+    // this to say it's over: looked at again once its stamp has gone stale.
+    // Every heartbeat puts that off.
+    clearTimeout(scanTimer);
+    if (readScan(PROJECT_ROOT).length) scanTimer = setTimeout(debounced, STALE_MS + 500);
     clearTimeout(timer);
     timer = setTimeout(broadcastIfChanged, 400);
     // A page is waiting on this right after a click, and is told only what
@@ -2047,6 +2056,9 @@ function start() {
     }
     console.log(`Handles: ${Object.keys(HANDLERS).join(' ')} /api/stream`);
     console.log(`Writes (POST): ${Object.keys(WRITE_HANDLERS).join(' ')}`);
+    // An AI scan the last run of this server was doing ended with it. Not a
+    // follower's: that's a copy of the master's, whose pid means nothing here.
+    if (!sync.isFollowing()) clearDeadScan(PROJECT_ROOT);
     watchForChanges();
     // The page is drawn by the code on disk, and that may have changed since
     // it was last drawn (an update, a restart after one): drawn again once

@@ -380,6 +380,9 @@ const DEFAULTS = {
   // Cards taken off the dashboard in its edit mode (DASH_CARDS below);
   // + Add card puts them back.
   dashHidden: [],
+  // The school-trend Easter eggs found so far (77-trends.js), for the archive
+  // in Settings → System.
+  trendsFound: [],
   // Cloud AIs the Grades center's sidebar may send grades and teacher
   // comments to (41-grades-center.js): the box in the sidebar. Separate
   // from aiAgreed, which only covers announcement text.
@@ -433,7 +436,7 @@ const TYPES = {
   filterUnchecked: 'filterState', classLinks: 'classLinks', assignmentLinksSameClass: 'boolean', assignmentLinkSuggestions: 'boolean',
   aiProvider: 'aiProvider', aiModel: 'aiModel', aiLocalUrl: 'aiLocalUrl', aiChatProvider: 'aiChatProvider', aiChatEffort: 'aiEffort', aiEffort: 'aiEffort', aiChatModel: 'aiModel', aiChatUrl: 'aiLocalUrl', aiOllamaUrl: 'aiLocalUrl', aiLmstudioUrl: 'aiLocalUrl', aiThinking: 'boolean', aiSkipClasswork: 'boolean', aiAgreed: 'aiAgreed', aiMcpExternal: 'boolean', aiMcpGrades: 'boolean',
   aiOpenaiKey: 'token', aiAnthropicKey: 'token', aiGeminiKey: 'token',
-  gradesProvider: 'gradesProvider', gradesAddress: 'gradesAddress', gradesUsername: 'string', gradesHidden: 'boolean', navCollapsed: 'boolean', dashHidden: 'dashCards', gradesAiAgreed: 'aiAgreed', gradesWeights: 'gradesWeights',
+  gradesProvider: 'gradesProvider', gradesAddress: 'gradesAddress', gradesUsername: 'string', gradesHidden: 'boolean', navCollapsed: 'boolean', dashHidden: 'dashCards', trendsFound: 'trends', gradesAiAgreed: 'aiAgreed', gradesWeights: 'gradesWeights',
   gradeAlerts: 'gradeAlerts',
   gradeGraphBig: 'boolean', gradeGuess: 'boolean', gradeColors: 'boolean', gradesAiHidden: 'boolean',
   gradeGame: 'boolean', gradeGameWords: 'string', gradeGameAi: 'boolean',
@@ -705,6 +708,12 @@ function validate(key, raw) {
     const list = Array.isArray(raw) ? raw : String(raw || '').split(',');
     const out = [...new Set(list.map(x => String(x).trim()).filter(Boolean))];
     if (out.some(x => !DASH_CARDS.includes(x))) return { ok: false, why: 'unknown dashboard card' };
+    return { ok: true, value: out };
+  }
+  if (kind === 'trends') {
+    const list = Array.isArray(raw) ? raw : String(raw || '').split(',');
+    const out = [...new Set(list.map(x => String(x).trim()).filter(Boolean))];
+    if (out.some(x => !require('./77-trends.js').TREND_IDS.includes(x))) return { ok: false, why: 'unknown trend' };
     return { ok: true, value: out };
   }
   if (kind === 'aiAgreed') {
