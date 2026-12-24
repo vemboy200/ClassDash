@@ -95,7 +95,11 @@ function keychainStore(run = execFileSync) {
       catch { return ''; }
     },
     set(password) {
-      run('/usr/bin/security', ['-i'], { input: `add-generic-password -U -s ${quoted(SERVICE)} -a ${quoted(ACCOUNT)} -w ${quoted(password)}\n`, stdio: ['pipe', 'ignore', 'pipe'] });
+      const line = `add-generic-password -U -s ${quoted(SERVICE)} -a ${quoted(ACCOUNT)} -w ${quoted(password)}\n`;
+      // Longer, and `security -i` would run the rest as a command of its own
+      // (see 16-secrets.js) and name it, a piece of the password, in its error.
+      if (Buffer.byteLength(line) > 4000) throw new Error('the password is too long');
+      run('/usr/bin/security', ['-i'], { input: line, stdio: ['pipe', 'ignore', 'pipe'] });
     },
     clear() {
       try { run('/usr/bin/security', ['delete-generic-password', '-s', SERVICE, '-a', ACCOUNT], { stdio: 'ignore' }); } catch { /* wasn't there */ }

@@ -742,14 +742,23 @@ function applyConfig(action, arg, failed = []) {
   };
 }
 
+// The actions whose argument may be in the log: an id, a version or a word that
+// helps work out what a click did. For every other one the log says only that
+// there was one, so a new action can't put a password, an address or something
+// typed in here by being forgotten. The Mac app has the same list for its own log
+// (LOGGED_WITH_ARG in mac/16-summary.swift).
+const LOGGED_WITH_ARG = new Set([
+  'hide', 'unhide', 'quiet', 'unquiet', 'deleteAssignment', 'linkAssignments', 'unlinkAssignment',
+  'virtualDone', 'virtualUndone', 'virtualHide', 'virtualUnhide', 'virtualDelete',
+  'dismissHeadsUp', 'dismissUpdate', 'noteVersion', 'setupSignIn', 'signIn', 'discover', 'ignoreFound',
+  'aiTest', 'revokeDevice', 'workspaceRemove', 'workspaceChat', 'workspaceChatClear', 'workspaceChatHints', 'liveDebug',
+]);
+
 function act(action, arg) {
   if (action.startsWith('sync')) return syncAct(action, arg);
-  // A settings save carries every setting, the Canvas access token and the
-  // email included, so its payload is never logged — the "applied:" line
-  // below says which settings took, by name, which is all a log needs.
-  // The Q password (saveGradesPassword) never is either, obviously.
-  // Nor a question to the Grades center's AI or the workspace's.
-  logAction(action === 'config' || action === 'saveGradesPassword' || action === 'gradesAsk' || action === 'workspaceAsk' ? `${action} (payload not logged)` : `${action} ${arg}`);
+  // A settings save's "applied:" line below says which settings took, by
+  // name, which is all a log needs.
+  logAction(!arg || LOGGED_WITH_ARG.has(action) ? `${action} ${arg || ''}` : `${action} (payload not logged)`);
   switch (action) {
     // TEST BEFORE SAVING (Home Assistant's test-before-configure rule): a
     // save that changes a service's own settings (Canvas's address or token)
@@ -929,8 +938,9 @@ function act(action, arg) {
       let password;
       try {
         password = JSON.parse(Buffer.from(String(arg).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
-      } catch (e) {
-        return { ok: false, action, why: 'could not parse: ' + e.message };
+      } catch {
+        // Not JSON's own message: it quotes what it couldn't read.
+        return { ok: false, action, why: 'could not read the password sent' };
       }
       if (typeof password !== 'string') return { ok: false, action, why: 'expected a password' };
       const result = require('./services/q/40-grades.js').savePassword(password);

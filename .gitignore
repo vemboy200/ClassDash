@@ -51,6 +51,7 @@ deleted-assignments.txt
 ClassDash.app
 Проверить сейчас.app
 window-log.txt
+window-log.txt.cleaning
 electron/dist/
 .DS_Store
 school-calendar.json

@@ -99,20 +99,136 @@ var pagePath: String { projectDir + "/summary.html" }
 /// was never recorded. When it silently refused, the result was a
 /// button that did nothing, with every visible part of the chain
 /// looking perfectly healthy.
+//
+// BEGIN Window log (test/window-log.test.js compiles this part on its own)
 func logWindow(_ text: String) {
     let line = "\(ISO8601DateFormatter().string(from: Date()))  \(text)\n"
-    let path = projectDir + "/window-log.txt"
-    guard let data = line.data(using: .utf8) else { return }
+    windowLogLock.lock()
+    defer { windowLogLock.unlock() }
     // Appends if it can, creates if it can't, and gives up quietly
     // rather than letting logging be the thing that breaks a click.
-    if let handle = FileHandle(forWritingAtPath: path) {
-        defer { try? handle.close() }
-        _ = try? handle.seekToEnd()
-        try? handle.write(contentsOf: data)
-    } else {
-        try? line.write(toFile: path, atomically: true, encoding: .utf8)
+    // Created readable by this user only.
+    let fd = open(projectDir + "/window-log.txt", O_WRONLY | O_APPEND | O_CREAT, 0o600)
+    guard fd >= 0 else { return }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    try? handle.write(contentsOf: Data(line.utf8))
+}
+
+// Held for each line, and while cleanWindowLog() swaps the file, so a line
+// can't land in the copy that's about to go.
+let windowLogLock = NSLock()
+
+// The actions whose argument may be in the log: an id, a version or a word that
+// helps work out what a click did. For every other action the log says only that
+// there was one. The list is of what MAY be written, not of what mustn't: until
+// 3.1.2 it was the other way round, saving the Q password wasn't on it, and the
+// password was written here as base64. 21-notifier-actions.js has the same list
+// for its own log.
+let LOGGED_WITH_ARG: Set<String> = [
+    "hide", "unhide", "quiet", "unquiet", "deleteAssignment", "linkAssignments", "unlinkAssignment",
+    "virtualDone", "virtualUndone", "virtualHide", "virtualUnhide", "virtualDelete",
+    "dismissHeadsUp", "dismissUpdate", "noteVersion", "setupSignIn", "signIn", "discover", "ignoreFound",
+    "aiTest", "revokeDevice", "workspaceRemove", "workspaceChat", "workspaceChatClear", "workspaceChatHints", "liveDebug",
+]
+func actionForLog(_ action: String, _ arg: String) -> String {
+    arg.isEmpty || LOGGED_WITH_ARG.contains(action) ? "\(action) \(arg)" : "\(action) (payload not logged)"
+}
+
+// A line an older version wrote, without the argument it shouldn't have
+// logged. Nil when there's nothing to take out: the line stays as it is, byte
+// for byte.
+func withoutPayload(_ line: Data) -> Data? {
+    for start in ["bridge: ", "napominalka:// (browser-tab fallback): "] {
+        // After the time, "2026-10-10T08:00:00Z" and two spaces.
+        guard line.count > 22, line.dropFirst(22).starts(with: start.utf8) else { continue }
+        let head = line.startIndex + 22 + start.utf8.count
+        guard let space = line[head...].firstIndex(of: UInt8(ascii: " ")), space + 1 < line.endIndex else { return nil }
+        let action = String(decoding: line[head..<space], as: UTF8.self)
+        let arg = line[(space + 1)...]
+        if LOGGED_WITH_ARG.contains(action) || arg.elementsEqual("with an unexpected shape, ignored".utf8) { return nil }
+        // Already says "(payload not logged)", or was cleaned before.
+        if arg.first == UInt8(ascii: "("), arg.last == UInt8(ascii: ")") { return nil }
+        return line[..<space] + Data(" (payload removed)".utf8)
+    }
+    return nil
+}
+
+/// Takes the payloads older versions logged out of an existing window log, and
+/// answers how many lines had one. Throws with the log as it was if anything
+/// goes wrong. Reads it a piece at a time, since the log is never cut short, and
+/// holds windowLogLock only for the lines written meanwhile and the swap.
+func cleanWindowLog(_ path: String) throws -> Int {
+    // A log that's a link to a file elsewhere: that file is the one to clean.
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+    let old = try FileHandle(forReadingFrom: URL(fileURLWithPath: file))
+    defer { try? old.close() }
+    let temp = file + ".cleaning"
+    // One left by a run that was cut off has only cleaned lines in it.
+    unlink(temp)
+    let fd = open(temp, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+    guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    let new = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    var swapped = false
+    defer { if !swapped { unlink(temp) } }
+
+    var cleaned = 0
+    var rest = Data()
+    func copyLines() throws {
+        var more = true
+        while more {
+            try autoreleasepool {
+                guard let piece = try old.read(upToCount: 1 << 20), !piece.isEmpty else { more = false; return }
+                rest.append(piece)
+                guard let end = rest.lastIndex(of: 10) else { return }
+                var out = Data()
+                var from = rest.startIndex
+                while from <= end {
+                    let newline = rest[from...].firstIndex(of: 10)!
+                    let line = rest[from..<newline]
+                    if let without = withoutPayload(line) { cleaned += 1; out.append(without) } else { out.append(line) }
+                    out.append(10)
+                    from = newline + 1
+                }
+                try new.write(contentsOf: out)
+                rest = Data(rest[from...])
+            }
+        }
+    }
+    try copyLines()
+    windowLogLock.lock()
+    defer { windowLogLock.unlock() }
+    try copyLines()
+    // A last line cut off before its end. Ended if it's cleaned, so the next
+    // one written doesn't run on from it.
+    if !rest.isEmpty {
+        if let without = withoutPayload(rest) { cleaned += 1; rest = without + [10] }
+        try new.write(contentsOf: rest)
+    }
+    if cleaned == 0 {
+        // Nothing to take out: the same file, only made private.
+        chmod(file, 0o600)
+        return 0
+    }
+    try new.synchronize()
+    guard rename(temp, file) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    swapped = true
+    return cleaned
+}
+
+/// At launch, in the background: cleans this project's log once. A try that
+/// didn't work is made again at the next launch.
+func cleanWindowLogOnce(_ dir: String, isDone: () -> Bool, setDone: () -> Void) {
+    let path = dir + "/window-log.txt"
+    guard !isDone(), FileManager.default.fileExists(atPath: path) else { return }
+    do {
+        let cleaned = try cleanWindowLog(path)
+        setDone()
+        if cleaned > 0 { logWindow("window log: took the payloads out of \(cleaned) older lines") }
+    } catch {
+        logWindow("window log: couldn't be cleaned, trying again at the next launch: \(error.localizedDescription)")
     }
 }
+// END Window log
 
 // ── Notifications ──
 //
@@ -1277,7 +1393,7 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         let afterScheme = String(raw[schemeRange.upperBound...])
         let parts = afterScheme.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
         guard let first = parts.first, !first.isEmpty else {
-            logWindow("handleGetURL: could not parse an action from \(raw)")
+            logWindow("handleGetURL: could not parse an action from the link")
             return
         }
         let action = String(first)
@@ -1301,7 +1417,7 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
             logWindow("napominalka:// refused: \(action) can't be run from a link")
             return
         }
-        logWindow("napominalka:// (browser-tab fallback): \(action) \(arg)")
+        logWindow("napominalka:// (browser-tab fallback): \(actionForLog(action, arg))")
         runAction(action, arg) { resultJSON in
             logWindow("  fallback dispatch result: \(resultJSON)")
         }
@@ -1334,6 +1450,17 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
                 projectDir = chosen
                 hasValidProjectDir = true
             }
+        }
+
+        // Versions before 3.1.2 logged the Q password (see LOGGED_WITH_ARG).
+        // In the background, so a big log never holds up the window.
+        let logDir = projectDir
+        DispatchQueue.global(qos: .utility).async {
+            let key = "windowLogCleaned"
+            let defaults = UserDefaults.standard
+            cleanWindowLogOnce(logDir,
+                               isDone: { (defaults.stringArray(forKey: key) ?? []).contains(logDir) },
+                               setDone: { defaults.set((defaults.stringArray(forKey: key) ?? []) + [logDir], forKey: key) })
         }
 
         // Before anything loads the page or runs a script: the project folder's
@@ -1999,12 +2126,10 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
             }
             return
         }
-        // A settings save carries every setting, the Canvas access token
-        // and the email included, so its payload is never written to the log
-        // (the notifier's own log line for the same save lists which
-        // settings were applied, by name).
-        // Nor a workspace save or export: what was written on a PDF.
-        logWindow(["config", "wsSave", "wsExport"].contains(action) ? "bridge: \(action) (payload not logged)" : "bridge: \(action) \(arg)")
+        // The payload only for the few actions it's safe for (LOGGED_WITH_ARG):
+        // a settings save carries the Canvas access token, saveGradesPassword
+        // the Q password, and others what was typed or written.
+        logWindow("bridge: \(actionForLog(action, arg))")
 
         // The setup actions need native dialogs (a file picker, alerts, a
         // browser window), so they never reach the notifier script.

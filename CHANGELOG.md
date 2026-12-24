@@ -2,6 +2,11 @@
 
 What's changed in each version of ClassDash. **Unreleased** is what's built and on `main` but not in a release yet: it becomes the next version's release notes. Earlier versions are on the [Releases page](https://github.com/vemboy200/ClassDash/releases).
 
+## v3.1.2 (2026-12-23)
+
+- **Mac: your Aequitas Q password is no longer written to a log:** when you saved your Q password in Settings → Services, the Mac app also wrote it, only lightly encoded, to `window-log.txt` in your ClassDash folder. That file stays on your Mac and ClassDash never sends it anywhere, but a password doesn't belong in it. It isn't written there anymore, and the first time this version opens it removes the ones already there. If anyone else could have read or copied your ClassDash folder, change your Q password too.
+- **Less in the logs, on Mac and Windows:** the logs in your ClassDash folder no longer keep the questions you ask an AI, your reminders' text, your private calendar link or other things you type, only that you did something. On a Mac, `window-log.txt` can now only be opened by your own account.
+
 ## v3.1.1 (2026-12-14)
 
 - **Mac: no Node.js to install:** the Mac app used whatever Node.js the Mac had, so on a Mac without it ClassDash opened but never checked anything, with no message saying why. It now brings its own Node inside the app, like the Windows app always has, so there's nothing to install first. The app is bigger for it (about 150MB more unpacked).
