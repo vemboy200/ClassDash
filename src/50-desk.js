@@ -10,6 +10,7 @@
  *   web  a bookmarked site: Google Docs, Word, Desmos... There's no address
  *        bar: the bookmarks are the way in (a new one is typed in on the
  *        bookmarks screen), so ClassDash stays a desk, not a second browser
+ *   cards  flashcards (78-card-decks.js)
  * Panes split right or down and the dividers drag; the arrows in a pane's
  * head (only the ways there's a pane to go to) trade its
  * place with the pane next to it that way. The layout, each pane's
@@ -46,6 +47,11 @@
  * never writes in work that's turned in, that it can be wrong, and what it
  * sees. "I understand" is kept in desk.json (aiOk), so it's shown once.
  *
+ * ── The timer ──
+ *
+ * In the top bar, not a pane, so it's there whatever the panes show
+ * (76-pomodoro.js has all of it).
+ *
  * ── Messages ──
  *
  * The desk is the frame in the main page's Workspace panel. A PDF pane's
@@ -58,7 +64,7 @@ const { PROJECT_ROOT } = require('./00-project-root.js');
 
 const PAGE = path.join(PROJECT_ROOT, 'workspace.html');
 const MAX_PANES = 5;
-const KINDS = ['pdf', 'ai', 'web'];
+const KINDS = ['pdf', 'ai', 'web', 'cards'];
 const MAX_BOOKMARKS = 40;
 const GUIDE_URL = 'https://github.com/vemboy200/ClassDash/blob/main/docs/ai-use.md';
 
@@ -147,7 +153,7 @@ function writeDesk(raw) {
 
 function strings() {
   const { t } = require('./18-language.js');
-  const keys = ['wsTitle', 'wsClose', 'wsNoBridge',
+  const keys = [...require('./78-card-decks.js').STRING_KEYS, 'wsTitle', 'wsClose', 'wsNoBridge',
     'wsPaneKind', 'wsPanePdf', 'wsPaneWeb', 'wsSplitRight', 'wsSplitDown', 'wsMoveLeft', 'wsMoveRight', 'wsMoveUp', 'wsMoveDown', 'wsClosePane', 'wsMaxPanes', 'wsAiOnlyOne',
     'wsWebBack', 'wsWebForward', 'wsWebReload', 'wsWebBookmarks', 'wsWebNewMark', 'wsWebNewName', 'wsWebNewUrl', 'wsWebNewAdd', 'wsWebNewBad', 'wsWebAddPage', 'wsWebRemove', 'wsWebNoNative', 'wsWebNoBookmarks', 'wsWebDownloaded',
     'wsAi', 'wsAiTitle', 'wsAiHints', 'wsAiHintsTip', 'wsAiClear', 'wsAiAsk', 'wsAiPlaceholder', 'wsAiThinking', 'wsAiThought',
@@ -157,6 +163,7 @@ function strings() {
     'wsAiTool_list_assignments', 'wsAiTool_get_assignment', 'wsAiTool_list_classes', 'wsAiTool_list_announcements',
     'wsAiTool_list_pdfs', 'wsAiTool_read_pdf_pages', 'wsAiTool_get_grades', 'wsAiTool_read_web_page', 'wsAiTool_look_at_web_page'];
   const out = { locale: t('locale'), guide: GUIDE_URL };
+  for (const k of require('./76-pomodoro.js').STRING_KEYS) out[k] = t(k);
   for (const k of [...keys, ...require('./51-model-picker.js').STRING_KEYS]) out[k] = t(k);
   return out;
 }
@@ -263,8 +270,10 @@ function pageHtml() {
   .ai-gate ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .ai-gate .ok { align-self: center; }
   .ai-gate a { color: var(--accent); font-size: 13px; text-align: center; }
+${require('./78-card-decks.js').CSS}
   [hidden] { display: none !important; }
 ${require('./51-model-picker.js').CSS}
+${require('./76-pomodoro.js').CSS}
 </style>
 </head>
 <body>
@@ -277,7 +286,9 @@ ${require('./51-model-picker.js').CSS}
 <div id="panes"></div>
 <script>
 ${require('./51-model-picker.js').SCRIPT}
+${require('./76-pomodoro.js').SCRIPT}
 ${PAGE_SCRIPT.replace('__STRINGS__', () => JSON.stringify(L).replace(/</g, '\\u003c')).replace('__WARNING__', () => WARNING_B64)}
+${require('./78-card-decks.js').SCRIPT}
 </script>
 </body>
 </html>
@@ -303,7 +314,7 @@ const GAP = 6;
 const MIN_PANE = 150;
 const NARROW = 700;
 const $ = id => document.getElementById(id);
-const KIND_WORD = { pdf: L.wsPanePdf, ai: L.wsAi, web: L.wsPaneWeb };
+const KIND_WORD = { pdf: L.wsPanePdf, ai: L.wsAi, web: L.wsPaneWeb, cards: L.fcPane };
 
 // ── Talking to the main page ──
 const embedded = window.parent !== window;
@@ -559,6 +570,7 @@ function fill(p) {
   } else e.frame = null;
   if (p.kind === 'ai') makeAi(e.body);
   if (p.kind === 'web') makeWeb(p, e.body);
+  if (p.kind === 'cards') makeCards(e.body);
   setTitle(p.pane);
   headButtons();
 }
@@ -692,7 +704,7 @@ function openKindMenu(id, button) {
   const m = document.createElement('div');
   m.className = 'menu';
   const otherAi = panesOf(desk.layout).some(q => q.kind === 'ai' && q.pane !== id);
-  for (const kind of ['pdf', 'ai', 'web']) {
+  for (const kind of ['pdf', 'ai', 'web', 'cards']) {
     const b = document.createElement('button');
     b.textContent = KIND_WORD[kind];
     b.disabled = (kind === 'ai' && otherAi) || (kind === 'web' && !canWeb);
@@ -706,7 +718,7 @@ function openKindMenu(id, button) {
   menu = { el: m, pane: id };
   syncWeb();
 }
-function closeMenu() { if (!menu) return; menu.el.remove(); menu = null; syncWeb(); }
+function closeMenu() { if (!menu) return; const was = menu; was.el.remove(); menu = null; if (was.closed) was.closed(); syncWeb(); }
 
 function setKind(id, kind) {
   const p = findPane(id);
@@ -758,6 +770,7 @@ function fromMain(m) {
   } else if (m.type === 'flush') flushAll();
   else if (m.type === 'live' && m.live) showLive(m.live);
   else if (m.type === 'web' && m.web) webEvent(m.web);
+  else if (m.type === 'timer') timerDo('state');
 }
 
 // Closing or quitting: every PDF pane saves, then the desk, then the main
@@ -993,8 +1006,9 @@ function makeAi(body) {
   $('ai-hints').onchange = () => { if (ai.doc !== null) bridge('workspaceChatHints', ai.doc + ':' + ($('ai-hints').checked ? '1' : '0')); };
 }
 
-// The warning before the AI can be used, until "I understand".
-function aiGate(body) {
+// The warning before the AI can be used, until "I understand" (then, if
+// given, goes on with what was asked for).
+function aiGate(body, then) {
   const gate = document.createElement('div');
   gate.className = 'ai-gate';
   const img = document.createElement('img');
@@ -1011,7 +1025,7 @@ function aiGate(body) {
   const ok = document.createElement('button');
   ok.className = 'ok';
   ok.textContent = L.wsAiGateOk;
-  ok.onclick = () => { desk.aiOk = new Date().toISOString(); gate.remove(); save(); if ($('ai-q')) $('ai-q').focus(); };
+  ok.onclick = () => { desk.aiOk = new Date().toISOString(); document.querySelectorAll('.ai-gate').forEach(g => g.remove()); save(); if (then) then(); else if ($('ai-q')) $('ai-q').focus(); };
   const more = document.createElement('a');
   more.href = L.guide;
   more.target = '_blank';
@@ -1140,6 +1154,7 @@ async function start() {
   });
   document.addEventListener('pointerdown', e => { if (menu && !menu.el.contains(e.target)) closeMenu(); });
   wireDividers();
+  makeTimer();
   const [d, caps] = await Promise.all([bridge('workspaceDesk'), bridge('webCaps')]);
   canWeb = !!(caps && caps.ok && caps.web);
   desk = d && d.ok && d.desk ? d.desk : { layout: { pane: 'p1', kind: 'pdf' }, focus: 'p1', bookmarks: [] };

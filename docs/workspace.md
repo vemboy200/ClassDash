@@ -4,7 +4,7 @@
 
 ## Panes
 
-The workspace is made of panes, up to five, side by side or one above another: **PDF**, **AI** and **Web**. It starts as a PDF with the AI beside it.
+The workspace is made of panes, up to five, side by side or one above another: **PDF**, **AI**, **Web** and **Flashcards**. It starts as a PDF with the AI beside it.
 
 - The ◫ and ⊟ buttons at the top of a pane split it to the right or down, × closes it, and the button with the pane's name changes what it shows.
 - The lines between panes drag to make them bigger or smaller.
@@ -24,6 +24,21 @@ The workspace is made of panes, up to five, side by side or one above another: *
 
 For now PDFs are added by hand; opening an assignment's attachment straight from the page comes next.
 
+## Flashcards
+
+A **Flashcards** pane holds decks of cards, for a class or on their own. **New deck** makes one; click a deck to write, paste, change, delete or review its cards.
+
+- **Write** a card's front and back; Enter goes to the next box and then adds the card, so a whole list can be typed (Shift+Enter for a new line). Changing a card later doesn't start it over.
+- **Paste cards** takes one card a line: `term, definition`, or with a tab between, the way spreadsheets and other flashcard apps copy them. Only the first comma or tab splits; put a side in "quotes" if it has a comma or a new line in it. It says how many cards it found and which lines it couldn't read before adding anything, and a card that's already there isn't added twice. **Export** gives the same text back to copy.
+- **Review** shows the cards that are due, then the new ones: Space shows the answer, and 1 to 4 (or the buttons) say how it went. Each button says when the card would come back. Esc goes back; what you've answered is already saved.
+- **Practice all** goes through every card, like before a test, without changing when they come back.
+
+**When cards come back.** ClassDash uses SM-2, the method many flashcard apps are built on. **Again** keeps a card for later in the same review and starts it over. The first time you know a card it comes back in 1 day (4 for **Easy**), then in 6, and after that each interval is about 2.5 times the last. **Hard** makes it grow slower and **Easy** faster, up to a year. Missing days costs nothing: cards wait, and go on from the day you answer them. There are no streaks.
+
+**Draft with AI.** If you've set up an AI, it can draft cards from up to 10 pages of a workspace PDF, or from notes you paste. The drafts are shown for you to fix and tick, and only the ticked ones are saved. It sees only that text, and it's told to use only what the text says and not to answer worksheet questions, but it can still be wrong, so check them. It uses the AI picked in the AI pane, except Claude Code, which ClassDash uses for chats only.
+
+Decks stay on this computer. They aren't copied to a paired one yet: use Export and Paste cards to move them.
+
 ## Web pages
 
 A **Web** pane shows a site from your bookmarks (in the Mac and Windows apps, not in a browser): Google Docs, Slides and Sheets, Word, PowerPoint and Excel on the web, and Desmos to start.
@@ -34,6 +49,16 @@ A **Web** pane shows a site from your bookmarks (in the Mac and Windows apps, no
 - Downloads go to your Downloads folder.
 - Closing the workspace closes its pages so nothing keeps running in the background; they open again on the same page next time.
 - The **AI** button in a web page's bar says what the AI may see of it (see below).
+
+## Focus timer
+
+**Timer** at the top of the workspace runs a stretch of focus (25 minutes), then a break (5), with a long break (15) after four. It stays in the top bar whatever the panes show.
+
+- **Start**, **Pause**, **Skip** (on to the next stretch) and **Restart** are in the panel it opens. The next stretch never starts by itself: a note at the top says the time is over, with a button to start the next one, and × puts the note away.
+- **Lengths and sound** changes the minutes, how many focuses come before a long break, and turns on a soft sound at the end (off to start with). A new length counts from the next stretch if one is already running.
+- **Working on** ties it to an assignment, if you want: the panel then shows how long you've focused on that one in total. Breaks and pauses don't count, and **Clear time** takes the total away. Without an assignment no time is kept.
+- It goes by the clock, so it stays right if you close the workspace, reload, or the computer sleeps (a focus the computer slept through counts in full, but never more than its length). Every window of this ClassDash shows the same timer.
+- The note and the sound are in the workspace: with the workspace closed the timer still runs, and the note is there when you open it again.
 
 ## The AI pane
 

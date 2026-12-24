@@ -748,8 +748,9 @@ function act(action, arg) {
   // email included, so its payload is never logged — the "applied:" line
   // below says which settings took, by name, which is all a log needs.
   // The Q password (saveGradesPassword) never is either, obviously.
-  // Nor a question to the Grades center's AI or the workspace's.
-  logAction(action === 'config' || action === 'saveGradesPassword' || action === 'gradesAsk' || action === 'gradeGame' || action === 'workspaceAsk' ? `${action} (payload not logged)` : `${action} ${arg}`);
+  // Nor a question to the Grades center's AI or the workspace's, or what's
+  // in the workspace's study tools (study...: the timer, the flashcards).
+  logAction(action === 'config' || action === 'saveGradesPassword' || action === 'gradesAsk' || action === 'gradeGame' || action === 'workspaceAsk' || action.startsWith('study') ? `${action} (payload not logged)` : `${action} ${arg}`);
   switch (action) {
     // TEST BEFORE SAVING (Home Assistant's test-before-configure rule): a
     // save that changes a service's own settings (Canvas's address or token)
@@ -1329,6 +1330,11 @@ function act(action, arg) {
       const [doc, on] = String(arg).split(':');
       return { ...require('./49-ai-sidebar.js').setHints(doc, on === '1'), action };
     }
+    // The workspace's flashcards, and drafting some with the AI (78-card-decks.js).
+    case 'studyCards':
+      return { ...require('./78-card-decks.js').cardsAction(arg), action };
+    case 'studyDraft':
+      return require('./78-card-decks.js').draftAction(arg).then(result => ({ ...result, action }));
     // The workspace's desk (50-desk.js): its layout and bookmarks, the
     // saved one as base64url JSON, cleaned before it's written.
     case 'workspaceDesk':
@@ -1342,6 +1348,9 @@ function act(action, arg) {
       }
       return { ok: require('./50-desk.js').writeDesk(raw).ok, action };
     }
+    // The workspace's focus timer (76-pomodoro.js).
+    case 'studyTimer':
+      return { ...require('./76-pomodoro.js').act(arg), action };
     // Whether the app draws web panes itself. The Mac and Windows apps
     // answer this one before it gets here; anywhere it does get here (a
     // page in a plain browser), nothing can.
