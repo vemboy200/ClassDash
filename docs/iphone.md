@@ -40,7 +40,7 @@ The phone then picks whichever works: home first, the away address when home doe
 ## Using it
 
 - **Today:** what's due soon, missing work, what's coming up, and your reminders. **+** adds a reminder.
-- **Swipe a card** for its actions, like on the computer: on a reminder, **Done** and **Edit** to the right, **Hide** and **Delete** to the left; on an assignment, **Link** or **Unlink**, and **Hide** on missing work. Swipe all the way to run the outermost one.
+- **Swipe a card** for its actions, like on the computer: on a reminder, **Done** and **Edit** to the right, **Hide** and **Delete** to the left; on an assignment, **Open** and **Link** (or **Unlink**) to the right, and to the left **Not urgent** on work with no due date, or **Hide** and, once it's closed, **Delete** on missing work. Swipe all the way to run the outermost one. You can change all of this: see [Choosing your swipes](#choosing-your-swipes).
 - **Grades:** a card for each class with its grade over time. Tap one for every graded assignment. With **Guess my grade** on, a hidden grade has **Guess it**, and a finished one has **Let someone else guess**: see [Grades](grades.md).
 - **Schedule:** your class schedule and school calendar from ClassDash.
 - **Posts:** your classes' Google Classroom announcements, newest first, with **New** on the ones your computer's last check brought (**New only** shows just those). Attachments open, and photos show right on the card (tap one to see it whole). Swipe a post right for **Open** (in the Classroom app), or, with an AI set up on your computer for announcements, left for **Scan** (swipe all the way to run either right away): the AI reads the post for homework and adds what it finds as reminders, and the card then says what it added. Needs a ClassDash on your computer newer than 3.1.0.
@@ -48,9 +48,23 @@ The phone then picks whichever works: home first, the away address when home doe
 - **Settings → Notifications:** see below.
 - **Settings → Live Activity:** see below.
 - **Settings → Reminders and Calendar:** see below.
+- **Settings → Swipes:** see below.
 - **Settings → Display:** **Call it Announcements** renames the Posts tab (off by default: the longer name makes every tab narrower), **Tab names** turns the words under the tab icons on or off (on by default), and the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
+
+## Choosing your swipes
+
+**Settings → Swipes** sets what swiping does on each kind of card: due work (also what's coming up and Not urgent), missing work, reminders and posts. The card at the top is a preview: it opens on the side you change, and you can swipe it to try things, since its buttons don't do anything.
+
+- **Which buttons, and where:** each side holds up to three. The top one in the list is at the edge of the screen; the arrows move a button, the red ✕ takes it off, and **Swipe right** or **Swipe left** under **Not on a side** puts it back. A button is on one side at a time.
+- **Full swipe:** what swiping all the way runs, or **Nothing** to only show the buttons. **Delete** still asks before it deletes anything on a full swipe.
+- **What you take off isn't gone:** touch and hold a card for it. Posts show it as a button on the card instead.
+- **Back to normal** undoes your changes for the kind of card you're looking at.
+
+Only buttons that fit a card show up on it, so **Delete** is there only on closed work, and **Link**, **Hide** and **Not urgent** become **Unlink**, **Restore** and **Urgent** where that's already done. On a side you've changed, a full swipe never runs a different action than the one you chose: where it doesn't fit, you just get the buttons. A side you haven't changed runs whichever button is at the edge.
+
+Your choices are saved on this phone only. They aren't sent to your computer or your other devices.
 
 ## Changes with no signal
 

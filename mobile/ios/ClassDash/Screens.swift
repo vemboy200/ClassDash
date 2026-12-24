@@ -187,18 +187,16 @@ struct TodayView: View {
 
     // MARK: Swipe actions, as on the computer's page
 
-    /// A reminder: Done and Edit to the left, Hide and Delete to the right.
-    /// A full swipe right marks it done, a full swipe left asks to delete it.
+    /// A reminder: normally Done and Edit on a swipe right, Hide and Delete on
+    /// a swipe left. A full swipe right marks it done, a full swipe left asks
+    /// to delete it. Settings → Swipes can change all of that.
     private func reminderRow(_ r: APIAssignment) -> some View {
-        SwipeRow(id: r.id, open: $openRow,
-                 leading: [
-                    SwipeAction(title: "Done", glyph: .check, color: Theme.new, ink: Theme.onnew) { Task { await store.act("/api/virtual/done", ["id": r.id]) } },
-                    SwipeAction(title: "Edit", glyph: .edit) { editing = Editing(reminder: r) },
-                 ],
-                 trailing: [
-                    SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/virtual/hide", ["id": r.id]) } },
-                    SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deleting = r },
-                 ]) {
+        SwipeRow(id: r.id, open: $openRow, kind: .reminder, actions: [
+            .done: SwipeAction(title: "Done", glyph: .check, color: Theme.new, ink: Theme.onnew) { Task { await store.act("/api/virtual/done", ["id": r.id]) } },
+            .edit: SwipeAction(title: "Edit", glyph: .edit) { editing = Editing(reminder: r) },
+            .hide: SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/virtual/hide", ["id": r.id]) } },
+            .delete: SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deleting = r },
+        ]) {
             AssignmentRow(item: Assignment(r), pending: pending(r))
         }
         // On the row, so the question pops up next to the reminder rather
@@ -208,42 +206,39 @@ struct TodayView: View {
         } message: { Text("It can't be brought back, unlike Hide.") }
     }
 
-    /// A real assignment. Swipe right for Open and Link (or Unlink); swipe
-    /// left for Not urgent, or Hide (Restore once hidden) and Delete on
-    /// missing work. A full swipe right opens it on its platform (in the
-    /// Canvas or Classroom app when that's installed, Safari otherwise); a tap
-    /// shows the instructions, with the same Open at the bottom.
+    /// A real assignment. What it offers is here; which side each is on is
+    /// Settings → Swipes'. Normally a swipe right has Open and Link (or
+    /// Unlink), and a swipe left Not urgent, or Hide (Restore once hidden) and
+    /// Delete on missing work. A full swipe right opens it on its platform (in
+    /// the Canvas or Classroom app when that's installed, Safari otherwise); a
+    /// tap shows the instructions, with the same Open at the bottom.
     private func assignmentRow(_ a: APIAssignment, late: Bool = false) -> some View {
         let url = webLink(a)
-        let link = a.linked != nil
-            ? SwipeAction(title: "Unlink", glyph: .unlink) { Task { await store.act("/api/unlink", ["id": a.id]) } }
-            : SwipeAction(title: "Link", glyph: .link) { linking = a }
-        // Swipe right: Open and Link. Open stays on the outside, so a full
-        // swipe right opens it on its platform.
-        var leading = [link]
+        var actions: [SwipeVerb: SwipeAction] = [:]
         // Sample data has no real pages: its Open is there to see, and does nothing.
         if url != nil || store.isDemo {
             let service = Assignment(a).service
-            leading.insert(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if let url { openURL.platform(url, service: service) } }, at: 0)
+            actions[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if let url { openURL.platform(url, service: service) } }
         }
-        // Swipe left: putting it away.
-        var trailing: [SwipeAction] = []
+        actions[.link] = a.linked != nil
+            ? SwipeAction(title: "Unlink", glyph: .unlink, opposite: true) { Task { await store.act("/api/unlink", ["id": a.id]) } }
+            : SwipeAction(title: "Link", glyph: .link) { linking = a }
         if late {
             // Like the page: only closed work, which can't be turned in any more.
-            if a.isClosed { trailing.append(SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deletingWork = a }) }
-            trailing.append(a.tagged("hidden")
-                ? SwipeAction(title: "Restore", glyph: .show) { Task { await store.act("/api/unhide", ["id": a.id]) } }
-                : SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } })
+            if a.isClosed { actions[.delete] = SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deletingWork = a } }
+            actions[.hide] = a.tagged("hidden")
+                ? SwipeAction(title: "Restore", glyph: .show, opposite: true) { Task { await store.act("/api/unhide", ["id": a.id]) } }
+                : SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/hide", ["id": a.id]) } }
         }
         // Like the page: Not urgent only for work the teacher gave no due date
-        // (never missing work, so it doesn't share the side with Hide).
+        // (never missing work, so that kind of card doesn't have it).
         if a.tagged("muted") {
-            trailing.append(SwipeAction(title: "Urgent", glyph: .urgent) { Task { await store.act("/api/unmute", ["id": a.id]) } })
+            actions[.urgent] = SwipeAction(title: "Urgent", glyph: .urgent, opposite: true) { Task { await store.act("/api/unmute", ["id": a.id]) } }
         } else if a.noDueDate == true && !late {
-            trailing.append(SwipeAction(title: "Not urgent", glyph: .snooze) { Task { await store.act("/api/mute", ["id": a.id]) } })
+            actions[.urgent] = SwipeAction(title: "Not urgent", glyph: .snooze) { Task { await store.act("/api/mute", ["id": a.id]) } }
         }
         let item = Assignment(a, late: late)
-        return SwipeRow(id: a.id, open: $openRow, leading: leading, trailing: trailing) {
+        return SwipeRow(id: a.id, open: $openRow, kind: late ? .missing : .due, actions: actions) {
             tappable(item, pending: pending(a)) { opened = Opened(item: item, apiID: a.id, link: url) }
                 .opacity(a.tagged("hidden") || a.tagged("muted") ? 0.55 : 1)
         }
