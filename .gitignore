@@ -13,6 +13,7 @@ new.json
 last-collection.json
 host-state.json
 virtual-assignments.json
+virtual-requests.json
 class-activity.json
 check-status.json
 fetch-applied.json

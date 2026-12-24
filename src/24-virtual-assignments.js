@@ -82,6 +82,28 @@ function readAll() {
   return kept;
 }
 
+// ── A create asked for twice ──
+//
+// The iPhone app sends a reminder made with no signal later, and tries again
+// when the answer to it got lost, not knowing whether it was made. Each create
+// from it carries an id of its own (requestId), and what each one made is
+// remembered here, so the second try answers with the first one's reminder
+// instead of making another. Its own file rather than a field on the reminder:
+// one deleted since must not come back because the phone asked again.
+const REQUESTS_FILE = path.join(PROJECT_ROOT, 'virtual-requests.json');
+const REQUESTS_KEPT_MS = 60 * 24 * 60 * 60 * 1000;
+
+function readRequests() {
+  try {
+    const list = JSON.parse(fs.readFileSync(REQUESTS_FILE, 'utf8'));
+    return Array.isArray(list) ? list.filter(r => r && Date.now() - r.at < REQUESTS_KEPT_MS) : [];
+  } catch {
+    return [];
+  }
+}
+
+const isRequestId = v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v);
+
 function findIndex(list, id) {
   return list.findIndex((v) => v.id === id);
 }
@@ -114,10 +136,18 @@ function validateTitleAndDue({ title, class: className, due }) {
  *  whole thing exists for. `from` is only set by the announcement scan
  *  (38-announcement-scan.js): { announcement: id, link }, so the card can
  *  say where it came from and link to it. Not settable from the page or
- *  the API, which only ever pass title/class/due. */
-function create({ title, class: className, due, from, id }) {
+ *  the API, which only ever pass title/class/due. `requestId` (optional) is the asker's own id
+ *  for this create: asked again with the same one, it answers `repeated`
+ *  with the reminder made the first time, or entry null when that one is
+ *  gone since. */
+function create({ title, class: className, due, from, id, requestId }) {
   const v = validateTitleAndDue({ title, class: className, due });
   if (!v.ok) return v;
+
+  if (isRequestId(requestId)) {
+    const before = readRequests().find(r => r.requestId === requestId);
+    if (before) return { ok: true, repeated: true, entry: readAll().find(e => e.id === before.id) || null };
+  }
 
   const entry = {
     // A reminder made while cut off from the master keeps the id it got there.
@@ -135,6 +165,9 @@ function create({ title, class: className, due, from, id }) {
   const list = readAll();
   list.push(entry);
   writeRaw(list);
+  if (isRequestId(requestId)) {
+    fs.writeFileSync(REQUESTS_FILE, JSON.stringify([...readRequests(), { requestId, id: entry.id, at: Date.now() }], null, 2));
+  }
   return { ok: true, entry };
 }
 
@@ -268,4 +301,4 @@ function renameClasses(renames) {
   return moved;
 }
 
-module.exports = { FILE, readAll, create, edit, markDone, setHidden, remove, bucketed, renameClasses };
+module.exports = { FILE, REQUESTS_FILE, isRequestId, readAll, create, edit, markDone, setHidden, remove, bucketed, renameClasses };

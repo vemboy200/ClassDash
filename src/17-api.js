@@ -656,6 +656,13 @@ function toConfigChunk(obj) {
     .replace(/\+/g, '-').replace(/\//g, '_');
 }
 
+// On a computer following another (58-sync.js) the master does it, and main()
+// answers later: the status has to wait for what it said, or the iPhone app is
+// told no about something that worked.
+const answered = (result, statusOf) => (result && typeof result.then === 'function'
+  ? result.then(r => ({ status: statusOf(r), body: r }))
+  : { status: statusOf(result), body: result });
+
 /**
  * Write handles. Everything in HANDLERS above only reads; every one of
  * these changes something, and every one of them is the exact same code
@@ -681,15 +688,13 @@ const WRITE_HANDLERS = {
         body.ids.some(id => typeof id !== 'string' || !id || id.includes(','))) {
       return { status: 400, body: { error: 'expected a JSON body: {"ids": ["...", "..."]}' } };
     }
-    const result = notifierActions.main('linkAssignments', body.ids.join(','));
-    return { status: result.ok ? 200 : 409, body: result };
+    return answered(notifierActions.main('linkAssignments', body.ids.join(',')), r => (r.ok ? 200 : 409));
   },
   '/api/unlink': (body) => {
     if (!body || typeof body.id !== 'string' || !body.id) {
       return { status: 400, body: { error: 'expected a JSON body: {"id": "..."}' } };
     }
-    const result = notifierActions.main('unlinkAssignment', body.id);
-    return { status: result.ok ? 200 : 404, body: result };
+    return answered(notifierActions.main('unlinkAssignment', body.id), r => (r.ok ? 200 : 404));
   },
   '/api/hide': (body) => {
     if (!body || typeof body.id !== 'string' || !body.id) {
@@ -788,12 +793,14 @@ const WRITE_HANDLERS = {
     if (!body || typeof body.title !== 'string' || !body.title.trim()) {
       return { status: 400, body: { error: 'expected a JSON body: {"title": "...", "class": "...", "due": "..."}  — class and due are both optional' } };
     }
+    if (body.requestId !== undefined && !virtualAssignments.isRequestId(body.requestId)) {
+      return { status: 400, body: { error: 'requestId is 8 to 64 letters, digits or dashes' } };
+    }
     // toConfigChunk — same base64url-JSON encoding /api/settings uses,
     // just carrying {title, class, due} instead of a settings batch.
-    const result = notifierActions.main('virtualCreate', toConfigChunk({
-      title: body.title, class: body.class || null, due: body.due || null,
-    }));
-    return { status: result.ok ? 200 : 400, body: result };
+    return answered(notifierActions.main('virtualCreate', toConfigChunk({
+      title: body.title, class: body.class || null, due: body.due || null, requestId: body.requestId,
+    })), r => (r.ok ? 200 : 400));
   },
   '/api/virtual/edit': (body) => {
     if (!body || typeof body.id !== 'string' || !body.id) {
@@ -802,10 +809,9 @@ const WRITE_HANDLERS = {
     if (typeof body.title !== 'string' || !body.title.trim()) {
       return { status: 400, body: { error: 'title is required' } };
     }
-    const result = notifierActions.main('virtualEdit', toConfigChunk({
+    return answered(notifierActions.main('virtualEdit', toConfigChunk({
       id: body.id, title: body.title, class: body.class || null, due: body.due || null,
-    }));
-    return { status: result.ok ? 200 : 400, body: result };
+    })), r => (r.ok ? 200 : 400));
   },
   '/api/virtual/done': (body) => {
     if (!body || typeof body.id !== 'string' || !body.id) {
@@ -1808,9 +1814,9 @@ function start() {
         return respond(405, { error: 'this handle changes something — POST only' });
       }
       readJsonBody(req)
-        .then((body) => {
-          const result = writeHandler(body);
-          respond(result.status, result.body);
+        .then(async (body) => {
+          const result = await writeHandler(body);
+          respond(result.status, await result.body);
         })
         .catch((e) => respond(400, { error: e.message }));
       return;

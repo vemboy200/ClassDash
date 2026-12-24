@@ -241,6 +241,21 @@ async function until(what, test, ms = 12000) {
   const onMaster = readList(masterDir, 'virtual-assignments.json');
   ok(onMaster.some(v => v.id === r.entry.id), '...and it is on the master');
   ok(await until('back', () => readList(followerDir, 'virtual-assignments.json').some(v => v.id === r.entry.id), 5000) !== null, '...and it comes back here');
+  // The iPhone app paired with the follower gets the master's answer, not a no
+  // from before there was one.
+  const phone = (urlPath, body) => new Promise(resolve => {
+    const q = https.request({ host: '127.0.0.1', port: followerPort, path: urlPath, method: 'POST', rejectUnauthorized: false, headers: { Authorization: 'Bearer ' + followerToken, 'Content-Type': 'application/json' } }, res => {
+      let text = ''; res.on('data', c => { text += c; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(text) }));
+    });
+    q.end(JSON.stringify(body));
+  });
+  const requestId = 'made-up-request-1';
+  r = await phone('/api/virtual/create', { title: 'Made-up phone reminder', requestId });
+  ok(r.status === 200 && r.body.entry && readList(masterDir, 'virtual-assignments.json').some(v => v.id === r.body.entry.id), 'a phone\'s reminder through the follower answers with the master\'s', JSON.stringify(r));
+  r = await phone('/api/virtual/create', { title: 'Made-up phone reminder', requestId });
+  ok(r.body.repeated === true && readList(masterDir, 'virtual-assignments.json').filter(v => v.title === 'Made-up phone reminder').length === 1, '...once, however often it asks', JSON.stringify(r));
+  r = await phone('/api/virtual/done', { id: 'v-0000000000000000' });
+  ok(r.body.ok === false && r.body.why, '...and a refusal comes through', JSON.stringify(r));
   const shared = chunk({ exclusions: ['Made-up Homeroom', 'Made-up Study Hall'], language: 'ru' });
   r = inProject(followerDir, 'config', shared);
   ok(r.ok !== false, 'a settings save works', JSON.stringify(r));
