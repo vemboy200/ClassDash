@@ -125,6 +125,14 @@ writeGrades(w => !w.toGuess);
 gradesView();
 writeGrades(() => true);
 gradesView();
+// One the student has guessed already, for Let someone else guess.
+const { keyOf } = require(path.join(dir, '70-grade-game.js'));
+const game = JSON.parse(fs.readFileSync(path.join(dir, 'grade-game.json'), 'utf8'));
+for (const c of SCHOOL.classes) for (const w of c.work.filter(x => x.guess)) {
+  const key = keyOf({ source: 'canvas', class: c.name }, { id: w.id });
+  game.done[key] = { guess: w.guess.percent, off: Math.abs(w.guess.percent - w.score / w.possible * 100), questions: w.guess.questions, skipped: false, at: at(-w.daysAgo + 1) };
+}
+write('grade-game.json', game);
 
 // Grade history, so the Grades center draws its graphs: each class's grade
 // as it changed, ending at the grade above. Only changes are kept (see

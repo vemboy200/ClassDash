@@ -35,7 +35,7 @@
         { "id": "g202", "title": "Quiz 4A", "daysAgo": 5, "score": 14, "possible": 20, "category": "Quizzes" },
         { "id": "g203", "title": "Problem Set 4.1", "daysAgo": 8, "score": 17, "possible": 20, "category": "Homework" },
         { "id": "g204", "title": "Unit 3 test", "daysAgo": 14, "score": 71, "possible": 100, "category": "Tests" },
-        { "id": "g205", "title": "Unit 2 test", "daysAgo": 31, "score": 88, "possible": 100, "category": "Tests" }
+        { "id": "g205", "title": "Unit 2 test", "daysAgo": 31, "score": 88, "possible": 100, "category": "Tests", "guess": { "percent": 85, "questions": 4 } }
       ]
     },
     {

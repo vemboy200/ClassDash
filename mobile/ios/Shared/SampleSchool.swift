@@ -23,7 +23,10 @@ struct SampleSchool: Decodable, Sendable {
         var missing: Bool?; var late: Bool?; var stats: Stats?
         /// Hidden until it's guessed (Guess my grade).
         var toGuess: Bool?
+        /// Already guessed: what the student said, after how many questions.
+        var guess: Guess?
     }
+    struct Guess: Decodable, Sendable { var percent: Double; var questions: Int }
     struct Class: Decodable, Sendable {
         var name: String; var period: Int; var room: String; var start: String; var end: String
         var percent: Double; var letter: String; var history: [Point]; var work: [Graded]

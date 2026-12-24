@@ -97,7 +97,8 @@ enum Demo {
         return GradeWork(title: w.title, due: SampleSchool.moment(-w.daysAgo, "23:59", now: .now), score: hidden ? nil : w.score, possible: w.possible,
                          scoreText: nil, category: w.category, missing: w.missing ?? false, late: w.late ?? false,
                          stats: w.stats.map { GradeStats(min: $0.min, max: $0.max, mean: $0.mean, lowerQ: $0.lowerQ, median: $0.median, upperQ: $0.upperQ) },
-                         guessing: hidden ? GradeGuessing(key: DemoGradeGame.key, questions: []) : nil)
+                         guessing: hidden ? GradeGuessing(key: DemoGradeGame.key, questions: []) : nil,
+                         guessed: w.guess == nil ? nil : DemoGradeGame.friendPast, guessedKey: w.guess == nil ? nil : DemoGradeGame.friendKey)
     }
 
     // MARK: Schedule

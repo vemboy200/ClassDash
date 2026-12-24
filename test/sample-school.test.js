@@ -40,6 +40,9 @@ for (const f of ['ClassDash/Demo.swift', 'ClassDash/Screens.swift', 'ClassDash/W
 const mean = (swift('ClassDash/GradeGame.swift').match(/static let mean = ([\d.]+)/) || [])[1];
 eq(school.classes.flatMap(c => c.work).filter(w => w.toGuess).map(w => w.stats.mean), [Number(mean)], "the hidden test's class average is the one GradeGame.swift answers with");
 
+const friend = (swift('ClassDash/GradeGame.swift').match(/friendPercent = ([\d.]+)[\s\S]*?friendOwner = \(guess: ([\d.]+), questions: (\d+)/) || []).slice(1).map(Number);
+eq(school.classes.flatMap(c => c.work).filter(w => w.guess).map(w => [w.score / w.possible * 100, w.guess.percent, w.guess.questions]), [friend], 'the already guessed one is the one Let someone else guess plays with');
+
 // ── The computer's side ──
 const clock = path.join(tmp, 'clock.js');
 fs.writeFileSync(clock, `const Real = Date, shift = Number(process.env.DEMO_NOW) - Real.now();
