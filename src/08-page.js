@@ -504,6 +504,23 @@ function syncingBanner() {
   return `  <div class="warn syncing-banner"><span>${escapeHtml(text)}</span></div>`;
 }
 
+/** What was done here while cut off and not applied on the computer this one
+ *  follows, because it was changed there too (75-sync-conflicts.js). */
+function notAppliedBanner() {
+  const conflicts = require('./75-sync-conflicts.js');
+  const name = masterName();
+  const list = name ? conflicts.readRefused() : [];
+  if (!list.length) return '';
+  const MOST = 5;
+  const lines = [...new Set(list.map(conflicts.describeRefused))];
+  if (lines.length > MOST) lines.splice(MOST - 1, lines.length, t('syncNotAppliedMore', lines.length - MOST + 1));
+  return `  <div class="warn not-applied-banner" id="not-applied-banner">
+       <div><span>${escapeHtml(t('syncNotApplied', name))}</span>
+         <ul>${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul></div>
+       <button type="button" class="update-dismiss" onclick="dismissNotApplied()" title="${escapeHtml(t('updateDismiss'))}">&times;</button>
+     </div>`;
+}
+
 /** The other computer asking this one to follow it. */
 function syncOfferBanner() {
   const proposal = require('./58-sync.js').readProposal();
@@ -3040,7 +3057,7 @@ function setupAndSignInBanners() {
   }
   const noInternetBanner = !noInternet ? '' : `  <div class="warn no-internet-banner"><span>${escapeHtml(lastCopy ? t('noInternet').split('{when}').join(lastCopy) : t('noInternetNoCopy'))}</span></div>`;
 
-  return noInternetBanner + syncingBanner() + setupBanner + syncOfferBanner();
+  return noInternetBanner + syncingBanner() + notAppliedBanner() + setupBanner + syncOfferBanner();
 }
 
 /** The banners under them: a setting waiting for a check, schedule heads-ups. */
@@ -3801,6 +3818,8 @@ ${cardHtml[id]}
     flex-shrink: 0;
   }
   .update-dismiss:hover { opacity: 1; }
+  .not-applied-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .not-applied-banner ul { margin: 4px 0 0; padding-left: 18px; }
   .update-error-note { color: var(--warn); }
   .empty { color: var(--dim); padding: 20px 0; }
   .row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px; }
@@ -6185,6 +6204,12 @@ function dismissHeadsUp(btn) {
   var banner = document.getElementById('schedule-banner');
   btn.closest('.schedule-heads-up').remove();
   if (banner && !banner.querySelector('.schedule-heads-up')) banner.hidden = true;
+}
+
+// What wasn't applied on the computer this one follows: read, and put away.
+function dismissNotApplied() {
+  dispatchAction('dismissNotApplied', '');
+  document.getElementById('not-applied-banner').hidden = true;
 }
 
 // Updates card: Skip this version (dismissUpdate, 26-update-check.js). A

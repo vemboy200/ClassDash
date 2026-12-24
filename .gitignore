@@ -35,6 +35,7 @@ sync.json
 sync-proposal.json
 sync-status.json
 sync-queue.json
+sync-refused.json
 before-sync/
 api-server.pid
 api-log.txt

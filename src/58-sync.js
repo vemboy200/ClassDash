@@ -570,8 +570,9 @@ function queue() {
   return Array.isArray(list) ? list : [];
 }
 
-function enqueue(action, arg) {
-  writeJsonFile(QUEUE_FILE, [...queue(), { action, arg, at: Date.now() }]);
+/** `touched`: how what it changes was before and after (75-sync-conflicts.js). */
+function enqueue(action, arg, touched = null) {
+  writeJsonFile(QUEUE_FILE, [...queue(), { action, arg, at: Date.now(), ...(touched ? { touched } : {}) }]);
 }
 
 function currentRoute() {
@@ -592,14 +593,37 @@ async function forward(action, arg, route = currentRoute(), m = master()) {
 }
 
 /** What's queued goes to the master, oldest first, before anything is copied back
- *  over it. Stops at the first it can't deliver, keeping the rest. One the master
- *  refuses is dropped: asking again won't change its answer. */
+ *  over it. Stops at the first it can't deliver, keeping the rest. What was changed
+ *  on the master too meanwhile isn't sent (75-sync-conflicts.js), and one the master
+ *  refuses is dropped, since asking again won't change its answer. Either way the
+ *  person is told here. */
 async function replayQueue(route, m, log = () => {}) {
   let list = queue();
+  if (!list.length) return;
+  const conflicts = require('./75-sync-conflicts.js');
+  const master = {
+    async readFile(name) {
+      const r = await request(route, m, `/api/sync/file?name=${encodeURIComponent(name)}`);
+      if (r.status === 404) return '';
+      if (r.status !== 200) throw new Error(`could not read ${name} (${r.status})`);
+      return r.body.toString('utf8');
+    },
+    async readSettings() { return (await requestJson(route, m, '/api/sync/manifest')).settings || {}; },
+  };
   while (list.length) {
     const next = list[0];
-    const answer = await forward(next.action, next.arg, route, m);
-    if (answer && answer.ok === false) log(`sync: the master refused a waiting ${next.action}: ${answer.why || answer.error || 'no reason given'}`);
+    const { arg, refused } = await conflicts.settle(next, master);
+    if (refused.length) log(`sync: a waiting ${next.action} was not applied: changed on the master too`);
+    if (arg !== null) {
+      const answer = await forward(next.action, arg, route, m);
+      if (answer && answer.ok === false) {
+        const why = String(answer.why || answer.error || '');
+        log(`sync: the master refused a waiting ${next.action}: ${why || 'no reason given'}`);
+        refused.push({ action: next.action, title: next.touched ? next.touched.title : '', why });
+      }
+    }
+    // Only once it's delivered: cut off before that, it's all done again.
+    conflicts.noteRefused(refused);
     // Read again, in case the page queued something else meanwhile.
     list = queue().slice(1);
     if (list.length) writeJsonFile(QUEUE_FILE, list);

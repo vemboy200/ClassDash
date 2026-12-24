@@ -1195,7 +1195,7 @@ function watchForChanges() {
       if (!name || CARD_FILES.has(String(name).normalize('NFC'))) debounced();
       if (!name || sync.isWatched(name) || name === 'settings.json') soonTellFollowers();
       // The sidebar's sync line and the offer on the dashboard are page pieces.
-      if (name === 'sync-status.json' || name === 'sync-proposal.json' || name === 'sync-queue.json') pushDashSoon();
+      if (name === 'sync-status.json' || name === 'sync-proposal.json' || name === 'sync-queue.json' || name === 'sync-refused.json') pushDashSoon();
     }).on('error', e => console.error('could not keep watching the project folder:', e.message));
   } catch (e) {
     console.error('could not watch the project folder:', e.message);
