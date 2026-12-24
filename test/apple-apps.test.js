@@ -31,10 +31,10 @@ const cut = (text, from, to) => {
 };
 const dir = T.tmpDir('apple-apps-');
 const bin = path.join(dir, 'driver');
-fs.writeFileSync(path.join(dir, 'models.swift'), cut(source('Live.swift'), 'import Foundation', '// MARK: - Trust'));
+fs.writeFileSync(path.join(dir, 'models.swift'), cut(source('Live.swift'), 'import Foundation', '// MARK: - Keychain'));
 fs.writeFileSync(path.join(dir, 'iso.swift'), 'import Foundation\n' + cut(source('Screens.swift'), 'enum ISO {', '/// "Synced from'));
 const build = cp.spawnSync('swiftc', ['-swift-version', '6', '-parse-as-library', '-o', bin, path.join(dir, 'models.swift'), path.join(dir, 'iso.swift'),
-  path.join(APP, 'AppleAppsPlan.swift'), path.join(__dirname, 'apple-apps-driver.swift')], { encoding: 'utf8' });
+  path.join(APP, 'OfflineQueue.swift'), path.join(APP, 'AppleAppsPlan.swift'), path.join(__dirname, 'apple-apps-driver.swift')], { encoding: 'utf8' });
 ok(build.status === 0, 'the planning compiles outside the app', build.stderr);
 if (build.status === 0) {
   const run = cp.spawnSync(bin, [], { encoding: 'utf8' });
