@@ -233,6 +233,13 @@ const DEFAULTS = {
   // needs turning off just because the machine happens to be a Mac mini.
   freshCheckOnlyWhenCharging: true,
 
+  // Hours with no automatic checks (71-check-pause.js), every day, in this
+  // computer's own time zone. They can cross midnight. Off by default. Check
+  // now always works during them. "HH:MM"; the same time twice is no hours.
+  quietHours: false,
+  quietHoursStart: '23:00',
+  quietHoursEnd: '06:00',
+
   // TRUE by default — Edpuzzle collection is opt-OUT, not opt-in,
   // unlike Canvas (which is naturally off until an address is typed
   // in). At some schools every Edpuzzle assignment a teacher posts also
@@ -400,7 +407,7 @@ const TYPES = {
   announcementPhotos: 'announcementPhotos',
   passLimitMs: 'number', apiPort: 'number',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
-  freshCheckOnlyWhenCharging: 'boolean', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
+  freshCheckOnlyWhenCharging: 'boolean', quietHours: 'boolean', quietHoursStart: 'clock', quietHoursEnd: 'clock', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
   canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', canvasTokenRenew: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
   summaryHours: 'numbers', exclusions: 'strings', browserPath: 'string',
   diagnosticsForwardUrl: 'string', diagnosticsForwardToken: 'string',
@@ -598,6 +605,11 @@ function validate(key, raw) {
     if (!Number.isFinite(n) || n < 0) return { ok: false, why: 'needs to be a number' };
     if (n > 0 && n < 10) return { ok: false, why: 'needs to be 0 (off) or at least 10 minutes' };
     return { ok: true, value: n };
+  }
+  if (kind === 'clock') {
+    const clock = require('./71-check-pause.js').parseClock(raw);
+    if (!clock) return { ok: false, why: 'needs to be a time like 23:00' };
+    return { ok: true, value: clock.map(n => String(n).padStart(2, '0')).join(':') };
   }
   if (kind === 'number') {
     const n = Number(raw);

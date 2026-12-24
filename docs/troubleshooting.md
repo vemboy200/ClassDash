@@ -8,6 +8,8 @@
 
 **A full check or a save is stuck / did nothing (macOS).** The first one after install may be waiting on the App Management permission prompt — check System Settings → Privacy & Security.
 
+**ClassDash hasn't checked in a while.** Look under the check buttons in the sidebar, or click the status cloud. If it says **Automatic checks paused** or **Quiet hours**, that's on purpose, and it says until when. **Resume** ends a pause; quiet hours are in **Settings → Checking**. A pause you didn't start probably came from an automation, such as one in Home Assistant, and it ends by itself within 24 hours. Quick check and Full check work the whole time. If it says neither, check that ClassDash is open, that the times in Settings → Checking aren't 0, and, on a laptop, that it's plugged in (**Only while charging**).
+
 **On Windows, Settings → API says the server isn't running** — most likely after reinstalling the app or letting it self-update. Reopening ClassDash starts it again, and so does the next check.
 
 **A site from your school's link hub doesn't work in a workspace web pane.** A known limitation for now: a few sites, such as ExploreLearning, don't finish signing in through a link hub in a web pane, though most do. Use your usual browser for those sites. If the site shows the same error there too, the problem is with the site or your school's setup, not ClassDash.

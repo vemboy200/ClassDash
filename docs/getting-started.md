@@ -43,6 +43,13 @@ Windows doesn't have an equivalent permission step — nothing extra to grant th
 
 ClassDash checks on its own schedule (Settings → Checking): **quick checks** (Classroom and Canvas, no window) while someone's at the computer, and **full checks** (Edpuzzle too, in a browser window) only while the screen is off, so a window never pops up while you're using it. Right now, it does this only while it's open. To have it open itself after a restart, turn on **Open at login** in Settings → Checking (off unless you turn it on). On Windows it then starts minimized when you sign in; on a Mac it needs macOS 13 or later. Either way, opening the app also starts the home API again if it's switched on, so Home Assistant reconnects without waiting for a check.
 
+**To stop it for a while**, there are two ways, and Quick check and Full check still work during both:
+
+- **Quiet hours** (Settings → Checking, off unless you turn them on): the same hours every day with no automatic checks, 11:00 PM to 6:00 AM unless you change them. They go by the computer's own clock, can go past midnight, and setting both to the same time means none. The digest is sent by a check, so a digest hour inside quiet hours is skipped.
+- **Pause** (Settings → Checking, or click the status cloud): 1, 3, 8 or 24 hours. It always ends by itself, even if ClassDash restarts, and **Resume** ends it early. Home Assistant can do it too: see [Pausing automatic checks](api.md#pausing-automatic-checks).
+
+When either one ends, one check runs instead of waiting for the next one (unless something was checked in the last 10 minutes, or automatic checks are off or waiting for the charger).
+
 **On macOS**, the alternative is `launchd` (the built-in scheduler) to run a check periodically even while the app's closed. There's no ready-made schedule file in this repo — it needs your own computer's absolute file paths baked in, so this part's covered in [CONTRIBUTING.md](../CONTRIBUTING.md) rather than here.
 
 **On Windows**, there's no scheduler for when the app is closed yet: Open at login plus leaving it open is the way for now.

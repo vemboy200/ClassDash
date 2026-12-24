@@ -12,6 +12,8 @@ edpuzzle-classes.json
 new.json
 last-collection.json
 host-state.json
+check-pause.json
+check-owed.json
 virtual-assignments.json
 class-activity.json
 check-status.json

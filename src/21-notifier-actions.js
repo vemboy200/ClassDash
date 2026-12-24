@@ -1057,6 +1057,21 @@ function act(action, arg) {
     case 'quickCheck':
       quickCheck();
       return { ok: true, action };
+    // Automatic checks off until a moment (71-check-pause.js), from the page's
+    // Pause buttons and POST /api/checks/pause. arg: minutes, or an ISO time.
+    case 'pauseChecks': {
+      const checkPause = require('./71-check-pause.js');
+      const result = checkPause.pause(safeDecode(arg));
+      if (!result.ok) { logAction(`  not paused: ${result.why}`); return { ...result, action }; }
+      redrawCards();
+      return { ok: true, action, capped: result.capped, automaticChecks: checkPause.publicState() };
+    }
+    case 'resumeChecks': {
+      const checkPause = require('./71-check-pause.js');
+      const resumed = checkPause.resume();
+      if (resumed) redrawCards();
+      return { ok: true, action, resumed, automaticChecks: checkPause.publicState() };
+    }
     case 'signIn':
       signIn(String(arg || ''));
       return { ok: true, action };

@@ -470,6 +470,11 @@ const HANDLERS = {
     // died sends no last word, and a push-only client would otherwise keep
     // believing it's running.
     collecting: readCollection(PROJECT_ROOT).running,
+    // Whether automatic checks are stopped on purpose (quiet hours or a
+    // pause), why and until when: {paused, reason, until, pausedUntil}, see
+    // state() in 71-check-pause.js. So data growing old overnight isn't
+    // taken for a fault.
+    automaticChecks: require('./71-check-pause.js').publicState(),
     // Whether a Full check reads anything a Quick check doesn't: Edpuzzle is
     // all it adds, so with Edpuzzle off the page hides its Full check button
     // (08-page.js, data-quick-only) and a client can too.
@@ -782,6 +787,25 @@ const WRITE_HANDLERS = {
   // /api/status's collecting is how a client finds out when it really
   // has (see 28-live-state.js's readCollection).
   '/api/stop': () => ({ status: 200, body: notifierActions.main('stopCheck', '') }),
+
+  // Automatic checks off until a given moment, and back on
+  // (71-check-pause.js). Checks someone starts still run. The answer's
+  // automaticChecks is the same as /api/status's.
+  '/api/checks/pause': async (body) => {
+    const given = body && typeof body === 'object' ? ['until', 'minutes'].filter(k => body[k] !== undefined && body[k] !== null) : [];
+    const end = given.length === 1 ? body[given[0]] : null;
+    // Numbers as text are fine: that's how Home Assistant's templates send them.
+    const fits = given[0] === 'minutes' ? (typeof end === 'number' || /^\s*\d+(\.\d+)?\s*$/.test(end)) : typeof end === 'string' && /-/.test(end);
+    if (given.length !== 1 || !fits) {
+      return { status: 400, body: { error: 'expected a JSON body with an end: {"minutes": 480} or {"until": "2026-01-31T06:30:00-08:00"}' } };
+    }
+    const result = await notifierActions.main('pauseChecks', String(end));
+    return result.ok ? { status: 200, body: result } : { status: 400, body: { error: result.why || result.error } };
+  },
+  '/api/checks/resume': async () => {
+    const result = await notifierActions.main('resumeChecks', '');
+    return { status: result.ok ? 200 : 400, body: result.ok ? result : { error: result.why || result.error } };
+  },
 
   // Virtual assignments — write side. Same dispatcher
   // (notifierActions.main) the page's own Reminders section uses, so
@@ -1167,7 +1191,7 @@ function watchForChanges() {
   // (The Mac reports a Cyrillic name in another Unicode form, hence normalize.)
   // The collected data too, for the same reason: a follower's copy of a file
   // arrives by rename, which would end a watch on the file itself.
-  const CARD_FILES = new Set(['не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt', 'assignment-links.json', 'last-collection.json', 'messages.json', 'virtual-assignments.json', 'check-status.json'].map(name => name.normalize('NFC')));
+  const CARD_FILES = new Set(['не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt', 'assignment-links.json', 'last-collection.json', 'messages.json', 'virtual-assignments.json', 'check-status.json', 'check-pause.json'].map(name => name.normalize('NFC')));
   try {
     fs.watch(PROJECT_ROOT, (kind, name) => {
       if (!name || CARD_FILES.has(String(name).normalize('NFC'))) debounced();
@@ -1811,8 +1835,8 @@ function start() {
         return respond(405, { error: 'this handle changes something — POST only' });
       }
       readJsonBody(req)
-        .then((body) => {
-          const result = writeHandler(body);
+        .then(async (body) => {
+          const result = await writeHandler(body);
           respond(result.status, result.body);
         })
         .catch((e) => respond(400, { error: e.message }));
@@ -2045,6 +2069,7 @@ function start() {
     require('./52-check-schedule.js').startSchedule({
       headless,
       start: kind => notifierActions.main(kind === 'full' ? 'check' : 'quickCheck', ''),
+      changed: () => { notifierActions.redrawCards(); pushDash(); broadcastIfChanged(); },
       log: line => console.log(line),
     });
   });
