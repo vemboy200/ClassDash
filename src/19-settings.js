@@ -1011,8 +1011,10 @@ function planBatch(chunk) {
     // so the page sends them as "-" and "_" instead.
     const normal = String(chunk).replace(/-/g, '+').replace(/_/g, '/');
     parsed = JSON.parse(Buffer.from(normal, 'base64').toString('utf8'));
-  } catch (e) {
-    return { ok: false, why: 'could not parse: ' + e.message };
+  } catch {
+    // Not JSON's own message: it quotes what it couldn't read, which can be a
+    // piece of a token, and this ends up in the log.
+    return { ok: false, why: 'could not read the settings sent' };
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, why: 'expected a set of settings' };
