@@ -2373,12 +2373,14 @@ function recordGradeChanges() {
     const changes = history.record(grades.gradesView(s, { raw: true }));
     // A class with a grade being guessed (Settings → Grades → Guess my
     // grade, 70-grade-game.js) is alerted without its numbers, and always,
-    // since "drops" would give away which way it went.
+    // since "drops" would give away which way it went. While the game is on,
+    // no other class's alert has numbers either: a grade can change before
+    // its assignment shows up, or belong to a big one the words don't match.
     const guessing = new Set(grades.gradesView(s).classes.filter(c => c.guessing).map(c => c.class));
     const alerts = history.alertsFor(changes.filter(ch => !guessing.has(ch.class)), s.gradeAlerts)
       .concat(s.gradeAlerts === 'off' ? [] : changes.filter(ch => guessing.has(ch.class)));
     if (!alerts.length) return;
-    const lines = alerts.map(ch => guessing.has(ch.class) ? t('ggAlert', ch.class) : history.changeText(ch, locale()));
+    const lines = alerts.map(ch => guessing.has(ch.class) ? t('ggAlert', ch.class) : s.gradeGame ? t('ggAlertPlain', ch.class) : history.changeText(ch, locale()));
     const body = lines.slice(0, 3).join('\n') + (lines.length > 3 ? '\n' + t('gradeAlertMore', lines.length - 3) : '');
     notify(t('schoolLabel'), t('gradeAlertTitle', alerts.length), body, 'grades',
       { title: t('gradeAlertTitle', alerts.length), subtitle: '' });

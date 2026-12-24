@@ -41,7 +41,7 @@ The phone then picks whichever works: home first, the away address when home doe
 
 - **Today:** what's due soon, missing work, what's coming up, and your reminders. **+** adds a reminder.
 - **Swipe a card** for its actions, like on the computer: on a reminder, **Done** and **Edit** to the right, **Hide** and **Delete** to the left; on an assignment, **Link** or **Unlink**, and **Hide** on missing work. Swipe all the way to run the outermost one.
-- **Grades:** a card for each class with its grade over time. Tap one for every graded assignment.
+- **Grades:** a card for each class with its grade over time. Tap one for every graded assignment. With **Guess my grade** on, a hidden grade has **Guess it**, and a finished one has **Let someone else guess**: see [Grades](grades.md).
 - **Schedule:** your class schedule and school calendar from ClassDash.
 - **Posts:** your classes' Google Classroom announcements, newest first, with **New** on the ones your computer's last check brought (**New only** shows just those). Attachments open, and photos show right on the card (tap one to see it whole). Swipe a post right for **Open** (in the Classroom app), or, with an AI set up on your computer for announcements, left for **Scan** (swipe all the way to run either right away): the AI reads the post for homework and adds what it finds as reminders, and the card then says what it added. Needs a ClassDash on your computer newer than 3.1.0.
 - **Pull down to sync.** While the app is open, changes on your computer show up within a moment by themselves.
@@ -57,7 +57,7 @@ Turn them on in **Settings → Notifications** (the phone asks for permission th
 
 - **New work:** new assignments, courses and teacher posts found by a check.
 - **Due soon:** what's due soon, at the summary hours set on your computer (Settings → Notifications there).
-- **Grades:** a grade posted or changed, as chosen in Settings → Grades → Grade alerts on your computer.
+- **Grades:** a grade posted or changed, as chosen in Settings → Grades → Grade alerts on your computer. While **Guess my grade** is on, it never says the numbers.
 
 Sign-in trouble and schedule heads-ups stay on the computer.
 

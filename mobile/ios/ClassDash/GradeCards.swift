@@ -36,6 +36,8 @@ struct GradeWork: Identifiable {
     /// the guess was.
     var guessing: GradeGuessing? = nil
     var guessed: String? = nil
+    /// A finished one's key, for letting someone else guess it.
+    var guessedKey: String? = nil
 }
 
 /// The class's scores on one assignment, where Canvas shares them: low,
@@ -324,6 +326,8 @@ struct GradeCard: View {
     @Environment(Store.self) private var store
     /// The assignment whose grade is being guessed, in its sheet.
     @State private var playing: GradeWork?
+    /// The finished one someone else is guessing, full screen over its grade.
+    @State private var friendRound: GradeWork?
 
     /// The big graph, or, with Settings → Grades → Big graphs off, a small one
     /// in the header while folded and the big one once open.
@@ -348,6 +352,7 @@ struct GradeCard: View {
         }
         .pixelCard()
         .sheet(item: $playing) { w in GradeGameSheet(work: w, game: data.game ?? DemoGradeGame.info).environment(store) }
+        .fullScreenCover(item: $friendRound) { w in GradeGameSheet(work: w, game: data.game ?? DemoGradeGame.info, friend: true).environment(store) }
     }
 
     private var header: some View {
@@ -397,8 +402,13 @@ struct GradeCard: View {
                     .frame(width: 120)
                 Text((data.game ?? DemoGradeGame.info).w("hidden", "Hidden until you guess it")).font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
-        } else if let g = w.guessed {
-            Text(g).font(.system(size: 11)).foregroundStyle(Theme.dim)
+        } else {
+            if let g = w.guessed { Text(g).font(.system(size: 11)).foregroundStyle(Theme.dim) }
+            if w.guessedKey != nil {
+                Button((data.game ?? DemoGradeGame.info).w("friend", "Let someone else guess")) { friendRound = w }
+                    .buttonStyle(PixelButtonStyle())
+                    .frame(maxWidth: 220)
+            }
         }
         }
     }
@@ -584,7 +594,7 @@ extension GradeCardData {
             let work = (d?.assignments ?? []).map { a in
                 GradeWork(title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
                           scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false, stats: a.stats,
-                          guessing: a.guessing, guessed: a.guessed)
+                          guessing: a.guessing, guessed: a.guessed, guessedKey: a.guessedKey)
             }
             return GradeCardData(name: c.class ?? "", percent: c.percent, letter: c.grade?.description ?? "", history: history, work: newestFirst(work), detailed: detail != nil,
                                  guessing: c.guessing == true || d?.guessing == true, game: detail?.game)

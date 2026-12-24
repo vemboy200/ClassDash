@@ -35,6 +35,14 @@
  * before the reveal. An AI (gradeGameAi, off by default) can answer a typed
  * question, but only its first YES/NO/UNSURE word comes back: whatever else
  * it writes, the score can't leak through it.
+ *
+ * ── Someone else's round ──
+ *
+ * A finished grade can be guessed again by whoever is holding the device
+ * (friend: true on a move). It's only read here, never saved: hiding the
+ * grade again would hide it from the owner's other devices, Home Assistant
+ * and the AI too. So the page or phone playing it covers the grade itself
+ * and counts the questions, and leaving halfway leaves nothing behind.
  */
 
 const fs = require('fs');
@@ -154,12 +162,21 @@ function apply(classes, s) {
       const p = state.pending[key];
       if (p) return { ...a, score: null, percent: null, points: null, scoreText: null, comment: null, guessing: { key, questions: p.questions || [] } };
       const d = state.done[key];
-      return d ? { ...a, guessed: { guess: d.guess, off: d.off, questions: d.questions, skipped: !!d.skipped } } : a;
+      return d ? { ...a, guessed: { key, guess: d.guess, off: d.off, questions: d.questions, skipped: !!d.skipped } } : a;
     });
     if (!hiddenNames.has(c.class)) return { ...c, assignments };
     return { ...c, assignments, grade: null, percent: null, estimate: null, report: null, guessing: true };
   });
 }
+
+/** Whether a guess this far off counts as nailed: up to and including half a
+ *  percent, so a grade ending in .5 can be nailed with a whole number. The
+ *  only place that decides it. */
+const NAILED = 0.5;
+const nailed = off => typeof off === 'number' && off <= NAILED;
+/** How far off a guess was, to two decimals like the percents themselves:
+ *  81.3 - 80.8 isn't quite 0.5 before rounding. */
+const offBy = (guess, percent) => Math.round(Math.abs(guess - percent) * 100) / 100;
 
 /** The real assignment behind a key, from the unhidden grades. */
 function find(key) {
@@ -207,19 +224,64 @@ async function askAi(found, question, s, complete) {
   return { ok: true, answer: m ? m[1].toLowerCase() : 'unsure' };
 }
 
+/** Answers one question move: {ok, q (what to list), answer}. */
+async function askMove(move, found, s, complete) {
+  if (typeof move.ai === 'string') {
+    if (!s.gradeGameAi) return { ok: false, why: 'aioff' };
+    const text = move.ai.trim().slice(0, MAX_TYPED);
+    if (!text) return { ok: false, why: 'empty' };
+    const r = await askAi(found, text, s, complete);
+    return r.ok ? { ok: true, q: { ai: text, answer: r.answer }, answer: r.answer } : r;
+  }
+  const ans = answer(found.a, move.ask, move.value);
+  if (!ans) return { ok: false, why: 'bad' };
+  return { ok: true, q: { ask: move.ask, ...(move.ask === 'above' || move.ask === 'below' ? { value: Number(move.value) } : {}), answer: ans }, answer: ans };
+}
+
+/** The number in a guess move, or null when it isn't one. */
+const guessOf = move => (move.guess === '' || move.guess === null || !isFinite(Number(move.guess)) ? null : Number(move.guess));
+
+/** A move in someone else's round, on a finished grade: nothing is saved. */
+async function playFriend(move, done, found, s, complete) {
+  if (move.ask || typeof move.ai === 'string') {
+    const r = await askMove(move, found, s, complete);
+    return r.ok ? { ok: true, friend: true, answer: r.answer, questions: [r.q] } : r;
+  }
+  if (move.guess === undefined && !move.give) return { ok: false, why: 'bad' };
+  const skipped = !!move.give;
+  const n = skipped ? null : guessOf(move);
+  if (!skipped && n === null) return { ok: false, why: 'bad' };
+  const { percent, score, possible } = found.a;
+  const asked = Number.isInteger(move.asked) && move.asked > 0 ? move.asked : 0;
+  return {
+    ok: true, friend: true, percent, score, possible, guess: n, off: skipped ? null : offBy(n, percent), questions: asked, skipped,
+    // The owner's guess against the same percent, in case the teacher has
+    // changed the grade since; what's saved stays as it was.
+    owner: done.skipped || typeof done.guess !== 'number' ? null : { guess: done.guess, off: offBy(done.guess, percent), questions: done.questions || 0 },
+  };
+}
+
 /**
  * The page's moves, from the gradeGame action ({key, ...}):
  *   {ask: 'above'|'below', value}  or  {ask: preset}  a yes/no question
  *   {ai: text}                     a typed question, for the AI
  *   {guess: n}                     the final guess: shows the score
  *   {give: true}                   just show it
+ *   {friend: true, ...}            any of these in someone else's round on a
+ *                                  finished grade, with the guess's asked:
+ *                                  how many questions it took
  * Answers {ok, answer} for a question, {ok, percent, score, possible,
- * guess, off, questions} for a reveal.
+ * guess, off, questions} for a reveal, with owner (their guess, off and
+ * questions, or null) in someone else's round.
  */
 async function play(move, { s = require('./19-settings.js').read(), complete } = {}) {
   if (!s.gradeGame) return { ok: false, why: 'off' };
   const key = move && typeof move.key === 'string' ? move.key : '';
   const state = read();
+  if (move && move.friend) {
+    const again = state && Object.prototype.hasOwnProperty.call(state.done, key) ? find(key) : null;
+    return again ? playFriend(move, state.done[key], again, s, complete) : { ok: false, why: 'gonefriend' };
+  }
   if (!state || !state.pending[key]) return { ok: false, why: 'gone' };
   const found = find(key);
   if (!found) return { ok: false, why: 'gone' };
@@ -229,33 +291,22 @@ async function play(move, { s = require('./19-settings.js').read(), complete } =
 
   if (move.ask || typeof move.ai === 'string') {
     if (p.questions.length >= MAX_QUESTIONS) return { ok: false, why: 'many' };
-    let q, ans;
-    if (typeof move.ai === 'string') {
-      if (!s.gradeGameAi) return { ok: false, why: 'aioff' };
-      const text = move.ai.trim().slice(0, MAX_TYPED);
-      if (!text) return { ok: false, why: 'empty' };
-      const r = await askAi(found, text, s, complete);
-      if (!r.ok) return r;
-      q = { ai: text }; ans = r.answer;
-    } else {
-      ans = answer(found.a, move.ask, move.value);
-      if (!ans) return { ok: false, why: 'bad' };
-      q = { ask: move.ask, ...(move.ask === 'above' || move.ask === 'below' ? { value: Number(move.value) } : {}) };
-    }
-    p.questions.push({ ...q, answer: ans });
+    const r = await askMove(move, found, s, complete);
+    if (!r.ok) return r;
+    p.questions.push(r.q);
     save();
-    return { ok: true, answer: ans, questions: p.questions };
+    return { ok: true, answer: r.answer, questions: p.questions };
   }
 
   if (move.guess !== undefined || move.give) {
     const skipped = !!move.give;
-    const n = Number(move.guess);
-    if (!skipped && (move.guess === '' || move.guess === null || !isFinite(n))) return { ok: false, why: 'bad' };
-    const off = skipped ? null : Math.round(Math.abs(n - found.a.percent) * 100) / 100;
-    state.done[key] = { guess: skipped ? null : n, off, questions: p.questions.length, skipped, at: new Date().toISOString() };
+    const n = skipped ? null : guessOf(move);
+    if (!skipped && n === null) return { ok: false, why: 'bad' };
+    const off = skipped ? null : offBy(n, found.a.percent);
+    state.done[key] = { guess: n, off, questions: p.questions.length, skipped, at: new Date().toISOString() };
     delete state.pending[key];
     save();
-    return { ok: true, percent: found.a.percent, score: found.a.score, possible: found.a.possible, guess: skipped ? null : n, off, questions: p.questions.length, skipped };
+    return { ok: true, percent: found.a.percent, score: found.a.score, possible: found.a.possible, guess: n, off, questions: p.questions.length, skipped };
   }
   return { ok: false, why: 'bad' };
 }
@@ -273,11 +324,11 @@ function phoneInfo(s) {
     ages: AGES.map(id => ({ id, label: t('ggAsk_' + id) })),
     temps: TEMPS.map(id => ({ id, label: t('ggAsk_' + id) })),
     mean: { id: 'mean', label: t('ggAsk_mean') },
-    words: Object.fromEntries(['ggOpen', 'ggHidden', 'ggIntro', 'ggPercent', 'ggAbove', 'ggBelow', 'ggAgesUs', 'ggAiPlaceholder', 'ggAiAsk', 'ggGuess', 'ggGive', 'ggDone', 'ggMasked', 'ggNeedsNumber', 'ggFailed']
+    words: Object.fromEntries(['ggOpen', 'ggHidden', 'ggIntro', 'ggPercent', 'ggAbove', 'ggBelow', 'ggAgesUs', 'ggAiPlaceholder', 'ggAiAsk', 'ggGuess', 'ggGive', 'ggDone', 'ggMasked', 'ggNeedsNumber', 'ggFailed', 'ggFriend', 'ggFriendTitle', 'ggFriendIntro']
       .map(k => [k.slice(2, 3).toLowerCase() + k.slice(3), t(k)])),
   };
   Object.defineProperty(info, 'line', { value: q => questionText(q, t, num), enumerable: false });
-  Object.defineProperty(info, 'past', { value: g => t('ggPast', num(g.guess), num(g.off), t('ggQuestions', g.questions)), enumerable: false });
+  Object.defineProperty(info, 'past', { value: g => pastText(g, t, num), enumerable: false });
   return info;
 }
 
@@ -287,4 +338,16 @@ function questionText(q, t, num) {
   return `${asked} ${t({ yes: 'ggYes', no: 'ggNo' }[q.answer] || 'ggUnsure')}`;
 }
 
-module.exports = { phoneInfo, AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };
+/** A finished guess in words, for under its assignment. */
+const pastText = (g, t, num) => t('ggPast', num(g.guess), num(g.off), t('ggQuestions', g.questions), nailed(g.off));
+
+/** A reveal in words: {text}, and in someone else's round ownerText, the
+ *  owner's guess beside theirs. */
+function revealText(r, t, num) {
+  const q = t('ggQuestions', r.questions);
+  const text = r.skipped ? t('ggShown', num(r.percent)) : t(r.friend ? 'ggFriendResult' : 'ggResult', num(r.percent), num(r.guess), num(r.off), q, nailed(r.off));
+  if (!r.friend) return { text };
+  return { text, ownerText: r.owner ? t('ggFriendOwner', num(r.owner.guess), num(r.owner.off), t('ggQuestions', r.owner.questions), nailed(r.owner.off)) : t('ggFriendOwnerSkipped') };
+}
+
+module.exports = { nailed, pastText, revealText, phoneInfo, AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };

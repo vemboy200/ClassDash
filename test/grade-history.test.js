@@ -61,6 +61,40 @@ fs.unlinkSync(H.FILE);
   run();
   ok('...going down does', sent().length === 2 && /Made-up Math: 86% → 85%/.test(sent()[1].message));
 
+  // ── Guess my grade on: no alert has numbers, whatever the mode ──
+  {
+    const kept = ['settings.json', 'grades.json', 'grade-history.json'].map(f => [f, fs.readFileSync(path.join(proj, f))]);
+    const settings = more => fs.writeFileSync('settings.json', JSON.stringify({ language: 'en', email: 'a@b', canvas: '', gradesProvider: 'q', gradeGame: true, ...more }));
+    const bio = work => ({ ...q('Made-up Biology', '1', 'B', 85), assignments: work });
+    const last = () => sent()[sent().length - 1].message;
+    const count = () => sent().length;
+    settings({ gradeAlerts: 'all' });
+    grades([q('Made-up Biology', '1', 'B+', 88.4), q('Made-up Math', '2', 'B', 80)]);
+    run();
+    ok('game on, nothing to guess: the alert says it changed, with no numbers and nothing about guessing', last() === 'Made-up Math: the grade changed.', last());
+    const had = count();
+    settings({ gradeAlerts: 'drops' });
+    grades([q('Made-up Biology', '1', 'B+', 88.4), q('Made-up Math', '2', 'B', 82)]);
+    run();
+    ok('...only drops: going up still says nothing', count() === had);
+    grades([q('Made-up Biology', '1', 'B+', 88.4), q('Made-up Math', '2', 'B', 81)]);
+    run();
+    ok('...going down has no numbers either', count() === had + 1 && last() === 'Made-up Math: the grade changed.', last());
+    settings({ gradeAlerts: 'all' });
+    grades([bio([{ title: 'Made-up Unit 9 Test', score: 41, possible: 50, percent: 82 }]), q('Made-up Math', '2', 'B', 84)]);
+    run();
+    const lines = last().split('\n').sort();
+    ok('...a class being guessed says so, the other one only that it changed', lines[0] === 'Made-up Biology: a new grade is in. Guess it in the Grades center first.' && lines[1] === 'Made-up Math: the grade changed.', JSON.stringify(lines));
+    const n = count();
+    settings({ gradeAlerts: 'off' });
+    grades([bio([]), q('Made-up Math', '2', 'C', 70)]);
+    run();
+    ok('...and off stays off', count() === n);
+    for (const [f, data] of kept) fs.writeFileSync(path.join(proj, f), data);
+    fs.rmSync(path.join(proj, 'grade-game.json'), { force: true });
+    cp.spawnSync(process.execPath, ['05-playwright-draft.js', '--redraw'], { cwd: proj, env });
+  }
+
   const errors = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/navigation/i.test(e.message)) errors.push(String(e.message)); });
   const dom = await JSDOM.fromFile(path.join(proj, 'summary.html'), { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,

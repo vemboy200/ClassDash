@@ -1365,8 +1365,7 @@ function gradeMark(c) {
 function gradeLetter(c) {
   if (c.grade) return { text: String(c.grade), guessed: false };
   if (typeof c.percent !== 'number') return null;
-  const p = c.percent;
-  return { text: p >= 90 ? 'A' : p >= 80 ? 'B' : p >= 70 ? 'C' : p >= 60 ? 'D' : 'F', guessed: true };
+  return { text: require('./71-final-grade.js').letterFor(c.percent), guessed: true };
 }
 
 /** How grades look (Settings → Grades), as classes and color variables on
@@ -1603,15 +1602,11 @@ ${c.categories.map(cat => `              <label class="gc-weight-row"><span>${es
   // (gradeGame action); the score isn't anywhere on the page until then.
   const game = require('./70-grade-game.js');
   const gameAi = !!s.gradeGameAi;
-  const guessBox = a => {
-    const g = a.guessing;
-    const presets = [...game.AGES, ...(a.stats ? ['mean'] : [])];
+  const gamePanel = (intro, questions, mean) => {
+    const presets = [...game.AGES, ...(mean ? ['mean'] : [])];
     const buttons = list => list.map(p => `<button type="button" class="mini-btn" data-ask="${p}" onclick="gradeGameAsk(this)">${escapeHtml(t('ggAsk_' + p))}</button>`).join(' ');
-    return `<div class="gg" data-key="${escapeHtml(g.key)}">
-                  <button type="button" class="mini-btn gg-open" onclick="openGradeGame(this)" aria-expanded="false">${escapeHtml(t('ggOpen'))}</button> <span class="gg-tag">${escapeHtml(t('ggHidden'))}</span>
-                  <div class="gg-panel" hidden>
-                    <p class="hint">${escapeHtml(t('ggIntro'))}</p>
-                    <ol class="gg-log">${g.questions.map(q => `<li>${escapeHtml(game.questionText(q, t, num))}</li>`).join('')}</ol>
+    return `                    <p class="hint">${escapeHtml(t(intro))}</p>
+                    <ol class="gg-log">${questions.map(q => `<li>${escapeHtml(game.questionText(q, t, num))}</li>`).join('')}</ol>
                     <div class="gg-row"><input type="number" class="gg-n" min="0" max="200" step="any" inputmode="decimal" aria-label="${escapeHtml(t('ggPercent'))}"> % <button type="button" class="mini-btn" data-ask="above" onclick="gradeGameAsk(this)">${escapeHtml(t('ggAbove'))}</button> <button type="button" class="mini-btn" data-ask="below" onclick="gradeGameAsk(this)">${escapeHtml(t('ggBelow'))}</button></div>
                     <div class="gg-row gg-presets">${buttons(presets)}</div>
                     <p class="gg-note">${escapeHtml(t('ggAgesUs'))}</p>
@@ -1619,11 +1614,32 @@ ${c.categories.map(cat => `              <label class="gc-weight-row"><span>${es
 ${gameAi ? `                    <div class="gg-row"><input type="text" class="gg-ai" maxlength="300" placeholder="${escapeHtml(t('ggAiPlaceholder'))}"> <button type="button" class="mini-btn" onclick="gradeGameAskAi(this)">${escapeHtml(t('ggAiAsk'))}</button></div>
 ` : ''}                    <div class="gg-row"><button type="button" class="mini-btn gg-guess" onclick="gradeGameGuess(this)">${escapeHtml(t('ggGuess'))}</button> <button type="button" class="mini-btn" onclick="gradeGameGuess(this, true)">${escapeHtml(t('ggGive'))}</button></div>
                     <p class="hint gg-status" role="status"></p>
-                  </div>
+`;
+  };
+  const guessBox = a => {
+    const g = a.guessing;
+    return `<div class="gg" data-key="${escapeHtml(g.key)}">
+                  <button type="button" class="mini-btn gg-open" onclick="openGradeGame(this)" aria-expanded="false">${escapeHtml(t('ggOpen'))}</button> <span class="gg-tag">${escapeHtml(t('ggHidden'))}</span>
+                  <div class="gg-panel" hidden>
+${gamePanel('ggIntro', g.questions, !!a.stats)}                  </div>
                 </div>`;
   };
-  const guessedNote = a => a.guessed && !a.guessed.skipped && typeof a.guessed.guess === 'number'
-    ? `<div class="gg-past">${escapeHtml(t('ggPast', num(a.guessed.guess), num(a.guessed.off), t('ggQuestions', a.guessed.questions)))}</div>` : '';
+  // A finished one: how close the guess was, and the same game for someone
+  // else holding the device, in the cover below.
+  const guessedNote = a => !a.guessed ? '' : `${!a.guessed.skipped && typeof a.guessed.guess === 'number' ? `<div class="gg-past">${escapeHtml(game.pastText(a.guessed, t, num))}</div>` : ''}<button type="button" class="mini-btn gg-friend-open" data-key="${escapeHtml(a.guessed.key)}" data-title="${escapeHtml(a.title || '')}" data-possible="${a.possible !== null ? escapeHtml(num(a.possible)) : ''}" onclick="openFriendRound(this)">${escapeHtml(t('ggFriend'))}</button>`;
+  // Someone else's round: a cover over the whole window, since the grade it
+  // asks about is on the page under it. What's played in is a copy of the
+  // template, a fresh one each time, so a round never leaves anything behind.
+  const friendCover = !s.gradeGame ? '' : `
+  <div class="gg-cover" id="gg-cover" hidden role="dialog" aria-modal="true" aria-label="${escapeHtml(t('ggFriendTitle'))}"></div>
+  <template id="gg-cover-round">
+    <div class="gg-round gg" data-friend="1">
+      <div class="gc-head"><h2>${escapeHtml(t('ggFriendTitle'))}</h2><button type="button" class="mini-btn" onclick="closeFriendRound()">${escapeHtml(t('ggFriendClose'))}</button></div>
+      <p class="gg-round-work"><span class="gg-round-title"></span> <span class="gg-round-score"><span class="gg-q">??</span><span class="gc-dim gg-round-possible"></span></span></p>
+      <div class="gg-panel">
+${gamePanel('ggFriendIntro', [], true)}      </div>
+    </div>
+  </template>`;
   const hiddenScore = a => `<span class="gg-q">??</span>${a.possible !== null ? `<span class="gc-dim">/${escapeHtml(num(a.possible))}</span>` : ''}`;
   // One table of assignments: a class's own, or another place's under it.
   const workTable = list => `          <div class="gc-table-wrap"><table class="gc-table">
@@ -1677,7 +1693,7 @@ ${x.assignments.length ? workTable(x.assignments) : ''}
     </div>
     <div class="gc-body">
       <div class="gc-classes">
-${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
+${require('./72-final-calculator.js').panel(classes, { hidden: !!s.gradesHidden, labels: SOURCE_LABEL, t, escapeHtml, jsonForScript })}${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
 ${inventorDesk(classes.filter(c => !c.superseded))}      </div>
       <aside class="gc-ai">
         <h2>${escapeHtml(t('gcAiTitle'))}</h2>
@@ -1693,7 +1709,7 @@ ${inventorDesk(classes.filter(c => !c.superseded))}      </div>
         <div id="gc-pick"></div>
       </aside>
     </div>
-  </div>`;
+  </div>${friendCover}`;
 }
 
 /**
@@ -2808,13 +2824,13 @@ function toggleKnobCss(selector, [W, H]) {
 /** The stepped-corner rules — shared geometry once, then the sprite each
  *  kind of element uses, generated for both themes. */
 function pixelCornerCss() {
-  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .gc-ai, .gc-invent, .svc-card, .repair-box';
+  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .fc, .gc-ai, .gc-invent, .svc-card, .repair-box';
   const BUTTONS = '.reload, .check-status, .quiet, .filters button, .mini-btn, .dash-edit, .dash-hide, ' +
     '.show-hidden-btn, .reminder-toggle-btn, .reminder-add button';
   const each = (list, suffix) => list.split(', ').map(s => s + suffix).join(', ');
   const FIELDS = '.setting-row input[type="text"], .setting-row input[type="password"], ' +
     '.setting-row select, #schedule-settings select, #schedule-settings input, .reminder-add input[type="text"], ' +
-    '.reminder-add input[type="datetime-local"], .class-picker, .gc-weight-row input, #gc-question, .gc-history-frame';
+    '.reminder-add input[type="datetime-local"], .class-picker, .gc-weight-row input, .fc-field, #gc-question, .gc-history-frame';
   const PILLS = '.count, .plat, .removed-badge, .lock-badge, .class-next-badge, .check-row .count-badge, .gc-flag';
   const CHECK = 'input[type="checkbox"]:not(.toggle)';
   const SLIDER = '.field-with-value input[type="range"]';
@@ -4373,6 +4389,16 @@ ${cardHtml[id]}
   .gg-result { font-weight: bold; }
   .gg-q { font-weight: bold; }
   .gg-past { color: var(--dim); font-size: 11px; margin-top: 4px; }
+  .gg-friend-open { margin-top: 4px; }
+  /* Someone else's round: everything but the cover is hidden, not only
+     covered, so Find and a screen reader can't reach the grade either. */
+  .gg-cover { position: fixed; inset: 0; z-index: 1100; background: var(--bg); color: var(--text); overflow: auto; padding: 16px; box-sizing: border-box; }
+  .gg-cover[hidden] { display: none; }
+  body.gg-covered { visibility: hidden; }
+  body.gg-covered .gg-cover { visibility: visible; }
+  .gg-round { max-width: 440px; margin: 0 auto; }
+  .gg-round-work { font-weight: bold; }
+  .gg-round .gg-owner { font-weight: normal; }
   .gg-panel .gg-note { color: var(--dim); font-size: 11px; margin: 4px 0 0; }
   .gc-ai { position: sticky; top: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 100px); box-sizing: border-box; }
   body.gc-no-ai .gc-ai { display: none; }
@@ -4395,7 +4421,7 @@ ${cardHtml[id]}
   .gc-ai-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .gc-agree p { margin: 0 0 6px; }
   #gc-pick { margin-top: -4px; }
-${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
+${require('./72-final-calculator.js').CSS}${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
   .grades-hidden .grade-mark > * { display: none; }
   .grades-hidden .grade-mark::after { content: '•••'; color: var(--dim); letter-spacing: 2px; }
   .schedule-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin: 0 0 10px; }
@@ -4842,6 +4868,7 @@ const WORDS = ${JSON.stringify({
   ggFailed: t('ggFailed'),
   ggDone: t('ggDone'),
   ...Object.fromEntries(require('./51-model-picker.js').STRING_KEYS.map(k => [k, t(k)])),
+  ...Object.fromEntries(require('./72-final-calculator.js').STRING_KEYS.map(k => [k, t(k)])),
   gcThought: t('aiPostThinking'),
   gcAskFailed: t('gcAskFailed'),
   gcWeightsBad: t('gcWeightsBad'),
@@ -6964,12 +6991,13 @@ function aiSaveFirst(id, show, then) {
 // ── The Grades center ──
 
 ${require('./51-model-picker.js').SCRIPT}
+${require('./72-final-calculator.js').SCRIPT}
 function toggleGradesCenter(open) {
   var panel = document.getElementById('grades-center');
   if (!panel) return;
   panel.hidden = !open;
   syncPages();
-  if (open) { drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
+  if (open) { finalCalcHidden(); drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
 }
 // The chat's model picker (51-model-picker.js), made the first time the
 // center opens. A pick reloads the page, so whether the chat can ask (and
@@ -7234,6 +7262,7 @@ function gradeGameMove(box, move, done) {
   Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
   status.textContent = '';
   move.key = box.getAttribute('data-key');
+  if (box.hasAttribute('data-friend')) move.friend = true;
   dispatchAction('gradeGame', toBase64Url(JSON.stringify(move)), function (r) {
     Array.prototype.forEach.call(buttons, function (b) { b.disabled = false; });
     if (r && r.ok) done(r);
@@ -7271,6 +7300,7 @@ function gradeGameGuess(button, give) {
     if (v === '' || !isFinite(Number(v))) { box.querySelector('.gg-status').textContent = WORDS.ggNeedsNumber; return; }
     move = { guess: Number(v) };
   }
+  if (box.hasAttribute('data-friend')) { move.asked = box.querySelectorAll('.gg-log li').length; gradeGameMove(box, move, function (r) { showFriendResult(box, r); }); return; }
   gradeGameMove(box, move, function (r) {
     // The score shows in its row at once; the rest of the page (the
     // class's grade, its graph) with the reload Done does.
@@ -7302,6 +7332,68 @@ document.addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !e.target || !e.target.classList) return;
   if (e.target.classList.contains('gg-ai')) { e.preventDefault(); gradeGameAskAi(e.target); }
 });
+
+// Let someone else guess: the same game on a finished grade, for whoever is
+// holding the device. The server saves nothing about it, and the page behind
+// is hidden until it's closed.
+var friendOpener = null;
+function openFriendRound(button) {
+  var cover = document.getElementById('gg-cover');
+  cover.textContent = '';
+  cover.appendChild(document.importNode(document.getElementById('gg-cover-round').content, true));
+  var box = cover.querySelector('.gg');
+  box.setAttribute('data-key', button.getAttribute('data-key'));
+  box.querySelector('.gg-round-title').textContent = button.getAttribute('data-title');
+  var possible = button.getAttribute('data-possible');
+  box.querySelector('.gg-round-possible').textContent = possible ? '/' + possible : '';
+  // The class's low, mean and high stay as a hint, without the student's own mark.
+  var stats = button.closest('td').querySelector('.gc-stats');
+  if (stats) {
+    stats = stats.cloneNode(true);
+    var mine = stats.querySelector('.gc-stats-you');
+    if (mine) mine.remove();
+    box.insertBefore(stats, box.querySelector('.gg-panel'));
+  } else {
+    box.querySelector('[data-ask="mean"]').remove();
+  }
+  friendOpener = button;
+  document.body.classList.add('gg-covered');
+  cover.hidden = false;
+  box.querySelector('.gg-n').focus();
+}
+function closeFriendRound() {
+  var cover = document.getElementById('gg-cover');
+  cover.hidden = true;
+  cover.textContent = '';
+  document.body.classList.remove('gg-covered');
+  if (friendOpener) friendOpener.focus();
+  friendOpener = null;
+}
+function showFriendResult(box, r) {
+  box.querySelector('.gg-round-score .gg-q').textContent = r.scoreText;
+  var panel = box.querySelector('.gg-panel');
+  panel.textContent = '';
+  [[r.text, 'gg-result'], [r.ownerText, 'gg-owner']].forEach(function (line) {
+    var p = document.createElement('p');
+    p.className = line[1];
+    p.textContent = line[0];
+    panel.appendChild(p);
+  });
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'mini-btn'; b.textContent = WORDS.ggDone;
+  b.onclick = closeFriendRound;
+  panel.appendChild(b);
+  b.focus();
+}
+// While it's open, no key acts on the page behind it: Escape there closes the
+// Grades center, and the filter keys would work the dashboard.
+document.addEventListener('keydown', function (e) {
+  var cover = document.getElementById('gg-cover');
+  if (!cover || cover.hidden) return;
+  if (e.key === 'Escape') closeFriendRound();
+  else if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('gg-ai')) { e.preventDefault(); gradeGameAskAi(e.target); }
+  if (!e.metaKey && !e.ctrlKey) e.stopImmediatePropagation();
+}, true);
 
 // The box in the sidebar for a cloud AI: adds it to gradesAiAgreed (keeping
 // any others), then redraws so the chat opens up.
@@ -7357,6 +7449,7 @@ function toggleGradesHidden(button) {
   section.classList.toggle('grades-hidden', hide);
   button.setAttribute('aria-pressed', String(hide));
   button.textContent = hide ? WORDS.gradesShow : WORDS.gradesHide;
+  finalCalcHidden();
   dispatchAction('config', toBase64Url(JSON.stringify({ gradesHidden: hide })));
 }
 

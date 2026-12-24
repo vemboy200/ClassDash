@@ -433,6 +433,9 @@ function gradeDetail() {
         // so far, as words. Guessed: how close the guess was.
         ...(a.guessing && game ? { guessing: { key: a.guessing.key, questions: a.guessing.questions.map(q => game.line(q)) } } : {}),
         ...(a.guessed && game && a.guessed.guess !== null ? { guessed: game.past(a.guessed) } : {}),
+        // A finished one, guessed or just shown: its key, for someone
+        // else's round (friend: true on the gradeGame action).
+        ...(a.guessed && game ? { guessedKey: a.guessed.key } : {}),
       })),
     })),
   };
