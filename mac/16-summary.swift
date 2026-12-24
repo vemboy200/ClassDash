@@ -2306,7 +2306,12 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
     private func runAction(_ action: String, _ arg: String,
                             completion: @escaping (String) -> Void) {
         let process = Process()
-        setNodeCommand(process, [scriptPath("21-notifier-actions.js", in: projectDir), action, arg])
+        // The argument goes through standard input, never the command line:
+        // it can be the Q password or a Canvas token, and other programs on
+        // this Mac can read a running process's command line.
+        setNodeCommand(process, [scriptPath("21-notifier-actions.js", in: projectDir), action, "", "--arg-stdin"])
+        let stdinPipe = Pipe()
+        process.standardInput = stdinPipe
 
         // THE SAME FIX AS THE APPLESCRIPT ONE, DONE THE WAY THIS PROCESS
         // ACTUALLY SUPPORTS.
@@ -2360,6 +2365,15 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
 
         do {
             try process.run()
+            let input = stdinPipe.fileHandleForWriting
+            // Node gone before it read this: an error here, not a signal that
+            // would end the whole app.
+            _ = fcntl(input.fileDescriptor, F_SETNOSIGPIPE, 1)
+            // Not on this thread: a big one waits until Node reads it.
+            DispatchQueue.global(qos: .userInitiated).async {
+                try? input.write(contentsOf: Data(arg.utf8))
+                try? input.close()
+            }
         } catch {
             let why = "could not launch node: \(error.localizedDescription)"
             logWindow("  bridge action '\(action)' FAILED: \(why)")

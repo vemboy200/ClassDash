@@ -345,8 +345,13 @@ function runAction(action, arg) {
     let child;
     try {
       child = spawn(process.execPath,
-        [scriptPath('21-notifier-actions.js', projectDir), action, arg || ''],
+        [scriptPath('21-notifier-actions.js', projectDir), action, '', '--arg-stdin'],
         { cwd: projectDir, env: nodeEnv() });
+      // The argument goes through standard input, never the command line: it can
+      // be the Q password or a Canvas token, and other programs can read a
+      // running process's command line. Gone before it read this: 'close' says so.
+      child.stdin.on('error', () => {});
+      child.stdin.end(String(arg || ''));
     } catch (e) {
       resolve({ ok: false, action, why: e.message });
       return;

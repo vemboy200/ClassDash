@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Passwords and tokens stay off the command line, on Mac and Windows:** when you saved your Q password, a Canvas token or an AI key, the app handed it to its helper program on the command line, only lightly encoded, where another program running on your computer could have read it for a moment. It now goes through a private channel between the two.
 - **Quiet hours and pausing checks.** Settings → Checking can now stop ClassDash from checking by itself during set hours, like overnight, and you can pause automatic checks for up to 24 hours there or from the status cloud (Home Assistant can too). The sidebar says until when, one check runs when it ends, and Quick check and Full check always work.
 - **Lighter checks.** Settings → Checking has three new switches: **Light checks** reads one or two classes at a time, so a weak laptop or a NAS needs less memory (checks take longer); **Browser window only for Edpuzzle** reads everything else in a hidden browser first; and **Show the browser during checks** lets you watch what a check does.
 - **Link suggestions.** When the same work seems to be posted on two platforms, like an Edpuzzle that's also in Classroom, both cards say so in a small line with **Link** and **Not the same**. Nothing is linked until you click, and a pair you turn down never comes back. Turn it off in Settings → Classes.

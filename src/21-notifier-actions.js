@@ -1388,36 +1388,48 @@ module.exports = {
   setInServer(yes) { inServer = yes; }, main, redrawCards, appendLine, removeLine, readLines, ensureApiServer };
 
 if (require.main === module) {
-  const [action, arg] = process.argv.slice(2);
-  let result;
-  try {
-    result = main(action, arg || '');
-  } catch (e) {
-    // A CRASH HERE USED TO MEAN THE CALLER GOT NOTHING AT ALL.
-    //
-    // Whatever ran this — the AppleScript notifier's `do shell script`,
-    // or the native window's own bridge in 16-summary.swift — needs
-    // SOME answer even when this throws outright. An unhandled
-    // exception with empty stdout looked exactly like a click that
-    // never reached here, which is the one thing this file exists to
-    // stop being ambiguous. So this is the one place that can't itself
-    // become the next silent failure.
-    logAction(`  CRASHED: ${e.message}`);
-    result = { ok: false, action, why: e.message };
-    process.exitCode = 1;
-  }
-  // Printed as the LAST line of stdout, always. 16-summary.swift's
-  // bridge and 07-notifier.applescript's dispatch both read this
-  // program's own answer instead of guessing from a bare exit code.
-  // (importCalendarPdf answers with a promise; everything else at once.)
-  // Straight to stdout, not console.log: an action that loads the collector
-  // (05-playwright-draft.js, through the Home API's gather() for the Grades
-  // center's or the workspace's AI) has it put the time in front of every
-  // console line, and "12:01:20 {...}" isn't JSON, so the app never got the
-  // answer.
-  Promise.resolve(result).catch(e => {
-    logAction(`  CRASHED: ${e.message}`);
-    process.exitCode = 1;
-    return { ok: false, action, why: e.message };
-  }).then(answer => process.stdout.write(JSON.stringify(answer) + '\n'));
+  const [action, given, how] = process.argv.slice(2);
+  (async () => {
+    let arg = given || '';
+    let result;
+    try {
+      // The apps send the argument through standard input: it can be the Q
+      // password or a Canvas token, and a command line can be read by other
+      // programs on this computer while this one runs. As an argument it still
+      // works (the tests, and an app from before this).
+      if (how === '--arg-stdin') {
+        const parts = [];
+        for await (const part of process.stdin) parts.push(part);
+        arg = Buffer.concat(parts).toString('utf8');
+      }
+      result = main(action, arg);
+    } catch (e) {
+      // A CRASH HERE USED TO MEAN THE CALLER GOT NOTHING AT ALL.
+      //
+      // Whatever ran this — the AppleScript notifier's `do shell script`,
+      // or the native window's own bridge in 16-summary.swift — needs
+      // SOME answer even when this throws outright. An unhandled
+      // exception with empty stdout looked exactly like a click that
+      // never reached here, which is the one thing this file exists to
+      // stop being ambiguous. So this is the one place that can't itself
+      // become the next silent failure.
+      logAction(`  CRASHED: ${e.message}`);
+      result = { ok: false, action, why: e.message };
+      process.exitCode = 1;
+    }
+    // Printed as the LAST line of stdout, always. 16-summary.swift's
+    // bridge and 07-notifier.applescript's dispatch both read this
+    // program's own answer instead of guessing from a bare exit code.
+    // (importCalendarPdf answers with a promise; everything else at once.)
+    // Straight to stdout, not console.log: an action that loads the collector
+    // (05-playwright-draft.js, through the Home API's gather() for the Grades
+    // center's or the workspace's AI) has it put the time in front of every
+    // console line, and "12:01:20 {...}" isn't JSON, so the app never got the
+    // answer.
+    Promise.resolve(result).catch(e => {
+      logAction(`  CRASHED: ${e.message}`);
+      process.exitCode = 1;
+      return { ok: false, action, why: e.message };
+    }).then(answer => process.stdout.write(JSON.stringify(answer) + '\n'));
+  })();
 }
