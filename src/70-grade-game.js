@@ -15,7 +15,9 @@
  * already graded is known, so only grades from then on are hidden. Off
  * removes the file: everything shows, and switching it back on starts over.
  * Known keys are never pruned, so a check that read nothing (Canvas down)
- * can't make every old grade "new" the next time.
+ * can't make every old grade "new" the next time. Nor are pending ones: work
+ * that a check misses, or that's ungraded for a while, is still hidden when
+ * its grade is back.
  *
  * ── What's hidden ──
  *
@@ -73,8 +75,34 @@ const PRESETS = {
 const AGES = ['vote', 'drink', 'seventies', 'retired', 'dead'];
 const TEMPS = ['shorts', 'jacket', 'coat', 'freeze'];
 
-const keyOf = (c, a) => crypto.createHash('sha1')
-  .update(`${c.source}|${c.sourceClass || c.class}|${a.id || `${a.title || ''}|${a.due || ''}`}`).digest('hex').slice(0, 16);
+const hash = (c, rest) => crypto.createHash('sha1').update(`${c.source}|${c.sourceClass || c.class}|${rest}`).digest('hex').slice(0, 16);
+/** An assignment's key by its id. Not for Q's: see keysOf. */
+const keyOf = (c, a) => hash(c, a.id || `${a.title || ''}|${a.due || ''}`);
+
+/**
+ * Every assignment of a class with its key: Map(assignment -> key). Q's go by
+ * name and due date, since their id isn't theirs to keep: only the newest ones
+ * have one from Q's page, and those from the progress report are numbered by
+ * where they are in it (42-progress-report.js), so with two new things in one
+ * check the test could get a number that was already known, and showed. Ones
+ * with the same name and date are told apart by when they were assigned, or
+ * else by their order.
+ */
+function keysOf(c) {
+  const list = c.assignments || [];
+  if (c.source !== 'q') return new Map(list.map(a => [a, keyOf(c, a)]));
+  const same = new Map();
+  for (const a of list) {
+    const name = `${String(a.title || '').replace(/\s+/g, ' ').trim().toLowerCase()}|${String(a.due || '').slice(0, 10)}`;
+    same.set(name, [...(same.get(name) || []), a]);
+  }
+  const keys = new Map();
+  for (const [name, group] of same) {
+    if (group.every(a => a.assigned)) group.sort((x, y) => String(x.assigned).localeCompare(String(y.assigned)));
+    group.forEach((a, i) => keys.set(a, hash(c, `name:${name}${i ? `#${i + 1}` : ''}`)));
+  }
+  return keys;
+}
 const graded = a => typeof a.percent === 'number' && isFinite(a.percent) && !a.excused;
 
 /** The words, from the setting: split on commas, lower case. None means
@@ -95,21 +123,20 @@ function matches(a, words) {
 function read() {
   try {
     const x = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    return { known: Array.isArray(x.known) ? x.known : [], pending: x.pending && typeof x.pending === 'object' ? x.pending : {}, done: x.done && typeof x.done === 'object' ? x.done : {} };
+    return { known: Array.isArray(x.known) ? x.known : [], pending: x.pending && typeof x.pending === 'object' ? x.pending : {}, done: x.done && typeof x.done === 'object' ? x.done : {}, byName: x.byName === true };
   } catch { return null; }
 }
 function write(state) {
   const known = state.known.slice(-MAX_KNOWN);
   const done = Object.fromEntries(Object.entries(state.done).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at))).slice(-MAX_DONE));
   const tmp = `${FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ known, pending: state.pending, done }, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify({ known, pending: state.pending, done, byName: state.byName }, null, 2));
   fs.renameSync(tmp, FILE);
 }
 
 /**
  * Brings grade-game.json up to date with the classes (gradesView's, with
- * assignments): new grades on matching work become pending, ones that
- * aren't graded any more stop being. Returns the state, or null while off.
+ * assignments): new grades on matching work become pending. Returns the state, or null while off.
  */
 function sync(classes, s) {
   if (!s.gradeGame) {
@@ -118,17 +145,29 @@ function sync(classes, s) {
   }
   let state = read();
   const first = !state;
-  if (first) state = { known: [], pending: {}, done: {} };
+  if (first) state = { known: [], pending: {}, done: {}, byName: true };
   const known = new Set(state.known);
   const words = wordsOf(s);
   const now = new Date().toISOString();
-  const seen = new Set();
   let changed = first;
+  // A file from when Q's work went by id: what it knew carries over, once.
+  if (!state.byName && classes.some(c => c.source === 'q' && (c.assignments || []).some(graded))) {
+    for (const c of classes) {
+      if (c.source !== 'q') continue;
+      for (const [a, key] of keysOf(c)) {
+        const was = keyOf(c, a);
+        if (!known.has(was) || known.has(key)) continue;
+        known.add(key);
+        state.known.push(key);
+        for (const part of [state.pending, state.done]) if (part[was]) { part[key] = part[was]; delete part[was]; }
+      }
+    }
+    state.byName = true;
+    changed = true;
+  }
   for (const c of classes) {
-    for (const a of c.assignments || []) {
+    for (const [a, key] of keysOf(c)) {
       if (!graded(a)) continue;
-      const key = keyOf(c, a);
-      seen.add(key);
       if (known.has(key)) continue;
       known.add(key);
       state.known.push(key);
@@ -136,8 +175,6 @@ function sync(classes, s) {
       if (!first && !state.done[key] && matches(a, words)) state.pending[key] = { at: now, questions: [] };
     }
   }
-  // Ungraded again, or gone: nothing to guess.
-  for (const key of Object.keys(state.pending)) if (!seen.has(key)) { delete state.pending[key]; changed = true; }
   if (changed) {
     try { write(state); } catch { /* shown hidden next time */ }
   }
@@ -154,11 +191,12 @@ function apply(classes, s) {
   const state = sync(classes, s);
   if (!state) return classes;
   const hiddenNames = new Set();
-  for (const c of classes) for (const a of c.assignments || []) if (graded(a) && state.pending[keyOf(c, a)]) hiddenNames.add(c.class);
+  for (const c of classes) for (const [a, key] of keysOf(c)) if (graded(a) && state.pending[key]) hiddenNames.add(c.class);
   return classes.map(c => {
+    const keys = keysOf(c);
     const assignments = (c.assignments || []).map(a => {
       if (!graded(a)) return a;
-      const key = keyOf(c, a);
+      const key = keys.get(a);
       const p = state.pending[key];
       if (p) return { ...a, score: null, percent: null, points: null, scoreText: null, comment: null, guessing: { key, questions: p.questions || [] } };
       const d = state.done[key];
@@ -181,7 +219,7 @@ const offBy = (guess, percent) => Math.round(Math.abs(guess - percent) * 100) / 
 /** The real assignment behind a key, from the unhidden grades. */
 function find(key) {
   const view = require('./services/q/40-grades.js').gradesView(undefined, { assignments: true, raw: true });
-  for (const c of view.classes) for (const a of c.assignments || []) if (graded(a) && keyOf(c, a) === key) return { c, a };
+  for (const c of view.classes) for (const [a, its] of keysOf(c)) if (graded(a) && its === key) return { c, a };
   return null;
 }
 

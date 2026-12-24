@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Guess my grade misses fewer tests:** when a check found a new test and something else in the same Q class at once, the test could show up without a guess, because older Q work was told apart by its place in the progress report. It now goes by name and due date. A test that one check misses also stays hidden when it's back, and two with the same name and date are guessed separately.
 - **Passwords and tokens stay off the command line, on Mac and Windows:** when you saved your Q password, a Canvas token or an AI key, the app handed it to its helper program on the command line, only lightly encoded, where another program running on your computer could have read it for a moment. It now goes through a private channel between the two.
 - **Quiet hours and pausing checks.** Settings → Checking can now stop ClassDash from checking by itself during set hours, like overnight, and you can pause automatic checks for up to 24 hours there or from the status cloud (Home Assistant can too). The sidebar says until when, one check runs when it ends, and Quick check and Full check always work.
 - **Lighter checks.** Settings → Checking has three new switches: **Light checks** reads one or two classes at a time, so a weak laptop or a NAS needs less memory (checks take longer); **Browser window only for Edpuzzle** reads everything else in a hidden browser first; and **Show the browser during checks** lets you watch what a check does.
