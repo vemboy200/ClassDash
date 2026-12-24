@@ -2694,7 +2694,7 @@ function pixelSprite(size, edge, fill) {
   const insets = PIXEL_CORNERS[size];
   const R = insets.length;
   const N = 2 * R + 1; // corner + one stretchable middle cell + corner
-  return rasterSprite(N, (x, y) => {
+  return rasterPng(N, (x, y) => {
     const fx = Math.min(x, N - 1 - x), fy = Math.min(y, N - 1 - y);
     return fx >= (fy < R ? insets[fy] : 0);
   }, edge, fill);
@@ -2824,6 +2824,25 @@ function pixelEventDot(colour) {
   return rasterSprite(3, (x, y) => x === 1 || y === 1, colour, colour);
 }
 
+/** rasterSprite as a 1:1 PNG. The frames are border-images, and Chromium draws
+ *  an SVG one again, in up to nine pieces, for every element at every paint. */
+function rasterPng(N, shapeAt, edge, fill) {
+  const zlib = require('zlib');
+  const inShape = (x, y) => x >= 0 && y >= 0 && x < N && y < N && shapeAt(x, y);
+  const rgba = c => { const h = c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(255); };
+  const W = N * PIXEL_CELL, raw = Buffer.alloc(W * (W * 4 + 1));
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const cx = x >> 1, cy = y >> 1;
+    if (!inShape(cx, cy)) continue;
+    const colour = !inShape(cx - 1, cy) || !inShape(cx + 1, cy) || !inShape(cx, cy - 1) || !inShape(cx, cy + 1) ? edge : fill;
+    if (colour !== 'none') raw.set(rgba(colour), y * (W * 4 + 1) + 1 + x * 4);
+  }
+  const crc = b => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
+  const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), n = Buffer.alloc(4), s = Buffer.alloc(4); n.writeUInt32BE(data.length); s.writeUInt32BE(crc(body)); return Buffer.concat([n, body, s]); };
+  const head = Buffer.alloc(13); head.writeUInt32BE(W, 0); head.writeUInt32BE(W, 4); head[8] = 8; head[9] = 6;
+  return `url("data:image/png;base64,${Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]).toString('base64')}")`;
+}
+
 /** A status light: the same outlined-cell drawing as the frames, but a
  *  fixed 12x12 rounded square instead of a stretchable box. */
 function pixelDot(edge, fill) {
@@ -2950,7 +2969,7 @@ function pixelCornerCss() {
   };
 
   const themed = (t) => {
-    const src = (size, edge, fill) => `border-image-source: ${pixelSprite(size, t[edge], t[fill])};`;
+    const src = (size, edge, fill) => `border-image-source: ${pixelSprite(size, t[edge], t[fill])}; image-rendering: pixelated;`;
     return `
   ${TILES} { ${src('large', 'ink', 'card')} }
   .warn { ${src('large', 'ink', 'warnbg')} }
@@ -2994,11 +3013,11 @@ function pixelCornerCss() {
   const calendarSprites = (t) => {
     const amber = PIXEL_THEME.light.amber;
     return [['', 'none'], ['.day-noSchool', t.hot], ['.day-minimumDay', amber], ['.day-special', SPECIAL_DAY_COLOR]].map(([kind, fill]) => `
-  .calendar-day${kind} { border-image-source: ${pixelSprite('pill', fill, fill)}; }
-  .calendar-day${kind}:hover { border-image-source: ${pixelSprite('pill', t.ink, fill)}; }
-  .calendar-day${kind}.day-changed, .calendar-day${kind}.event-hover { border-image-source: ${pixelSprite('pill', t.new, fill)}; }
-  .calendar-swatch${kind} { border-image-source: ${pixelSprite('mini', t.line, fill)}; }
-  .calendar-swatch${kind}.day-changed { border-image-source: ${pixelSprite('mini', t.new, fill)}; }`).join('');
+  .calendar-day${kind} { image-rendering: pixelated; border-image-source: ${pixelSprite('pill', fill, fill)}; }
+  .calendar-day${kind}:hover { image-rendering: pixelated; border-image-source: ${pixelSprite('pill', t.ink, fill)}; }
+  .calendar-day${kind}.day-changed, .calendar-day${kind}.event-hover { image-rendering: pixelated; border-image-source: ${pixelSprite('pill', t.new, fill)}; }
+  .calendar-swatch${kind} { image-rendering: pixelated; border-image-source: ${pixelSprite('mini', t.line, fill)}; }
+  .calendar-swatch${kind}.day-changed { image-rendering: pixelated; border-image-source: ${pixelSprite('mini', t.new, fill)}; }`).join('');
   };
 
   // The frame IS the background now (the sprite paints the fill), so the
@@ -3007,6 +3026,7 @@ function pixelCornerCss() {
   // border-image is only drawn when the element has a border style, and
   // .warn never had a border at all — so every tile states one here.
   return `/* Frames: sprites drawn corner by corner instead of border-radius. */
+  * { image-rendering: auto; } /* not handed down from a frame to the photos in it */
   ${TILES} {
     border-width: 2px; ${geometry('large')}
     filter: drop-shadow(3px 3px 0 var(--shadow));
@@ -5395,13 +5415,14 @@ function sendLinkViaBridge(e, link) {
 // didn't fit. That can only be known after rendering: compare the full
 // text height against the visible one.
 function measurePosts() {
+  // All read before any is shown: showing one makes the next read lay the page out again.
+  var show = [];
   for (const post of document.querySelectorAll('.post')) {
     const text = post.querySelector('.text');
     const button = post.querySelector('.expand-btn');
-    if (text && button && text.classList.contains('collapsed') && text.scrollHeight > text.clientHeight + 2) {
-      button.hidden = false;
-    }
+    if (text && button && button.hidden && text.classList.contains('collapsed') && text.scrollHeight > text.clientHeight + 2) show.push(button);
   }
+  for (const button of show) button.hidden = false;
 }
 measurePosts();
 

@@ -4,6 +4,17 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **One Canvas assignment could stop every check:** work that was locked and had no due date made each check end before it saved anything or told you what was new, on every platform. Checks now carry on.
+- **Canvas classes with more than 100 assignments:** ClassDash only read the first 100, oldest first, so new work never showed up in a long class. It now reads them all.
+- **A quiet Canvas class comes back:** like Classroom's, a Canvas class skipped for having nothing new was never looked at again. Every check now takes a quick look, and new work or a new grade brings it back.
+- **New Canvas and Edpuzzle work while Google is signed out:** it was saved as already seen without a notification. You now hear about it as usual.
+- **Announcements that say "Add a comment…":** ClassDash took a line like "Add a comment with your answer" for the comment box and cut off the rest of the post. Posts that were cut get their text back when they're next read.
+- **A typo in settings.json can't wipe your settings:** if you edit the file by hand and slip, ClassDash used to replace all of it with the defaults at the next save. It now refuses to save and says which line to fix.
+- **Emptying a time limit** (Settings → System) saved it as 0, and an empty Pass time limit stopped every check. Empty now means the usual value.
+- **Mac: an update that can't be copied leaves the app alone:** the old version was removed before the new one was in place, so a full disk could leave you without ClassDash.
+- **Guess my grade keeps more secrets:** old Classroom tests no longer get hidden again on January 1, a class stays hidden if a check can't see its test for a while, "missing" no longer gives away a zero, and a slow AI answer can't undo another guess.
+- **Faster pages and a lighter server:** ClassDash only loads its browser tool when it opens a browser, so the server and each redraw use far less memory and time. Opening the dashboard, filtering and switching screens are quicker too, most of all with a year of schoolwork on a slow laptop.
+- **iPhone: faster Grades and Today tabs,** and an open app no longer downloads everything again at every step of a check.
 - **Guess my grade misses fewer tests:** when a check found a new test and something else in the same Q class at once, the test could show up without a guess, because older Q work was told apart by its place in the progress report. It now goes by name and due date. A test that one check misses also stays hidden when it's back, and two with the same name and date are guessed separately.
 - **Passwords and tokens stay off the command line, on Mac and Windows:** when you saved your Q password, a Canvas token or an AI key, the app handed it to its helper program on the command line, only lightly encoded, where another program running on your computer could have read it for a moment. It now goes through a private channel between the two.
 - **Quiet hours and pausing checks.** Settings → Checking can now stop ClassDash from checking by itself during set hours, like overnight, and you can pause automatic checks for up to 24 hours there or from the status cloud (Home Assistant can too). The sidebar says until when, one check runs when it ends, and Quick check and Full check always work.

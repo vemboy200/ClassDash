@@ -63,11 +63,8 @@ extension Assignment {
 }
 
 enum ISO {
-    static func date(_ s: String) -> Date? {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
-    }
+    private static let fractions = Date.ISO8601FormatStyle(includingFractionalSeconds: true), whole = Date.ISO8601FormatStyle()
+    static func date(_ s: String) -> Date? { (try? fractions.parse(s)) ?? (try? whole.parse(s)) }
 }
 
 /// "Synced from MacBook · 4 min ago", or what went wrong.

@@ -1160,11 +1160,19 @@ function broadcastIfChanged() {
 /** The phone is only told that something changed, so it hears as soon as a page
  *  does (pushDash's timing) and fetches what it shows. */
 let lastChanged = null;
+/** What the phone is told about: everything but how far a check is, which it
+ *  doesn't show. Each step of one made it read all its lists again. */
+function comparableForPhone() {
+  const now = comparableSnapshot();
+  if (!now) return null;
+  const all = JSON.parse(now.comparable);
+  return JSON.stringify({ ...all, collection: { running: !!(all.collection && all.collection.running) } });
+}
 function tellChanged() {
   if (!sseClients.some(c => c.changes)) { lastChanged = null; return; }
-  const now = comparableSnapshot();
-  if (!now || now.comparable === lastChanged) return;
-  lastChanged = now.comparable;
+  const now = comparableForPhone();
+  if (!now || now === lastChanged) return;
+  lastChanged = now;
   for (const client of sseClients) if (client.changes) client.write('event: changed\ndata: {}\n\n');
 }
 
@@ -1950,7 +1958,7 @@ function start() {
           client.write(`event: dash\ndata: ${JSON.stringify({ rev, shell })}\n\n`);
         } else if (client.changes) {
           // Where things stand now, so the first `changed` means a real change.
-          if (lastChanged === null) { const now = comparableSnapshot(); if (now) lastChanged = now.comparable; }
+          if (lastChanged === null) lastChanged = comparableForPhone();
           client.write('event: hello\ndata: {}\n\n');
         } else {
           client.write(`event: update\ndata: ${JSON.stringify(snapshot())}\n\n`);

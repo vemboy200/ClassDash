@@ -32,3 +32,8 @@ ok(s.aiOpenaiKey === '' && n === 0, 'an unlisted key is empty without asking the
 ok(s.canvasToken === 'c' && s.canvasToken === 'c' && n === 1, 'a listed key comes from the store, read once');
 s.canvasToken = 'typed';
 ok(s.canvasToken === 'typed', 'and can still be set like any setting');
+
+// Nor does anything load Playwright (7 MB of code) until a browser opens: the
+// server and every redraw start from the same script.
+const loaded = cp.execFileSync(process.execPath, ['-e', "require('./05-playwright-draft.js'); console.log(Object.keys(require.cache).filter(f => /playwright(-core)?[\\\\/]/.test(f)).length)"], { cwd: proj, encoding: 'utf8' });
+ok(loaded.trim().split(/\s/).pop() === '0', 'loading the main script doesn\'t load Playwright');

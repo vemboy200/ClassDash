@@ -21,7 +21,7 @@ struct GradePoint {
 }
 
 struct GradeWork: Identifiable {
-    let id = UUID()
+    var id = UUID().uuidString
     let title: String
     let due: Date?
     let score: Double?
@@ -591,8 +591,11 @@ extension GradeCardData {
                 guard let at = p.at.flatMap(ISO.date), let v = p.percent else { return nil }
                 return GradePoint(at: at, value: v, grade: p.grade?.description, est: p.est ?? false)
             }
+            var used: [String: Int] = [:]
             let work = (d?.assignments ?? []).map { a in
-                GradeWork(title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
+                let name = "\(a.title ?? "")|\(a.due ?? "")"
+                used[name, default: 0] += 1
+                return GradeWork(id: "\(name)|\(used[name]!)", title: a.title ?? "Untitled", due: a.due.flatMap(Self.day), score: a.score, possible: a.possible,
                           scoreText: a.scoreText, category: a.category, missing: a.missing ?? false, late: a.late ?? false, excused: a.excused ?? false, stats: a.stats,
                           guessing: a.guessing, guessed: a.guessed, guessedKey: a.guessedKey)
             }
@@ -610,8 +613,8 @@ extension GradeCardData {
     /// Q's dates are days ("2026-10-01"), Canvas's are times.
     private static func day(_ s: String) -> Date? {
         if s.count == 10 {
-            let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
-            return f.date(from: s)
+            let p = s.split(separator: "-").compactMap { Int($0) }
+            return p.count == 3 ? Calendar(identifier: .gregorian).date(from: DateComponents(year: p[0], month: p[1], day: p[2])) : nil
         }
         return ISO.date(s)
     }

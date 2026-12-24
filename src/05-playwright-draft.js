@@ -55,7 +55,6 @@
  *   node 05-playwright-draft.js --language en one-time different language
  */
 
-const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
@@ -421,6 +420,7 @@ async function login(which = '') {
       : 'Nothing to sign into: no service that\'s on signs in through the browser (Canvas on an access token doesn\'t).');
     return;
   }
+  const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
   forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
   const ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
     ...BROWSER,               // a real browser, not a stripped-down chromium:
@@ -505,6 +505,7 @@ async function discover(which) {
   }
   let ctx = null;
   try {
+    const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
     forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
     ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
       ...BROWSER, headless: true, viewport: { width: 1280, height: 900 },
@@ -607,6 +608,7 @@ async function launchForCollection(withEdpuzzle, options, { windowOnly = false }
   // server restart and then a request to sign in (63-browser-health.js).
   const health = require('./63-browser-health.js');
   try {
+    const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
     forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
     const ctx = await chromium.launchPersistentContext(PROFILE_DIR, options);
     health.worked();

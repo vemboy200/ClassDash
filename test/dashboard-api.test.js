@@ -69,10 +69,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return { events, close: () => close() };
   };
 
+  // The server draws the page again as it starts (it now says it's running).
+  await T.afterStartRedraw(proj, { dropShell: false });
   const first = await request('/api/dashboard', auth);
   const { rev, shell: shellNow, view } = JSON.parse(first.body);
   ok('/api/dashboard answers', first.status === 200 && !!rev);
-  ok('...with the page\'s hash', shellNow === h1);
+  ok('...with the page\'s hash', shellNow === hash());
   ok('...and the cards, by section', view.lists.dueSoon.some(x => x.id === 'a1') && view.lists.ahead.some(x => x.id === 'a2') && view.lists.announcements[0].id === 'p1');
   ok('...as it stands, asked twice', JSON.parse((await request('/api/dashboard', auth)).body).rev === rev);
 
@@ -136,6 +138,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('...with the card marked', !!moved && moved.data.lists.overdue.set.some(x => x.id === 'o1' && x.hidden));
   for (let i = 0; i < 40 && fs.statSync('summary.html').mtimeMs === diskBefore; i++) await sleep(100);
   ok('...and the copy on disk catches up', fs.statSync('summary.html').mtimeMs !== diskBefore);
+
+  // A check: the phone hears it start and end, not every step (each one made
+  // it read all its lists again). A program still gets the steps.
+  {
+    const live = require(path.join(proj, '28-live-state.js'));
+    await sleep(1500);
+    const phoneAt = phone.events.length, programAt = program.events.length;
+    live.startRun(proj);
+    for (let i = 1; i <= 5; i++) { live.setProgress(i, 5); await sleep(700); }
+    const steps = phone.events.slice(phoneAt).filter(e => e.name === 'changed').length;
+    ok('a running check doesn\'t tell the phone at every step', steps >= 1 && steps <= 2, String(steps));
+    ok('...but does tell a program', program.events.slice(programAt).filter(e => e.name === 'update').length >= 4);
+    const beforeEnd = phone.events.length;
+    live.endRun();
+    for (let i = 0; i < 50 && phone.events.length === beforeEnd; i++) await sleep(100);
+    ok('...and the phone hears when it ends', phone.events.slice(beforeEnd).some(e => e.name === 'changed'));
+  }
 
   // A page holding what the diff starts from ends up with what /api/dashboard says.
   const latest = JSON.parse((await request('/api/dashboard', auth)).body);
