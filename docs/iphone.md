@@ -47,6 +47,7 @@ The phone then picks whichever works: home first, the away address when home doe
 - **Pull down to sync.** While the app is open, changes on your computer show up within a moment by themselves.
 - **Settings → Notifications:** see below.
 - **Settings → Live Activity:** see below.
+- **Settings → Reminders and Calendar:** see below.
 - **Settings → Display:** **Call it Announcements** renames the Posts tab (off by default: the longer name makes every tab narrower), **Tab names** turns the words under the tab icons on or off (on by default), and the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
@@ -75,6 +76,19 @@ If a bell's update doesn't arrive (your computer is off or offline, or Apple hel
 
 The pushes go through ClassDash's push relay and Apple like notifications do, but a Live Activity's push can't be sealed (iOS hands it straight to the Live Activity), so they carry only period numbers and bell times. Class names and work due stay on your phone, which fills them in from its last sync.
 
+## Reminders and Calendar
+
+**Settings → Reminders and Calendar** can put your schoolwork in Apple's own apps. There are two switches, both off until you turn them on. iOS asks for permission when you do; if you said no, the page has a button to the phone's Settings to change it.
+
+- **Work in Reminders** makes a list called ClassDash with everything still to do: missing work, what's due, what's coming up and your own ClassDash reminders, each with its class, due date and time, and link. Work your computer sees as turned in is ticked off, and work that's hidden, deleted or closed is taken out. Ticking off one of **your own** ClassDash reminders there marks it done in ClassDash too. Ticking off an assignment only ticks it there, since ClassDash can't turn work in for you, and unticking something isn't sent back.
+- **Schedule in Calendar** makes a calendar called ClassDash with your classes today and on the next school day at their bell times, whether it's an A or B day, and the days off in the next two weeks. Classes need bell times on your computer (Settings → Schedule → Bell times). Days that are over stay.
+
+Both update when you open ClassDash and each time it syncs while open, not while it's closed. While a class's grade is hidden by Guess my grade, nothing new about that class is written.
+
+ClassDash changes only what it added. If you rename one of its reminders or change its date, the next sync puts it back, but alerts, flags and priorities you set stay. One you delete stays deleted. If you delete the whole list or calendar, ClassDash turns that switch off instead of making it again. Turning a switch off asks whether to remove what it added; anything you put in the list yourself stays. **Forget this computer** leaves both as they are, so turn the switches off first if you want them gone.
+
+Calendar needs **Full Access**: with iOS's "add only" permission an app can't find the events it added, so it couldn't move a class when your bell times change. On a second device with the same iCloud and paired with the same computer, turning the switches on uses the same list and calendar.
+
 ## Not built yet
 
 - Widgets.
@@ -94,5 +108,7 @@ The phone stores the pairing (your computer's addresses and certificate), its ke
 **It doesn't sync away from home.** The phone needs an away address (above), and your computer has to be on with ClassDash running.
 
 **No notifications.** Check **Settings → Notifications** is on in the app and ClassDash is allowed to send notifications in the phone's own Settings. Your computer has to be on and online when the check runs; a check that finds nothing new sends nothing. If one says only "Something new. Open ClassDash to see it.", the phone couldn't open it: turn notifications off and on again in the app.
+
+**Reminders or Calendar isn't updating.** Open **Settings → Reminders and Calendar** in the app: it says what's wrong, like a permission that was turned off. It makes its list and calendar in iCloud, or on the phone if iCloud isn't used for them, never in another account such as a school one.
 
 **Forgetting the computer.** **Settings → Connection → Forget this computer** removes the key from the phone. Remove the phone under **Settings → API → Devices** on your computer to cut it off there too.

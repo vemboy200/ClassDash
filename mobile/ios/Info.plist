@@ -27,6 +27,11 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>ClassDash finds the ClassDash app on your computer on this Wi-Fi and reads your schoolwork from it.</string>
+	<!-- Settings → Reminders and Calendar (AppleApps.swift): asked only when a switch is turned on. -->
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>ClassDash keeps a list of your schoolwork in Reminders. It needs full access to find the reminders it added and update them, and it never changes your other lists.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>ClassDash keeps a calendar with your classes and days off. It needs full access to find the events it added and update them when your schedule changes, and it never changes your other calendars.</string>
 	<!-- Export compliance: the only encryption is HTTPS through Apple's own
 	     networking (URLSession), which is exempt, so App Store Connect
 	     doesn't ask about it on every upload. -->

@@ -4,7 +4,8 @@
   The privacy manifest Apple requires of every app it distributes.
   No tracking and nothing collected: the app talks only to the ClassDash
   computer it's paired with (docs/data-handling.md), never to us or anyone
-  else. UserDefaults (@AppStorage, the pairing and the sync mode in
+  else. What Settings → Reminders and Calendar writes goes to Apple's own apps
+  on the phone, which isn't collecting it. UserDefaults (@AppStorage, the pairing and the sync mode in
   Live.swift) is one of Apple's "required reason" APIs: CA92.1 is reading
   and writing the app's own settings.
 -->
