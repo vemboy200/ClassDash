@@ -51,6 +51,15 @@ The phone then picks whichever works: home first, the away address when home doe
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
 
+## Changes with no signal
+
+When the phone can't reach your computer, you can still hide and restore work, mark it not urgent or urgent, link and unlink, delete, and add, edit, finish or delete reminders. The change shows right away, its card says **Pending** while it's still on the page, and the phone sends it once your computer can be reached again: when you open the app, when the connection comes back while it's open, or when you pull down to sync. Waiting changes are saved on the phone, so closing the app doesn't lose them, and they go out in the order you made them. The phone can't send them while the app is closed.
+
+- **See what's waiting:** tap **2 changes waiting** under the sync line, or **Settings → Changes waiting**. The red ✕ cancels one before it's sent. Cancelling a new reminder also cancels the changes you made to it.
+- **If something changed on your computer meanwhile, your computer wins.** When an assignment or reminder was edited there, or is gone, the phone leaves it alone and tells you which change wasn't applied. It stays listed under **Not applied** until you clear it.
+- **Some things need your computer:** Quick check and Full check, Stop, the AI's **Scan** and Guess my grade don't wait. They say your computer can't be reached.
+- **Forget this computer** throws away what's waiting. The changes belong to that computer, so they never go to another one.
+
 ## Notifications
 
 Turn them on in **Settings → Notifications** (the phone asks for permission the first time). Then when a check on your computer shows a notification there, your phone gets it too, even with the app closed, at home or away. Each kind has its own switch:
@@ -83,7 +92,7 @@ The pushes go through ClassDash's push relay and Apple like notifications do, bu
 
 ## Your data
 
-The phone stores the pairing (your computer's addresses and certificate), its key in the phone's keychain (kept to this phone: it doesn't move to a new one), and the last copy of your schoolwork, so it opens offline. It connects only to your computer. More in [Your data](data-handling.md#the-iphone-and-ipad-app).
+The phone stores the pairing (your computer's addresses and certificate), its key in the phone's keychain (kept to this phone: it doesn't move to a new one), the last copy of your schoolwork, so it opens offline, and changes that wait for your computer. It connects only to your computer. More in [Your data](data-handling.md#the-iphone-and-ipad-app).
 
 ## Troubleshooting
 

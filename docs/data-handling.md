@@ -66,6 +66,7 @@ The [phone app](iphone.md) (ClassDash Companion) shows what ClassDash on your co
 | The phone's own key for your computer | The phone's keychain (item "ClassDash pairing") | Made when you pair, kept to this phone (it doesn't move to a new one). Remove it with **Forget this computer**, or cut it off on the computer under Settings → API → Devices. |
 | Your computer's name, home and away addresses, and its certificate's fingerprint | The app's settings | The fingerprint is how the phone knows it's talking to your computer and nothing else. |
 | The last copy of your schoolwork (what's due, reminders, grades, schedule, calendar) | The app's own storage | So it opens offline. **Forget this computer** deletes it. |
+| Changes you made while your computer couldn't be reached | The app's own storage | Each is removed once it's sent or you cancel it. **Forget this computer** deletes them. |
 | With notifications on: the key they're sealed with | The phone's keychain (item "ClassDash notifications"), shared with the app's notification extension | Made by the phone, kept to this phone. **Forget this computer** deletes it. |
 
 It connects only to your computer: over your Wi-Fi at home (finding it with Bonjour, which is why iOS asks to find devices on your local network), and through the away-from-home address if you add one. There's no analytics, tracking or advertising in the app.

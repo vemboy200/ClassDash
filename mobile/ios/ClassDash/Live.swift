@@ -98,7 +98,10 @@ struct APIAssignment: Codable, Identifiable {
     var tags: [String]?
     var link: String?
     /// Linked assignments (31-assignment-links.js): null when not linked.
-    struct Linked: Codable { var done: Int?; var total: Int? }
+    struct Linked: Codable {
+        struct Part: Codable { var id: String }
+        var done: Int?; var total: Int?; var parts: [Part]?
+    }
     var linked: Linked?
     /// Locked Canvas work: why ("opens", "module", "closed" or "locked"). Closed
     /// work can't be turned in any more, so it can be deleted for good.
@@ -232,6 +235,12 @@ struct Snapshot: Codable {
     var notUrgent: [APIAssignment]? = nil
     /// Classroom announcements, newest first; nil when the computer didn't send them.
     var announcements: [APIAnnouncement]? = nil
+
+    /// What the actions change (OfflineQueue.swift).
+    var lists: WorkLists {
+        get { WorkLists(dueSoon: dueSoon, overdue: overdue, ahead: ahead, reminders: reminders, notUrgent: notUrgent) }
+        set { dueSoon = newValue.dueSoon; overdue = newValue.overdue; ahead = newValue.ahead; reminders = newValue.reminders; notUrgent = newValue.notUrgent }
+    }
 }
 
 /// Where the phone is paired to. The key itself is in the keychain.
@@ -300,6 +309,12 @@ enum LinkError: LocalizedError {
     case notClassDash(String)
     case changedCertificate
     case otherComputer
+    /// A tunnel answered, saying it couldn't reach the computer behind it.
+    case noComputer(Int)
+
+    /// What a tunnel or proxy says for a computer that's off: the standard
+    /// gateway answers, and Cloudflare's own 520 to 530.
+    static func isGateway(_ code: Int) -> Bool { [502, 503, 504].contains(code) || (520...530).contains(code) }
 
     var errorDescription: String? {
         switch self {
@@ -307,6 +322,7 @@ enum LinkError: LocalizedError {
         case .notClassDash(let why): "That address doesn't answer like ClassDash (\(why))."
         case .changedCertificate: "The certificate changed while pairing. Try again, and check you're on your own Wi-Fi."
         case .otherComputer: "A different ClassDash answers at that address."
+        case .noComputer(let code): "Your tunnel answered, but your computer didn't (\(code))."
         }
     }
 }
@@ -358,7 +374,10 @@ struct Client {
         let (data, response) = try await session.data(for: req)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
-            let why = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            // A write handle that refuses says `why`, everything else `error`.
+            let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let why = answer?["error"] as? String ?? answer?["why"] as? String
+            if why == nil && LinkError.isGateway(code) { throw LinkError.noComputer(code) }
             throw LinkError.http(code, why ?? "The computer answered \(code).")
         }
         do { return try JSONDecoder().decode(T.self, from: data) } catch {
@@ -484,9 +503,19 @@ final class Store {
 
     var mode: Mode
     var pairing: Pairing?
+    /// What the screens show: the computer's last copy, with the changes that
+    /// still wait on top.
     var snapshot: Snapshot?
     var syncing = false
     var lastError: String?
+    /// The last sync got no answer from the computer (rather than one it
+    /// couldn't use): changes wait instead of being tried first.
+    private var unreachable = false
+
+    /// Changes made on the phone that the computer doesn't have yet.
+    let queue = OfflineQueue(file: URL.applicationSupportDirectory.appending(path: "waiting-changes.json"))
+    /// The computer's own copy, without the waiting changes. This is what's saved.
+    @ObservationIgnored private var copy: Snapshot?
 
     private static let pairingKey = "pairing"
     private static var copyURL: URL {
@@ -497,8 +526,27 @@ final class Store {
         let d = UserDefaults.standard
         mode = Mode(rawValue: d.string(forKey: "mode") ?? "") ?? .none
         if let data = d.data(forKey: Self.pairingKey) { pairing = try? JSONDecoder().decode(Pairing.self, from: data) }
-        if let data = try? Data(contentsOf: Self.copyURL) { snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) }
+        if let data = try? Data(contentsOf: Self.copyURL) { copy = try? JSONDecoder().decode(Snapshot.self, from: data) }
         if mode == .live && (pairing == nil || KeyStore.load() == nil) { mode = .none }
+        if let copy { queue.restore(copy.lists) }
+        if let pairing { queue.open(for: pairing.fingerprint) }
+        snapshot = copy
+        if let shown = queue.shown { snapshot?.lists = shown }
+        queue.changed = { [weak self] in self?.publish() }
+    }
+
+    /// Saves the computer's copy, and shows it with the waiting changes on
+    /// top: on the screens, the widgets and the Live Activity.
+    private func publish() {
+        guard var s = copy else { return }
+        if let lists = queue.computer { s.lists = lists }
+        copy = s
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(s).write(to: Self.copyURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        if let shown = queue.shown { s.lists = shown }
+        snapshot = s
+        LiveDay.shared.synced(s)
+        WidgetFeed.synced(s)
     }
 
     var isDemo: Bool { mode == .demo }
@@ -571,25 +619,75 @@ final class Store {
     /// The reminders to show: live from the computer, or the sample ones.
     var reminders: [APIAssignment] { isDemo ? demoReminders : snapshot?.reminders ?? [] }
 
-    /// One of the API's write handles (a swipe action or the reminder editor),
-    /// then a sync so the lists show the change. With sample data, reminders
+    /// One of the API's write handles (a swipe action or the reminder editor).
+    /// The change shows at once. When the computer can't be reached it waits
+    /// (OfflineQueue.swift) and goes out once it can; that counts as done here,
+    /// so a sheet closes. False only for a no, which actionError explains.
+    /// Checks need the computer and never wait. With sample data, reminders
     /// change here instead.
     @discardableResult
     func act(_ path: String, _ body: [String: Any]) async -> Bool {
         if isDemo { demoAct(path, body); return true }
         guard mode == .live, let p = pairing, let key = KeyStore.load() else { return false }
-        struct Answer: Decodable {}
-        do {
-            let json = try JSONSerialization.data(withJSONObject: body)
-            _ = try await client(p, key, try await findRoute()).post(path, json: json, as: Answer.self)
-            // While listening, the computer's `changed` brings the sync a moment
-            // later; syncing here too would fetch everything twice.
-            if !listening { await sync() }
-            return true
-        } catch {
-            actionError = error.localizedDescription
-            return false
+        guard let id = queue.add(path, body, offline: unreachable) else {
+            struct Answer: Decodable {}
+            do {
+                let json = try JSONSerialization.data(withJSONObject: body)
+                _ = try await client(p, key, try await findRoute()).post(path, json: json, as: Answer.self)
+                // While listening, the computer's `changed` brings the sync a moment
+                // later; syncing here too would fetch everything twice.
+                if !listening { await sync() }
+                return true
+            } catch {
+                actionError = Self.noAnswer(error)
+                    ? "Checks run on your computer, and it can't be reached right now. Try again when it's back."
+                    : error.localizedDescription
+                return false
+            }
         }
+        Task {
+            await queue.run(fresh: false, post)
+            // What couldn't go is tried by the sync, which also looks for the
+            // computer at its other addresses.
+            if !queue.changes.isEmpty || !listening { syncSoon() }
+        }
+        // Until it's answered or known to wait. A computer that went to sleep
+        // takes the whole timeout to not answer, too long to hold a sheet open
+        // for: after 3 seconds it's marked as waiting, though it may still get through.
+        let deadline = Date.now.addingTimeInterval(3)
+        while queue.changes.contains(where: { $0.id == id && !$0.waited }) {
+            if Date.now > deadline { queue.markWaiting(id); break }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        if let why = queue.takeRefusal(id) { actionError = why; return false }
+        return true
+    }
+
+    /// Sends one of the queue's changes to the computer paired now.
+    private func post(_ path: String, _ json: Data) async throws -> OfflineQueue.Reply {
+        guard mode == .live, let p = pairing, let key = KeyStore.load() else { throw URLError(.cannotConnectToHost) }
+        let base: URL
+        do { base = try await findRoute() } catch LinkError.http(401, let why) { throw LinkError.http(401, why) } catch {
+            // Whatever answered at its addresses, it wasn't the computer.
+            throw URLError(.cannotConnectToHost)
+        }
+        return try await client(p, key, base).post(path, json: json, as: OfflineQueue.Reply.self)
+    }
+
+    /// Whether an error means the computer didn't answer, rather than what it answered.
+    static func noAnswer(_ error: Error) -> Bool {
+        switch error {
+        case LinkError.noComputer, LinkError.otherComputer: true
+        default: !(error is LinkError)
+        }
+    }
+
+    /// Whether it was never reached at all, so nothing can be going on there.
+    private static func neverReached(_ error: Error) -> Bool {
+        if let e = error as? URLError {
+            return [.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff].contains(e.code)
+        }
+        return noAnswer(error)
     }
 
     /// The teacher's instructions for one assignment (nil when none were
@@ -650,6 +748,9 @@ final class Store {
             let kept = (answer.kept ?? []).map(\.title)
             return kept.isEmpty ? .nothing : .kept(kept)
         } catch {
+            if Self.neverReached(error) {
+                return .failed("The AI runs through your computer, and it can't be reached right now. Try again when it's back.")
+            }
             // The phone going to sleep drops the connection, but the computer
             // keeps reading and saves what it did: a newer scan of the post
             // than this one's start is that answer.
@@ -680,6 +781,8 @@ final class Store {
             // Its own client: a typed question can wait on a local AI.
             let c = Client(base: try await findRoute(), key: key, pinned: p.fingerprint, timeout: 180)
             return try await c.post("/api/action", json: json, as: GradeGameReply.self)
+        } catch where Self.neverReached(error) {
+            return GradeGameReply(ok: false, why: "Your computer has the score, and it can't be reached right now. Try again when it's back.")
         } catch {
             return GradeGameReply(ok: false, why: error.localizedDescription)
         }
@@ -772,6 +875,9 @@ final class Store {
         }
         KeyStore.save(answer.key)
         pairing = Pairing(name: name, url: url, fingerprint: fp)
+        // Nothing made for another computer goes to this one.
+        queue.open(for: fp)
+        unreachable = false
         route = url
         savePairing()
         setMode(.live)
@@ -833,6 +939,9 @@ final class Store {
         KeyStore.remove()
         pairing = nil
         snapshot = nil
+        copy = nil
+        queue.clear()
+        unreachable = false
         lastError = nil
         UserDefaults.standard.removeObject(forKey: Self.pairingKey)
         try? FileManager.default.removeItem(at: Self.copyURL)
@@ -925,9 +1034,10 @@ final class Store {
         defer { syncing = false }
         do {
             try await read(p, key)
+            unreachable = false
         } catch LinkError.http(401, _) {
             lastError = "This phone was removed on the computer. Pair it again."
-        } catch where !(error is LinkError) {
+        } catch where Self.noAnswer(error) {
             // Didn't answer at all: the phone may have left home or come back,
             // or the computer got a new address on the Wi-Fi. Look for both at
             // once, and read from whatever answers.
@@ -937,18 +1047,29 @@ final class Store {
             if await moved { route = nil }
             do {
                 try await read(pairing ?? p, key)
+                unreachable = false
             } catch LinkError.http(401, _) {
                 lastError = "This phone was removed on the computer. Pair it again."
             } catch {
+                // With no address that works, something else may have answered.
+                unreachable = Self.noAnswer(error) || route == nil
                 lastError = error.localizedDescription
             }
         } catch {
+            unreachable = route == nil
             lastError = error.localizedDescription
+        }
+        // It answered: what waited goes now, compared with what was just read.
+        guard lastError == nil, !unreachable, !queue.changes.isEmpty else { return }
+        if await queue.run(fresh: true, post), !listening, let p = pairing {
+            // While listening, the computer's `changed` brings the result.
+            try? await read(p, key)
         }
     }
 
     private func read(_ p: Pairing, _ key: String) async throws {
         let c = client(p, key, try await findRoute())
+        let asked = Date.now
         do {
             async let status = c.get("/api/status", as: APIStatus.self)
             async let due = c.get("/api/due-soon", as: [APIAssignment].self)
@@ -963,12 +1084,12 @@ final class Store {
             async let notUrgent = try? c.get("/api/not-urgent", as: [APIAssignment].self)
             async let announcements = try? c.get("/api/announcements", as: [APIAnnouncement].self)
             let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent, announcements: announcements)
-            snapshot = s
+            // Forgotten meanwhile, or paired with another computer.
+            guard pairing?.fingerprint == p.fingerprint else { return }
             lastError = nil
-            try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
-            try? JSONEncoder().encode(s).write(to: Self.copyURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            LiveDay.shared.synced(s)
-            WidgetFeed.synced(s)
+            guard queue.received(s.lists, asked: asked) else { return }
+            copy = s
+            publish()
         }
     }
 
@@ -1082,7 +1203,7 @@ final class Store {
             guard line.hasPrefix("event: ") else { continue }
             let name = line.dropFirst(7)
             if name == "ping" { continue }
-            if first { first = false; if reconnected { syncSoon() }; continue }
+            if first { first = false; if reconnected || !queue.changes.isEmpty { syncSoon() }; continue }
             if name == "changed" || name == "update" { syncSoon() }
         }
     }

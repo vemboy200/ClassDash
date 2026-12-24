@@ -1235,10 +1235,10 @@ function act(action, arg) {
       } catch (e) {
         return { ok: false, action, why: 'could not parse: ' + e.message };
       }
-      const result = va.create({ title: payload.title, class: payload.class, due: payload.due, id: payload.id });
+      const result = va.create({ title: payload.title, class: payload.class, due: payload.due, id: payload.id, requestId: payload.requestId });
       if (!result.ok) return { ok: false, action, why: result.why };
       redrawCards();
-      return { ok: true, action, entry: result.entry };
+      return { ok: true, action, entry: result.entry, ...(result.repeated ? { repeated: true } : {}) };
     }
     case 'virtualEdit': {
       const va = require('./24-virtual-assignments.js');

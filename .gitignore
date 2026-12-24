@@ -15,6 +15,7 @@ host-state.json
 check-pause.json
 check-owed.json
 virtual-assignments.json
+virtual-requests.json
 class-activity.json
 check-status.json
 fetch-applied.json

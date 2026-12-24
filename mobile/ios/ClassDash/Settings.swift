@@ -15,6 +15,9 @@ struct SettingsView: View {
             Page {
                 SectionTitle(text: "This phone")
                 NavigationLink { ConnectionPage().pixelBack() } label: { row("server", "Connection", connectionLine) }
+                if store.mode == .live {
+                    NavigationLink { WaitingPage().pixelBack() } label: { waitingRow }
+                }
                 NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
                 NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
                 NavigationLink { GradesSettingsPage().pixelBack() } label: { row("grades", "Grades", "Graphs and letters") }
@@ -59,6 +62,21 @@ struct SettingsView: View {
         guard push.on else { return "Off" }
         let on = Push.Kind.allCases.filter(push.kinds.contains).map(\.title)
         return on.isEmpty ? "On, but every kind is off" : on.joined(separator: ", ")
+    }
+
+    /// Its icon is the hourglass the pending cards have, at the other rows' size.
+    private var waitingRow: some View {
+        let text = WaitingLine.text(waiting: store.queue.waiting.count, dropped: store.queue.dropped.count)
+        return HStack(spacing: 12) {
+            PixelGlyph(kind: .wait, size: 24).foregroundStyle(Theme.text).frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Changes waiting").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(text.isEmpty ? "None" : text).font(.system(size: 12)).foregroundStyle(store.queue.dropped.isEmpty ? Theme.dim : Theme.hot).lineLimit(1)
+            }
+            Spacer()
+            Image("open").renderingMode(.template).interpolation(.none).foregroundStyle(Theme.dim)
+        }
+        .pixelCard()
     }
 
     private var connectionLine: String {
