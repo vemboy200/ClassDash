@@ -57,6 +57,9 @@ struct RootView: View {
     @AppStorage(tabLabelsKey) private var labels = true
     @State private var tab = 0
     @State private var quick = QuickActions.shared
+    /// Waited changes the computer didn't take, told once (they stay listed in
+    /// Settings → Changes waiting until cleared).
+    @State private var notApplied: String?
 
     /// A tab's icon, with its name under it unless Settings → Display turned
     /// the names off. Its name stays its accessibility label either way.
@@ -73,6 +76,12 @@ struct RootView: View {
             .onChange(of: quick.tab, initial: true) {
                 if let t = quick.tab { tab = t; quick.tab = nil }
             }
+            .onChange(of: store.queue.dropped.count) { was, now in
+                if now > was { notApplied = ([notApplied].compactMap { $0 } + store.queue.dropped.suffix(now - was).map(\.line)).joined(separator: "\n\n") }
+            }
+            .alert("Not changed on your computer", isPresented: Binding(get: { notApplied != nil }, set: { if !$0 { notApplied = nil } })) {
+                Button("OK") {}
+            } message: { Text(notApplied ?? "") }
     }
 
     @ViewBuilder private var content: some View {

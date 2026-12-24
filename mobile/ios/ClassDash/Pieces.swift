@@ -40,6 +40,8 @@ struct BrandIcon: View {
 
 struct AssignmentRow: View {
     let item: Assignment
+    /// A change to it waits for the computer.
+    var pending = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -49,6 +51,7 @@ struct AssignmentRow: View {
                 Text(item.className).font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
             Spacer(minLength: 8)
+            if pending { PendingMark() }
             Text(item.due)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(item.missing ? Theme.hot : Theme.dim)

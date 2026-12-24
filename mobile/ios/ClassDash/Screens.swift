@@ -75,6 +75,15 @@ struct SyncLine: View {
     @Environment(Store.self) private var store
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            line
+            WaitingLine()
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Theme.dim)
+    }
+
+    private var line: some View {
         HStack(spacing: 6) {
             if store.lastError != nil {
                 PixelIcon("warning", size: 16).foregroundStyle(Theme.hot)
@@ -93,8 +102,6 @@ struct SyncLine: View {
                 Text("Getting your data…")
             }
         }
-        .font(.system(size: 12))
-        .foregroundStyle(Theme.dim)
     }
 }
 
@@ -192,7 +199,7 @@ struct TodayView: View {
                     SwipeAction(title: "Hide", glyph: .hide) { Task { await store.act("/api/virtual/hide", ["id": r.id]) } },
                     SwipeAction(title: "Delete", glyph: .trash, color: Theme.hot, ink: .white) { deleting = r },
                  ]) {
-            AssignmentRow(item: Assignment(r))
+            AssignmentRow(item: Assignment(r), pending: pending(r))
         }
         // On the row, so the question pops up next to the reminder rather
         // than at the bottom of the page.
@@ -237,13 +244,15 @@ struct TodayView: View {
         }
         let item = Assignment(a, late: late)
         return SwipeRow(id: a.id, open: $openRow, leading: leading, trailing: trailing) {
-            tappable(item) { opened = Opened(item: item, apiID: a.id, link: url) }
+            tappable(item, pending: pending(a)) { opened = Opened(item: item, apiID: a.id, link: url) }
                 .opacity(a.tagged("hidden") || a.tagged("muted") ? 0.55 : 1)
         }
         .confirmationDialog("Delete this closed assignment for good?", isPresented: Binding(get: { deletingWork?.id == a.id }, set: { if !$0 { deletingWork = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await store.act("/api/delete", ["id": a.id]) } }
         } message: { Text("It's closed, so it can't be turned in any more. It leaves ClassDash everywhere, with no undo. Hide keeps it, and can be undone.") }
     }
+
+    private func pending(_ a: APIAssignment) -> Bool { !store.isDemo && store.queue.isWaiting(a.id) }
 
     /// Missing work: what isn't hidden, and the hidden ones behind a button, to restore.
     @ViewBuilder private var missingSection: some View {
@@ -267,8 +276,8 @@ struct TodayView: View {
     }
 
     /// A card a tap opens: the instructions sheet.
-    private func tappable(_ item: Assignment, _ open: @escaping () -> Void) -> some View {
-        AssignmentRow(item: item)
+    private func tappable(_ item: Assignment, pending: Bool, _ open: @escaping () -> Void) -> some View {
+        AssignmentRow(item: item, pending: pending)
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
             .accessibilityAddTraits(.isButton)
