@@ -109,6 +109,21 @@ function makeDashRender({ t, locale }) {
     return `<details class="instructions"><summary>${escapeHtml(t('instructions'))}</summary><div class="instructions-text">${linked}</div></details>`;
   }
 
+  /**
+   * "Looks like the same work as …" (71-link-suggestions.js), under the card
+   * and always there, unlike its buttons: nobody hovers looking for something
+   * they don't know about. Link makes the same link picking by hand does.
+   */
+  function suggestionLine(x) {
+    if (!x.suggestion) return '';
+    return `<div class="link-suggestion" data-other="${escapeHtml(x.suggestion.id)}"><span class="link-suggestion-text">${escapeHtml(t('linkSuggestion', x.suggestion.title, x.suggestion.platform))}</span>` +
+      `<button type="button" onclick="answerSuggestion(this, 'linkAssignments')">${escapeHtml(t('linkStart'))}</button>` +
+      `<button type="button" onclick="answerSuggestion(this, 'dismissLinkSuggestion')">${escapeHtml(t('linkNotSame'))}</button></div>`;
+  }
+
+  /** A card with what's attached under it, if anything is. */
+  const stacked = (card, under) => (under ? `<div class="item-stack">${card}${under}</div>` : card);
+
   function itemCard(x, now, section) {
     // Classroom's due date arrives as text, while Canvas and Edpuzzle have no
     // text field at all, only the machine one.
@@ -163,9 +178,8 @@ function makeDashRender({ t, locale }) {
           ${partsBadge(x)}
         </div>
       </${tag}>`;
-    const instructions = instructionsBlock(x);
     return `      <div class="row${x.removed ? ' gone' : ''}"${tags}>
-      ${cardWithActions(instructions ? `<div class="item-stack">${card}${instructions}</div>` : card, linkButtons(x) + button)}${linkHereButton(x)}
+      ${cardWithActions(stacked(card, instructionsBlock(x) + suggestionLine(x)), linkButtons(x) + button)}${linkHereButton(x)}
       </div>`;
   }
 
@@ -199,7 +213,7 @@ function makeDashRender({ t, locale }) {
         </div>
       </a>`;
     return `      <div class="row${x.hidden ? ' hidden-row' : ''}" data-id="${escapeHtml(x.id)}"${tags}>
-      ${cardWithActions(card, linkButtons(x) + (x.hidden
+      ${cardWithActions(stacked(card, suggestionLine(x)), linkButtons(x) + (x.hidden
         ? `<a class="quiet" href="napominalka://unhide/${escapeHtml(x.id)}"
              onclick="restoreOverdueItem(event, this)">${escapeHtml(t('restore'))}</a>`
         : `<a class="quiet quiet-faint" href="napominalka://hide/${escapeHtml(x.id)}"

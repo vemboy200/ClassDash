@@ -41,7 +41,7 @@ const COPIED_FILES = [
   'school-calendar.json', 'school-schedule.json',
   'ai-scan.json',
   'grades.json', 'canvas-grades.json', 'classroom-grades.json', 'grade-history.json',
-  'virtual-assignments.json', 'assignment-links.json',
+  'virtual-assignments.json', 'assignment-links.json', 'not-same-work.json',
   'не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt',
   // A check running on the master, so its progress shows here too.
   'live/check-run.json', 'live/check-run.js',
@@ -50,7 +50,7 @@ const COPIED_FILES = [
 ];
 
 const SHARED_SETTINGS = [
-  'exclusions', 'classLinks', 'assignmentLinksSameClass', 'treatUndatedAsUrgent',
+  'exclusions', 'classLinks', 'assignmentLinksSameClass', 'assignmentLinkSuggestions', 'treatUndatedAsUrgent',
   'skipStaleClasses', 'staleMonths', 'hideInactiveClasses', 'showEmptyClasses', 'gradesWeights',
   // Which services the master checks and the plain settings they're read with,
   // so a follower's Services page is the master's and can change it. Not the
@@ -551,7 +551,7 @@ function clearProposal() {
 // Anything else isn't listed because it belongs to this computer (its sign-ins,
 // its window, its AI keys), and just happens here as always.
 const RUNS_ON_MASTER = new Set(['check', 'quickCheck', 'reload', 'stopCheck', 'aiScan', 'checkGrades', 'pauseChecks', 'resumeChecks']);
-const LOCAL_TOO = new Set(['quiet', 'unquiet', 'hide', 'unhide', 'deleteAssignment', 'linkAssignments', 'unlinkAssignment']);
+const LOCAL_TOO = new Set(['quiet', 'unquiet', 'hide', 'unhide', 'deleteAssignment', 'linkAssignments', 'unlinkAssignment', 'dismissLinkSuggestion']);
 const FORWARDED = new Set([
   'virtualCreate', 'virtualEdit', 'virtualDone', 'virtualUndone', 'virtualHide', 'virtualUnhide', 'virtualDelete',
   'saveCalendar', 'clearCalendar', 'saveSchedule', 'dismissHeadsUp', 'setCalendarIcs', 'refreshCalendarIcs',

@@ -298,6 +298,10 @@ const DEFAULTS = {
   // the same class — the class as shown, so class links count.
   assignmentLinksSameClass: true,
 
+  // Point out assignments that look like the same work on two platforms
+  // (71-link-suggestions.js). Only ever a line on the card; a click links them.
+  assignmentLinkSuggestions: true,
+
   // AI (37-ai.js): off until a provider is picked. The local ones (apple,
   // ollama, lmstudio, foundry) keep class text on this computer; the cloud ones
   // (codex, claudecode, openai, anthropic, gemini) work only once their id is in
@@ -412,7 +416,7 @@ const TYPES = {
   summaryHours: 'numbers', exclusions: 'strings', browserPath: 'string',
   diagnosticsForwardUrl: 'string', diagnosticsForwardToken: 'string',
   filterShowHidden: 'boolean', filterShowRemoved: 'boolean',
-  filterUnchecked: 'filterState', classLinks: 'classLinks', assignmentLinksSameClass: 'boolean',
+  filterUnchecked: 'filterState', classLinks: 'classLinks', assignmentLinksSameClass: 'boolean', assignmentLinkSuggestions: 'boolean',
   aiProvider: 'aiProvider', aiModel: 'aiModel', aiLocalUrl: 'aiLocalUrl', aiChatProvider: 'aiChatProvider', aiChatEffort: 'aiEffort', aiEffort: 'aiEffort', aiChatModel: 'aiModel', aiChatUrl: 'aiLocalUrl', aiOllamaUrl: 'aiLocalUrl', aiLmstudioUrl: 'aiLocalUrl', aiThinking: 'boolean', aiSkipClasswork: 'boolean', aiAgreed: 'aiAgreed', aiMcpExternal: 'boolean', aiMcpGrades: 'boolean',
   aiOpenaiKey: 'token', aiAnthropicKey: 'token', aiGeminiKey: 'token',
   gradesProvider: 'gradesProvider', gradesAddress: 'gradesAddress', gradesUsername: 'string', gradesHidden: 'boolean', navCollapsed: 'boolean', dashHidden: 'dashCards', gradesAiAgreed: 'aiAgreed', gradesWeights: 'gradesWeights',

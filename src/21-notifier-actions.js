@@ -781,6 +781,13 @@ function act(action, arg) {
       else logAction(`  not linked: ${result.why}`);
       return { ...result, action };
     }
+    // "Not the same" on a link suggestion, arg "a,b" as above.
+    case 'dismissLinkSuggestion': {
+      const [a, b] = String(arg || '').split(',').map(safeDecode);
+      const result = require('./31-assignment-links.js').dismiss(a, b);
+      if (result.ok) redrawCards();
+      return { ...result, action };
+    }
     case 'unlinkAssignment': {
       const result = require('./31-assignment-links.js').unlink(safeDecode(arg));
       if (result.ok) redrawCards();

@@ -1302,6 +1302,9 @@ function sortIntoBuckets(items, now, mutedIds = new Set(), hiddenIds = new Set()
   // today, that's more relevant than something removed a month ago.
   gone.sort((a, b) => String(b.removedAt || '').localeCompare(String(a.removedAt || '')));
 
+  // "Looks like the same work as …", for the page and the API alike.
+  assignmentLinks.addSuggestions({ burning, later, overdue, done, gone });
+
   return { burning, later, undated, deferred, overdue, gone, done, past };
 }
 
