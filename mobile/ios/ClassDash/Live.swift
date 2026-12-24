@@ -86,6 +86,8 @@ struct APIAnnouncement: Codable, Identifiable {
     var fresh: Bool?
     var attachments: [Attachment]?
     var scan: Scan?
+    /// The computer's AI is reading it right now, whoever started that.
+    var scanning: Bool?
 }
 
 struct APIAssignment: Codable, Identifiable {

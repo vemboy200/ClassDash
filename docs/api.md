@@ -17,6 +17,12 @@ Every assignment (in `/api/due-soon`, `/api/ahead`, `/api/overdue`, `/api/assign
 
 It's always `null` for reminders, for hidden, turned-in, removed or already linked work, and while Settings → Classes → **Suggest links between assignments** is off (`assignmentLinkSuggestions` in `POST /api/settings`).
 
+## AI scans of announcements
+
+Each announcement in `/api/announcements` has `scanning`: `true` while the AI is reading it for homework, whoever started that (the page, the iPhone app, or ClassDash itself after a check), and `false` otherwise, including when a scan failed or died partway. `/api/stream` sends an `update` when it starts and ends. Older versions of ClassDash don't send the field.
+
+`POST /api/action` with `{"action": "aiScan", "arg": "<base64url of a JSON list of ids>"}` starts one, and answers when it's done. Asking for one that's already being read doesn't read it twice: you get that scan's answer, or `{"ok": false, "busy": true, "why": "..."}` when it's running outside the server (the scan after a check).
+
 ## ClassDash in a browser
 
 The API also serves the ClassDash page itself, so you can open it in a browser instead of the app: on the same computer at `https://127.0.0.1:8734`, or from another device on your network at `https://` your computer's address `:8734` with **Allow LAN access** on (typing `http://` by mistake sends you to `https://`, and nothing is served over plain http). The first time, the browser warns that the certificate isn't trusted, because it's ClassDash's own (check that the fingerprint matches the one in Settings → API). Then sign in once, and the browser remembers it: either with a **pairing code** (see below), or by pasting the access key. Rolling the access key signs out every browser that used it.

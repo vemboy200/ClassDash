@@ -43,6 +43,8 @@ const COPIED_FILES = [
   'не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt',
   // A check running on the master, so its progress shows here too.
   'live/check-run.json', 'live/check-run.js',
+  // An announcement its AI is reading, the same way.
+  'live/ai-scan.json', 'live/ai-scan.js',
   // Last: the time of the last check comes from this file's date.
   'last-collection.json',
 ];

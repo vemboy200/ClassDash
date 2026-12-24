@@ -56,6 +56,10 @@ struct AnnouncementCard: View {
     @State private var photo: PhotoShown?
 
     private var fresh: Bool { post.fresh == true }
+    /// Being read by the computer's AI, started here, on another device or by
+    /// itself after a check. Only while the computer is there to say it's over:
+    /// a copy synced mid-scan would otherwise show it for good.
+    private var reading: Bool { scanning || (store.listening && post.scanning == true) }
     private var attachments: [APIAnnouncement.Attachment] { post.attachments ?? [] }
     /// The text; the title stands in when there's none and nothing attached, as on the page.
     private var text: String { post.text ?? (attachments.isEmpty ? post.title ?? "" : "") }
@@ -80,7 +84,7 @@ struct AnnouncementCard: View {
 
     /// Swipe left: Scan (a full swipe runs it), with the computer's AI on.
     private var scans: [SwipeAction] {
-        guard store.aiScanOn && !scanning else { return [] }
+        guard store.aiScanOn && !reading else { return [] }
         return [SwipeAction(title: post.scan == nil ? "Scan" : "Rescan", glyph: .ai) { Task { await scan() } }]
     }
 
@@ -102,13 +106,13 @@ struct AnnouncementCard: View {
                 }
             }
             if !attachments.isEmpty { attachmentList }
-            if scanning {
+            if reading {
                 HStack(spacing: 8) { PixelSpinner(size: 16); Text("The AI is reading it…") }
                     .font(.system(size: 13)).foregroundStyle(Theme.dim)
             } else if let scanNote {
                 Text(scanNote.text).font(.system(size: 13)).foregroundStyle(scanNote.bad ? Theme.hot : Theme.dim)
             }
-            if let scan = post.scan, !scanning { ScanResult(scan: scan) }
+            if let scan = post.scan, !reading { ScanResult(scan: scan) }
         }
         .pixelCard(edge: fresh ? Theme.new : Theme.ink)
     }

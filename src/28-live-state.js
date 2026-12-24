@@ -2,23 +2,27 @@
  * What lets an OPEN summary page notice things without being refreshed:
  * that a newer page has been written, and that a collection is running.
  *
- * Two facts, each written to `live/` twice — as JSON and as a one-line
+ * And that an AI scan is reading an announcement (live/ai-scan, below).
+ *
+ * The facts, each written to `live/` twice — as JSON and as a one-line
  * script — because there are two ways for a page to get at them:
  *
  *   live/page-version.json / .js   <number>          / window.classdashPageVersion = <number>;
  *   live/check-run.json / .js      {running, done,   / window.classdashCheckRun = {...};
  *                                   total, at}
+ *   live/ai-scan.json / .js        {running, ids,    / window.classdashAiScan = {...};
+ *                                   at, pid}
  *
  * PUSHED (preferred). The app that hosts the page — 16-summary.swift on
  * macOS, electron/main.js on Windows — watches this folder and, when
- * anything in it changes, reads the two .json files and calls
- * window.classdashLiveChanged({run, version}) inside the page. Nothing
+ * anything in it changes, reads the .json files and calls
+ * window.classdashLiveChanged({run, version, scan}) inside the page. Nothing
  * polls, and the page hears about a change the moment it's written.
  *
  * POLLED (fallback). A page opened as a plain browser tab has no app
  * around it to push, and can't read files or hold a connection either.
  * What it CAN do is load a script tag, so until (unless) something pushes,
- * it re-loads the two .js files every few seconds (see "Live updates" in
+ * it re-loads the .js files every few seconds (see "Live updates" in
  * 08-page.js). That is also what keeps a page working under an app that
  * hasn't been rebuilt to push yet.
  *
@@ -80,6 +84,9 @@ function publishPageVersion(baseDir, version) {
     const n = Number(version);
     writeAtomic(baseDir, 'page-version.json', `${n}\n`);
     writeAtomic(baseDir, 'page-version.js', `window.classdashPageVersion = ${n};\n`);
+    // There before the first scan too: a page polling for a script that isn't
+    // there logs an error every few seconds.
+    if (!fs.existsSync(path.join(liveDir(baseDir), 'ai-scan.js'))) writeScanState(baseDir, []);
   } catch (e) {
     console.warn('couldn\'t publish the page version:', e.message);
   }
@@ -184,4 +191,66 @@ function markRunStopped(baseDir) {
   } catch { /* the page falls back to the heartbeat going stale */ }
 }
 
-module.exports = { publishPageVersion, startRun, setProgress, endRun, markRunStopped, readCollection, HEARTBEAT_MS, STALE_MS };
+// ── The announcements an AI scan is reading ──
+//
+// A scan (38-announcement-scan.js) can be started from the phone, another
+// window or by itself after a check, so the card being read says so on every
+// open page, not only where it was started. Written the same way as a check's
+// run, by whichever process scans, and with the same heartbeat: a scan that
+// dies with its process can't say it's over, so a stamp that stopped counts as
+// over and a card never stays on "Scanning…".
+//
+// A served page gets this through the dashboard's data (dashboardView's
+// `scanning`), not these files, so only the server's clock decides.
+
+const scan = { baseDir: null, ids: [], timer: null, exitHooked: false };
+
+function writeScanState(baseDir, ids) {
+  try {
+    const state = JSON.stringify({ running: ids.length > 0, ids, at: Date.now(), pid: process.pid });
+    writeAtomic(baseDir, 'ai-scan.json', state + '\n');
+    writeAtomic(baseDir, 'ai-scan.js', 'window.classdashAiScan = ' + state + ';\n');
+  } catch { /* the page just won't show it */ }
+}
+
+/** The announcements being read right now; an empty list when it's over. */
+function setScan(baseDir, ids) {
+  if (!ids.length && !scan.ids.length) return;
+  scan.baseDir = baseDir;
+  scan.ids = ids.map(String);
+  writeScanState(baseDir, scan.ids);
+  clearInterval(scan.timer);
+  if (!scan.ids.length) return;
+  scan.timer = setInterval(() => writeScanState(scan.baseDir, scan.ids), HEARTBEAT_MS);
+  scan.timer.unref();
+  if (!scan.exitHooked) {
+    scan.exitHooked = true;
+    process.on('exit', () => setScan(scan.baseDir, []));
+  }
+}
+
+function readScanFile(baseDir) {
+  try { return JSON.parse(fs.readFileSync(path.join(liveDir(baseDir), 'ai-scan.json'), 'utf8')) || {}; } catch { return {}; }
+}
+
+/** The ids of the announcements being read, by any process; [] when none. */
+function readScan(baseDir, now = Date.now()) {
+  const file = readScanFile(baseDir);
+  const going = file.running === true && Number.isFinite(file.at) && now - file.at < STALE_MS;
+  return going && Array.isArray(file.ids) ? file.ids.map(String) : [];
+}
+
+/** For a server starting up: a scan its last run was in the middle of ended
+ *  with that process, so it's marked over now rather than when it goes stale.
+ *  One whose process is still there (the scan after a check) is left alone. */
+function clearDeadScan(baseDir) {
+  const file = readScanFile(baseDir);
+  if (file.running !== true) return;
+  if (file.pid && file.pid !== process.pid) {
+    // EPERM is a process that's there, only not ours to signal.
+    try { process.kill(file.pid, 0); return; } catch (e) { if (e.code === 'EPERM') return; }
+  }
+  writeScanState(baseDir, []);
+}
+
+module.exports = { setScan, readScan, clearDeadScan, publishPageVersion, startRun, setProgress, endRun, markRunStopped, readCollection, HEARTBEAT_MS, STALE_MS };

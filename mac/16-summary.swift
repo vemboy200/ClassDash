@@ -589,7 +589,7 @@ func runNodeScriptDetached(_ script: String, args: [String], in dir: String,
 ///
 /// A page opened from disk can't hold a connection or watch a file, so on
 /// its own it would have to poll. This app can watch, and can call into the
-/// page, so it does the listening: 28-live-state.js leaves two small JSON
+/// page, so it does the listening: 28-live-state.js leaves small JSON
 /// files in `live/`, and whenever anything in that folder changes this reads
 /// them and hands the page both as one call to window.classdashLiveChanged
 /// (see "Live updates" in 08-page.js). It also pushes once as each page
@@ -661,7 +661,7 @@ final class LiveStatePusher {
                   let text = String(data: clean, encoding: .utf8) else { return "null" }
             return text
         }
-        evaluate("window.classdashLiveChanged && window.classdashLiveChanged({run: \(read("check-run.json")), version: \(read("page-version.json"))});")
+        evaluate("window.classdashLiveChanged && window.classdashLiveChanged({run: \(read("check-run.json")), version: \(read("page-version.json")), scan: \(read("ai-scan.json"))});")
     }
 }
 // END LiveStatePusher

@@ -726,7 +726,7 @@ async function runNativeSetupAction(action, arg = '') {
 // ── Live updates ──
 //
 // The Windows twin of LiveStatePusher in 16-summary.swift; see that and
-// 28-live-state.js for the whole story. A collection leaves two small JSON
+// 28-live-state.js for the whole story. A collection leaves small JSON
 // files in live/; this watches the folder (not the files — they're replaced
 // by renaming a temp file over them) and hands the page both as one call to
 // window.classdashLiveChanged, so the page never has to poll. Also pushed
@@ -746,7 +746,7 @@ function readLiveJson(name) {
 
 function pushLiveState() {
   if (!win || win.isDestroyed()) return;
-  const script = `window.classdashLiveChanged && window.classdashLiveChanged({run: ${readLiveJson('check-run.json')}, version: ${readLiveJson('page-version.json')}});`;
+  const script = `window.classdashLiveChanged && window.classdashLiveChanged({run: ${readLiveJson('check-run.json')}, version: ${readLiveJson('page-version.json')}, scan: ${readLiveJson('ai-scan.json')}});`;
   win.webContents.executeJavaScript(script).catch(() => {});
 }
 

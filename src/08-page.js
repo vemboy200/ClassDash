@@ -309,6 +309,9 @@ function dashboardView(data) {
     // "You can relax" is a verdict; the page holds it back while a check runs.
     nothingDue: !data.burning.length && !data.later.length && !newMaterials.length,
     aiOn,
+    // The announcements an AI scan is reading right now, whoever started it.
+    // Not on the cards themselves, so one starting doesn't redraw its card.
+    scanning: require('./28-live-state.js').readScan(PROJECT_ROOT),
     reminderClasses: reminderClassChoices(settings),
     nextMeetings: schoolSchedule.nextMeetings(now),
     pieces: dashPieces(data.updatedAt || now, now),
@@ -7454,28 +7457,68 @@ function testAi(button) {
 // reloads and opens it there (remembered across the reload).
 function scanPost(button) {
   var id = button.getAttribute('data-id');
-  var status = button.closest('.post-row').querySelector('.ai-post-status');
-  // The last scan's fold-out steps aside meanwhile: its result (an old
-  // "couldn't connect", say) read as this scan's own.
-  var previous = button.closest('.post-row').querySelector('.ai-result');
-  if (previous) previous.hidden = true;
-  button.disabled = true;
-  button.textContent = WORDS.aiScanningButton;
-  status.hidden = false;
-  status.classList.remove('calendar-error');
-  status.textContent = WORDS.aiPostRunning;
+  scansMine[id] = true;
+  showScans();
   dispatchAction('aiScan', toBase64Url(JSON.stringify([id])), function (r) {
-    button.disabled = false;
-    button.textContent = WORDS.aiPostScan;
+    delete scansMine[id];
+    showScans();
     if (!r || !r.ok) {
-      status.textContent = WORDS.aiTestFailed + ' ' + ((r && r.why) || '');
-      status.classList.add('calendar-error');
-      if (previous) previous.hidden = false;
+      // Someone else's scan is reading this one: the card already says so.
+      if (r && r.busy && scansRunning().indexOf(id) !== -1) return;
+      // Looked up again: the card may have been redrawn meanwhile.
+      var rows = document.querySelectorAll('.post-row');
+      for (var i = 0; i < rows.length; i++) {
+        var status = rows[i].getAttribute('data-id') === id && rows[i].querySelector('.ai-post-status');
+        if (!status) continue;
+        status.hidden = false;
+        status.textContent = WORDS.aiTestFailed + ' ' + ((r && r.why) || '');
+        status.classList.add('calendar-error');
+      }
       return;
     }
     calendarRemember('classdash-open-scan', id);
     location.reload();
   });
+}
+
+// The announcements being read by the AI right now: the ones this page asked
+// for (scansMine), and the ones anyone else did, from the phone, another
+// window or the scan after a check. A served page is told by the server
+// (dashView.scanning), which also notices a scan that died; a page on disk
+// reads live/ai-scan (28-live-state.js) and does that itself.
+var scansMine = {};
+var scanLive = null;
+var scansShown = false;
+
+function scansRunning() {
+  // Cut off from the server there's no telling, so it isn't claimed.
+  if (DASH_LIVE) return (!connectionDown && dashView && dashView.scanning) || [];
+  return scanLive && scanLive.running && Date.now() - scanLive.at < LIVE_STALE_MS ? scanLive.ids || [] : [];
+}
+
+// Shows it on those cards, and takes it off the ones that are done.
+function showScans() {
+  var reading = scansRunning().concat(Object.keys(scansMine));
+  if (!reading.length && !scansShown) return;
+  scansShown = reading.length > 0;
+  var rows = document.querySelectorAll('.post-row');
+  for (var i = 0; i < rows.length; i++) {
+    var button = rows[i].querySelector('.ai-scan-btn');
+    var status = rows[i].querySelector('.ai-post-status');
+    if (!button || !status) continue;
+    var on = reading.indexOf(rows[i].getAttribute('data-id')) !== -1;
+    if (on === !!rows[i].scanShown) continue;
+    rows[i].scanShown = on;
+    // The last scan's fold-out steps aside meanwhile: its result (an old
+    // "couldn't connect", say) read as this scan's own.
+    var previous = rows[i].querySelector('.ai-result');
+    if (previous) previous.hidden = on;
+    button.disabled = on;
+    button.textContent = on ? WORDS.aiScanningButton : WORDS.aiPostScan;
+    status.hidden = !on;
+    status.classList.remove('calendar-error');
+    status.textContent = on ? WORDS.aiPostRunning : '';
+  }
 }
 
 function openScanAfterReload() {
@@ -9556,6 +9599,7 @@ function onLiveState(run, version) {
   if (run) lastRun = run;
   if (version && version > newestVersion) newestVersion = version;
   var running = applyRunState(lastRun);
+  showScans();
   // Strictly newer, never just different: if the version ever lags or goes
   // missing this can leave a page un-refreshed, but can't make one reload
   // forever.
@@ -9576,6 +9620,7 @@ function onLiveState(run, version) {
 window.classdashLiveChanged = function (state) {
   livePushed = true;
   clearTimeout(liveTimer);
+  if (state && state.scan) scanLive = state.scan;
   if (state) onLiveState(state.run, state.version);
 };
 
@@ -9606,9 +9651,15 @@ function pollLive() {
   loadLiveFile('check-run.js', function (haveRun) {
     var run = haveRun ? window.classdashCheckRun : null;
     loadLiveFile('page-version.js', function (haveVersion) {
-      if (livePushed) return;
-      var running = onLiveState(run, haveVersion ? window.classdashPageVersion : 0);
-      scheduleLivePoll(running ? LIVE_POLL_RUNNING : LIVE_POLL_IDLE);
+      var finish = function (haveScan) {
+        if (livePushed) return;
+        if (haveScan && window.classdashAiScan) scanLive = window.classdashAiScan;
+        var running = onLiveState(run, haveVersion ? window.classdashPageVersion : 0);
+        scheduleLivePoll(running ? LIVE_POLL_RUNNING : LIVE_POLL_IDLE);
+      };
+      // A served page hears about scans from the server instead.
+      if (DASH_LIVE || !haveVersion) finish(false);
+      else loadLiveFile('ai-scan.js', finish);
     });
   });
 }
@@ -9944,6 +9995,7 @@ function dashApplyNow(redrawAll) {
   }
   filterAnnouncements();
   measurePosts();
+  showScans();
   if (first) {
     document.body.classList.add('dash-loaded');
     openScanAfterReload();

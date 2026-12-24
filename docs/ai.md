@@ -61,7 +61,7 @@ The announcement AI finds homework your teachers post as announcements instead o
 - After each check, new announcements are read, and the homework in them is added to your **Reminders** with its due date, marked "from an announcement" with a link to the post. When the announcement gives no date, it's due at 11:59 PM the night before that class next meets, if the class is in Settings → **Schedule**.
 - Work that's already an assignment or a reminder in that class is skipped: a similar title by plain logic, and the same work worded differently by asking the AI about each pair. Announcements from before you turned AI on are left alone.
 - If your teachers also post the day's classwork and you only want homework, turn on **Skip classwork**: the AI is then told to leave out work that's done in class.
-- To read one now, hover it and press **AI scan**. Once an announcement has been read, a fold-out under it shows what the AI found, why anything was left out, what it answered, and its thinking if the model sends any (most local models only think when asked, which takes much longer).
+- To read one now, hover it and press **AI scan**. While it's being read, its card says so on every open ClassDash page and on your phone, wherever the scan was started. Once an announcement has been read, a fold-out under it shows what the AI found, why anything was left out, what it answered, and its thinking if the model sends any (most local models only think when asked, which takes much longer).
 
 ## The chats
 
