@@ -24,6 +24,7 @@ struct SettingsView: View {
                 NavigationLink {
                     Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()
                 } label: { row("display", "Display", "Follows the phone") }
+                NavigationLink { SwipesPage().pixelBack() } label: { swipesRow }
 
                 SectionTitle(text: "Your computer")
                 Text("Changing these from the phone isn't built yet. Use ClassDash on your computer for now.")
@@ -72,6 +73,19 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Changes waiting").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                 Text(text.isEmpty ? "None" : text).font(.system(size: 12)).foregroundStyle(store.queue.dropped.isEmpty ? Theme.dim : Theme.hot).lineLimit(1)
+            }
+            Spacer()
+            Image("open").renderingMode(.template).interpolation(.none).foregroundStyle(Theme.dim)
+        }
+        .pixelCard()
+    }
+
+    private var swipesRow: some View {
+        HStack(spacing: 12) {
+            PixelGlyph(kind: .swipe, size: 24).foregroundStyle(Theme.text).frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Swipes").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                Text("What swiping a card does").font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1)
             }
             Spacer()
             Image("open").renderingMode(.template).interpolation(.none).foregroundStyle(Theme.dim)

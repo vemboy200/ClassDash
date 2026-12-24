@@ -44,7 +44,8 @@ struct AnnouncementsView: View {
 }
 
 /// Swipe right for Open (in Classroom), left for Scan with the computer's
-/// AI; a full swipe runs either, like an assignment's swipes on Today.
+/// AI; a full swipe runs either, like an assignment's swipes on Today. That's
+/// the normal layout: Settings → Swipes can change it.
 struct AnnouncementCard: View {
     let post: APIAnnouncement
     @Binding var openRow: String?
@@ -54,6 +55,7 @@ struct AnnouncementCard: View {
     @State private var scanning = false
     @State private var scanNote: (text: String, bad: Bool)?
     @State private var photo: PhotoShown?
+    @AppStorage(SwipeChoice.key) private var swipes = ""
 
     private var fresh: Bool { post.fresh == true }
     private var attachments: [APIAnnouncement.Attachment] { post.attachments ?? [] }
@@ -62,26 +64,42 @@ struct AnnouncementCard: View {
     private var long: Bool { text.count > 280 || text.filter { $0 == "\n" }.count > 5 }
 
     var body: some View {
-        SwipeRow(id: post.id, open: $openRow, leading: opens, trailing: scans) { card }
+        SwipeRow(id: post.id, open: $openRow, kind: .post, actions: actions, menu: false) { card }
             .sheet(item: $photo) { PhotoSheet(shown: $0) }
     }
 
-    /// Swipe right: Open.
-    private var opens: [SwipeAction] {
-        var out: [SwipeAction] = []
+    private var actions: [SwipeVerb: SwipeAction] {
+        var out: [SwipeVerb: SwipeAction] = [:]
         // Sample data has no real posts: its Open is there to see, and does nothing.
         if let url = post.link.flatMap(URL.init(string:)) {
-            out.append(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if !store.isDemo { openURL(url) } })
+            out[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if !store.isDemo { openURL(url) } }
         } else if store.isDemo {
-            out.append(SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) {})
+            out[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) {}
+        }
+        // Scan, with the computer's AI on.
+        if store.aiScanOn && !scanning {
+            out[.scan] = SwipeAction(title: post.scan == nil ? "Scan" : "Rescan", glyph: .ai) { Task { await scan() } }
         }
         return out
     }
 
-    /// Swipe left: Scan (a full swipe runs it), with the computer's AI on.
-    private var scans: [SwipeAction] {
-        guard store.aiScanOn && !scanning else { return [] }
-        return [SwipeAction(title: post.scan == nil ? "Scan" : "Rescan", glyph: .ai) { Task { await scan() } }]
+    /// What Settings → Swipes left off both sides, as buttons on the card:
+    /// touch and hold, where the other cards keep theirs, selects the text here.
+    @ViewBuilder private var leftOver: some View {
+        let actions = actions
+        let rest = SwipeChoice.layout(.post, in: swipes).shown(.post, actions.mapValues { _ in .itself }).rest
+        if !rest.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(rest, id: \.self) { verb in
+                    if let a = actions[verb] {
+                        Button { a.run() } label: {
+                            HStack(spacing: 6) { PixelGlyph(kind: a.glyph, size: 16); Text(a.title) }
+                        }
+                        .buttonStyle(PixelButtonStyle())
+                    }
+                }
+            }
+        }
     }
 
     private var card: some View {
@@ -109,6 +127,7 @@ struct AnnouncementCard: View {
                 Text(scanNote.text).font(.system(size: 13)).foregroundStyle(scanNote.bad ? Theme.hot : Theme.dim)
             }
             if let scan = post.scan, !scanning { ScanResult(scan: scan) }
+            leftOver
         }
         .pixelCard(edge: fresh ? Theme.new : Theme.ink)
     }
