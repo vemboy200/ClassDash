@@ -7,7 +7,8 @@
  *   source.pdf  the PDF exactly as it was opened, never changed
  *   meta.json   { id, title, fileName, addedAt }
  *   ink.json    what was written on it, saved by the window as you go
- *               ({ version, pageCount, pages: { "1": [item, ...] } })
+ *               ({ version, pageCount, seen, pages: { "1": [item, ...] } };
+ *               seen: which changes are in it, for sync, 74-sync-worksheets.js)
  * Writing is kept apart from the PDF so it can always be undone, moved or
  * exported again; only Export makes a PDF with it baked in.
  *
@@ -100,7 +101,10 @@ function listDocs() {
 /** Removes a PDF and everything written on it. */
 function removeDoc(id) {
   if (!isId(id)) return { ok: false, why: 'badId' };
+  const there = fs.existsSync(path.join(DIR, id));
   fs.rmSync(path.join(DIR, id), { recursive: true, force: true });
+  // So a computer synced with this one removes it too, instead of sending it back.
+  if (there) require('./74-sync-worksheets.js').noteRemoved(id);
   return { ok: true };
 }
 
@@ -110,7 +114,7 @@ function strings() {
   const keys = ['wsTitle', 'wsOpenPdf', 'wsEmpty', 'wsAdded', 'wsEdited', 'wsRemove', 'wsRemoveSure', 'wsAllFiles',
     'wsPen', 'wsHighlighter', 'wsText', 'wsEraser', 'wsUndo', 'wsRedo', 'wsZoomIn', 'wsZoomOut', 'wsFit', 'wsExport',
     'wsSaving', 'wsSaved', 'wsSaveFailed', 'wsExporting', 'wsExported', 'wsExportFailed', 'wsLoadFailed', 'wsNotPdf',
-    'wsTooBig', 'wsWithNotes', 'wsSize', 'wsNoBridge', 'wsLoading'];
+    'wsTooBig', 'wsWithNotes', 'wsSize', 'wsNoBridge', 'wsLoading', 'wsSynced', 'wsSyncedCopy'];
   const out = { locale: t('locale') };
   for (const k of keys) out[k] = t(k);
   out.wsPages = [1, 2, 5].map(n => t('wsPages', n));
@@ -337,6 +341,9 @@ let observer = null;
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 const round = n => Math.round(n * 100) / 100;
+// Which changes this page's writing has in it: {session: changes}, its own
+// session counted up with every change (74-sync-worksheets.js compares them).
+let session = newId(), seen = {};
 const itemsOf = num => ink[num] || (ink[num] = []);
 
 async function openDoc() {
@@ -353,6 +360,7 @@ async function openDoc() {
     meta = m;
     sourceBytes = new Uint8Array(bytes);
     if (saved && saved.pages && typeof saved.pages === 'object') ink = saved.pages;
+    if (saved && saved.seen && typeof saved.seen === 'object') seen = saved.seen;
     document.title = meta.title;
     $('doc-title').textContent = meta.title;
     const pdfjs = await import('./pdfjs/pdf.min.mjs');
@@ -390,6 +398,7 @@ async function openDoc() {
   pages.forEach(p => observer.observe(p.el));
   fitWidth('auto');
   window.addEventListener('resize', () => { if (state.fit) fitWidth(state.fit); });
+  setInterval(lookAgain, 3000);
   tellDesk();
   $('desk').addEventListener('scroll', () => { clearTimeout(openDoc.t); openDoc.t = setTimeout(tellDesk, 150); });
 }
@@ -694,10 +703,10 @@ function finishText() {
 // ── Saving ──
 let dirty = false, saveTimer = null, saving = null;
 function status(text, bad) { const s = $('status'); s.textContent = text; s.classList.toggle('bad', !!bad); }
-function inkPayload() { return JSON.stringify({ doc: docId, ink: { version: 1, pageCount: pdf ? pdf.numPages : null, pages: ink } }); }
+function inkPayload() { return JSON.stringify({ doc: docId, ink: { version: 1, pageCount: pdf ? pdf.numPages : null, seen, pages: ink } }); }
 function scheduleSave(quiet) {
   dirty = true;
-  if (!quiet) status(L.wsSaving);
+  if (!quiet) { status(L.wsSaving); seen[session] = (seen[session] || 0) + 1; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 500);
 }
@@ -713,6 +722,35 @@ async function saveNow() {
   else { dirty = true; status(L.wsSaveFailed + whyText(r.why), true); }
   return r.ok;
 }
+// ── Written on somewhere else ──
+// Sync puts the other computer's writing in the file while this page has its
+// own copy in memory. Taken in between strokes, or the next save would put the
+// old version back (74-sync-worksheets.js notices, and would keep both).
+let looking = false, pointers = 0;
+document.addEventListener('pointerdown', () => { pointers++; }, true);
+for (const up of ['pointerup', 'pointercancel']) document.addEventListener(up, () => { pointers = 0; }, true);
+async function lookAgain() {
+  const busy = () => dirty || saving || editing || pointers;
+  if (looking || busy()) return;
+  looking = true;
+  try {
+    const r = await fetch('doc/' + docId + '/ink.json', { cache: 'no-store' });
+    const now = r.ok ? await r.json() : null;
+    if (!now || !now.pages || busy()) return;
+    const theirs = now.seen || {};
+    if (Object.keys(theirs).every(k => (seen[k] || 0) >= theirs[k])) return;
+    const kept = !seen[session] || (theirs[session] || 0) >= seen[session];
+    ink = now.pages;
+    seen = theirs;
+    // Without this page's own changes in it, they're counted from new.
+    session = newId();
+    undoStack.length = redoStack.length = 0;
+    updateUndo();
+    for (const p of pages) if (p.visible) drawInk(p);
+    status(kept ? L.wsSynced : L.wsSyncedCopy);
+  } catch { /* the next look */ } finally { looking = false; }
+}
+
 // Closing the panel, or quitting: the main page asks for the last save now,
 // and closes once it's answered (see closeWorkspace in 08-page.js).
 async function flushAndTell() {

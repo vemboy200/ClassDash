@@ -224,8 +224,12 @@ function manifest() {
   const collectedWith = Object.fromEntries(store.FETCH_AFFECTING
     .filter(key => SHARED_SETTINGS.includes(key))
     .map(key => [key, applied[key]]));
-  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith })).digest('hex');
-  return { version, files, settings, collectedWith };
+  // The workspace's PDFs go their own way (74-sync-worksheets.js): only that
+  // something about them changed is said here.
+  let worksheets = null;
+  try { worksheets = require('./74-sync-worksheets.js').version(); } catch (e) { console.error('sync: could not list the worksheets:', e.message); }
+  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith, worksheets })).digest('hex');
+  return { version, files, settings, collectedWith, worksheets };
 }
 
 /** Whether a name someone asked for is a copied file, and so may be sent. */
@@ -426,13 +430,13 @@ function tlsOptions(route, m) {
 function request(route, m, urlPath, { method = 'GET', body, timeout = REQUEST_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlPath, route.url);
-    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const payload = body === undefined ? null : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
     const req = https.request(url, {
       method,
       agent: false,
       headers: {
         Authorization: `Bearer ${m.key}`,
-        ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}),
+        ...(payload ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json', 'Content-Length': payload.length } : {}),
       },
       ...tlsOptions(route, m),
     }, res => {

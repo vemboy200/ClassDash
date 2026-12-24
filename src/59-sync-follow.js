@@ -177,7 +177,7 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
 
   /** Copies what changed. One at a time: a change arriving during a copy just
    *  means another round after it. */
-  const makePuller = (route, m) => {
+  const makePuller = (route, m, worksheets) => {
     let running = false, again = false;
     const pull = async () => {
       if (running) { again = true; return; }
@@ -198,6 +198,7 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
           });
           lastSync = Date.now();
           setStatus({ state: 'synced' });
+          worksheets.heard(theirs.worksheets);
           if (changed) { log(`sync: ${changed} changed`); try { applied(changed); } catch (e) { log(`sync: after copying: ${e.message}`); } }
         } while (again && !stopped);
       } catch (e) {
@@ -261,7 +262,8 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
       }
       log(`sync: connected to ${m.name} (${route.kind})`);
       setStatus({ state: 'syncing', via: route.kind, url: route.url });
-      const pull = makePuller(route, m);
+      const worksheets = require('./74-sync-worksheets.js').follow({ request: (urlPath, options) => sync.request(route, m, urlPath, options), m, log });
+      const pull = makePuller(route, m, worksheets);
       statusTimer = setInterval(() => {
         if (!sync.master()) return control.stop && control.stop('stopped following');
         setStatus({});
@@ -290,6 +292,7 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
       const why = await listening;
       clearInterval(statusTimer);
       clearInterval(homeTimer);
+      worksheets.stop();
       control.onLocal = null;
       control.stop = null;
       log(`sync: connection to ${m.name} closed (${why})`);

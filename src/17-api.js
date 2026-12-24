@@ -104,6 +104,7 @@ const { sendBody, streamWriter, isThisComputer } = require('./53-compress.js');
 const signInLimit = require('./57-sign-in-limit.js');
 const sync = require('./58-sync.js');
 const syncFollow = require('./59-sync-follow.js');
+const worksheets = require('./74-sync-worksheets.js');
 const { splitPage, pageAsset } = require('./54-page-assets.js');
 const virtualAssignments = require('./24-virtual-assignments.js');
 const { checkStatus } = require('./25-check-status.js');
@@ -1253,8 +1254,15 @@ function sendPing() {
 // Oftener for a follower, so it notices quickly when this computer is gone: it
 // decides what's the master's job and what's its own by that.
 const SYNC_PING_INTERVAL_MS = 5000;
+let lastWorksheets = null;
 function sendSyncPing() {
   for (const follower of syncClients) follower.write('event: ping\ndata: {}\n\n');
+  // The workspace is folders of its own, which the watch on the project folder
+  // doesn't see into: looked at here instead, while there's someone to tell.
+  if (!syncClients.length) return;
+  let now;
+  try { now = worksheets.version(); } catch { return; }
+  if (now !== lastWorksheets) { lastWorksheets = now; tellFollowers(); }
 }
 
 function sendHeartbeat() {
@@ -1760,6 +1768,14 @@ function start() {
       if (!device) return respond(403, { error: 'only a paired computer can leave' });
       revokeDevice(device.id);
       return respond(200, { ok: true });
+    }
+
+    // The workspace's PDFs, for a computer following this one and nothing else
+    // holding a key: they're both ways, so it can also write (74-sync-worksheets.js).
+    if (urlPath === worksheets.ROUTE || urlPath.startsWith(worksheets.ROUTE + '/')) {
+      const device = deviceFor(givenToken(req));
+      if (!device || !device.follower) return respond(403, { error: 'only a computer following this one' });
+      return worksheets.serve(req, res, respond).catch(e => { if (!res.headersSent) respond(500, { error: e.message }); });
     }
 
     // The computer that was just paired asks this one to follow it instead. Only
