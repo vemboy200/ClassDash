@@ -591,26 +591,10 @@ extension GradeCardData {
         }
     }
 
-    /// The sample's weekly bar heights (out of 12) made into percents that
-    /// end at the class's grade, a point per change like a real history.
     static func demo(_ g: ClassGrade) -> GradeCardData {
-        let now = Date.now
-        var history: [GradePoint] = []
-        for (i, w) in g.weeks.enumerated() {
-            let v = min(100, ((g.percent + Double(w - (g.weeks.last ?? w)) * 1.5) * 10).rounded() / 10)
-            if history.last?.value == v { continue }
-            history.append(GradePoint(at: now.addingTimeInterval(-Double(g.weeks.count - 1 - i) * 7 * 86400 - 3600), value: v,
-                                      grade: i == g.weeks.count - 1 ? g.letter : Self.letter(v)))
-        }
         // The sample's hidden test: no graph, like a real class being guessed.
         let guessing = g.work.contains { $0.guessing != nil }
-        return GradeCardData(name: g.name, percent: g.percent, letter: g.letter, history: guessing ? [] : history, work: newestFirst(g.work), guessing: guessing)
-    }
-
-    /// A US letter for a made-up percent.
-    private static func letter(_ v: Double) -> String {
-        let steps: [(Double, String)] = [(97, "A+"), (93, "A"), (90, "A-"), (87, "B+"), (83, "B"), (80, "B-"), (77, "C+"), (73, "C"), (70, "C-"), (60, "D")]
-        return steps.first { v >= $0.0 }?.1 ?? "F"
+        return GradeCardData(name: g.name, percent: g.percent, letter: g.letter, history: guessing ? [] : g.history, work: newestFirst(g.work), guessing: guessing)
     }
 
     /// Q's dates are days ("2026-10-01"), Canvas's are times.

@@ -56,26 +56,19 @@ struct SchoolProvider: TimelineProvider {
 extension SchoolEntry {
     /// The widget gallery's preview: the app's made-up school.
     static func sample(_ now: Date) -> SchoolEntry {
-        let today = Calendar.current.startOfDay(for: now)
-        let day = { (n: Int) in Calendar.current.date(byAdding: .day, value: n, to: today) }
+        let school = SampleSchool.shared
+        let work = { (w: SampleSchool.Dated, missing: Bool) in
+            WidgetData.Work(title: w.work.title, className: w.work.class, day: Calendar.current.startOfDay(for: w.due), missing: missing, noDueDate: w.undated)
+        }
         var d = WidgetData(at: now, demo: true)
-        d.due = [
-            .init(title: "Essay outline", className: "English 11", day: day(-2), missing: true),
-            .init(title: "Lab report: reaction rates", className: "Chemistry", day: day(0)),
-            .init(title: "Chapter 7 vocab quiz", className: "Spanish II", day: day(0)),
-            .init(title: "Video: causes of WWI", className: "US History", day: day(0)),
-            .init(title: "Worksheet 4.3", className: "Algebra II", day: day(1)),
-        ]
-        d.grades = [("Spanish II", "A", 96.1), ("English 11", "A", 94.2), ("Chemistry", "A-", 91.4),
-                    ("US History", "B+", 88.0), ("Algebra II", "C+", 79.5), ("PE", "A+", 100)]
-            .map { .init(className: $0.0, letter: $0.1, percent: $0.2) }
-        d.posts = [
-            .init(className: "Spanish II", text: "Quiz on the chapter 7 vocab is moved to Friday. Study the list on page 214, and bring a pencil.", date: "Today", fresh: true),
-            .init(className: "Chemistry", text: "Reminder: goggles every lab day. If you lost yours, there are spares in the back.", date: "Yesterday"),
-            .init(className: "US History", text: "No class on Thursday: we're at the assembly in the gym.", date: "Mon"),
-        ]
+        d.due = school.overdue(now: now).reversed().map { work($0, true) } + school.dueSoon(now: now).map { work($0, false) }
+        d.grades = school.classes.map { .init(className: $0.name, letter: $0.letter, percent: $0.percent) }
+        d.posts = school.announcements.map {
+            .init(className: $0.class, text: $0.text.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                  date: SampleSchool.postDate($0.daysAgo, now: now), fresh: $0.fresh == true)
+        }
         d.plan = DayPlan.sample(now: now)
-        d.dayLabel = "B"
+        d.dayLabel = school.firstDay
         return SchoolEntry(date: now, data: d, plan: d.plan)
     }
 }

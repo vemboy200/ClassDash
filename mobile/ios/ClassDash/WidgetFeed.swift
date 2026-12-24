@@ -47,11 +47,11 @@ enum WidgetFeed {
                   time: a.noDueDate == true ? nil : a.due.flatMap(ISO.date), missing: missing, noDueDate: a.noDueDate == true)
         }
         var data = WidgetData(at: .now, demo: true)
-        data.due = sorted(store.demoMissing.map { work($0, true) } + store.demoDueSoon.map { work($0, false) } + Demo.tomorrow.map { work($0, false) })
+        data.due = sorted(store.demoMissing.map { work($0, true) } + store.demoDueSoon.map { work($0, false) })
         data.grades = Demo.grades.map { .init(className: $0.name, letter: $0.letter, percent: $0.percent) }
         data.posts = posts(Demo.announcements)
         data.plan = LiveDay.samplePlan()
-        data.dayLabel = "B"
+        data.dayLabel = SampleSchool.shared.firstDay
         look(&data)
         WidgetStore.save(data)
         WidgetCenter.shared.reloadAllTimelines()

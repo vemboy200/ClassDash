@@ -145,17 +145,20 @@ struct DayPlan: Codable, Equatable {
 }
 
 extension DayPlan {
-    /// Sample data's day: six made-up classes, the second one on now. Used
-    /// by the app's sample data and the widget gallery's previews.
+    /// Sample data's day: the made-up school's classes (sample-school.json),
+    /// moved so the one Today calls next is on now. Used by the app's sample
+    /// data and the widget gallery's previews.
     static func sample(now: Date = .now) -> DayPlan {
-        let names = ["Algebra II", "Chemistry", "English 11", "US History", "Spanish II", "Art"]
+        let school = SampleSchool.shared
         let cal = Calendar.current
-        let first = cal.date(byAdding: .minute, value: -75, to: now) ?? now
+        let current = school.classes.firstIndex { $0.period == school.nextPeriod } ?? 0
+        let first = cal.date(byAdding: .minute, value: -(current * 55 + 20), to: now) ?? now
         let hm: (Date) -> String = { d in let c = cal.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
-        let entries = names.enumerated().map { i, name -> DayPlan.Entry in
+        let work = school.dueSoon(now: now)
+        let entries = school.classes.enumerated().map { i, c -> DayPlan.Entry in
             let s = first.addingTimeInterval(Double(i) * 55 * 60), e = s.addingTimeInterval(50 * 60)
-            let due: [DayPlan.Due] = name == "Chemistry" ? [.init(title: "Lab report: reaction rates", days: 1)] : []
-            return DayPlan.Entry(period: i + 1, name: name, start: hm(s), end: hm(e), due: due)
+            let due = work.filter { $0.work.class == c.name }.prefix(2).map { DayPlan.Due(title: $0.work.title, days: $0.days) }
+            return DayPlan.Entry(period: c.period, name: c.name, start: hm(s), end: hm(e), due: Array(due))
         }
         return DayPlan(days: [DayPlan.key(now): entries])
     }
