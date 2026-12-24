@@ -423,13 +423,13 @@ const DASH_CARDS = ['filters', 'reminders', 'grades', 'calendar', 'announcements
 
 const TYPES = {
   email: 'string', canvas: 'string', canvasToken: 'token', language: 'language',
-  account: 'number', classTimeoutMs: 'number', emptyTimeoutMs: 'number',
+  account: 'number', classTimeoutMs: 'timeLimit', emptyTimeoutMs: 'timeLimit',
   treatUndatedAsUrgent: 'boolean', skipStaleClasses: 'boolean',
   showEmptyClasses: 'boolean', hideInactiveClasses: 'boolean',
   apiLan: 'boolean', followerNotify: 'boolean',
   staleMonths: 'staleMonths',
   announcementPhotos: 'announcementPhotos',
-  passLimitMs: 'number', apiPort: 'number',
+  passLimitMs: 'timeLimit', apiPort: 'number',
   lightChecks: 'lightChecks', edpuzzleOwnWindow: 'boolean', showCheckBrowser: 'boolean',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
   freshCheckOnlyWhenCharging: 'boolean', quietHours: 'boolean', quietHoursStart: 'clock', quietHoursEnd: 'clock', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
@@ -448,6 +448,43 @@ const TYPES = {
   aiScanOnlyIdle: 'boolean', aiScanMinFreeGb: 'number',
 };
 
+/** Whether settings.json is there but can't be read as JSON (a slip while
+ *  editing it by hand): why, or ''. An empty file has nothing in it to lose. */
+function brokenFile() {
+  let text;
+  try { text = fs.readFileSync(FILE, 'utf8'); } catch (e) { return e.code === 'ENOENT' ? '' : e.message; }
+  if (!text.trim()) return '';
+  try { JSON.parse(text); return ''; } catch (e) {
+    // Only where, not JSON's own words: they quote what's around it.
+    const at = /position (\d+)/.exec(e.message);
+    return at ? `line ${text.slice(0, Number(at[1])).split('\n').length}` : 'it isn\'t valid JSON';
+  }
+}
+
+/** Writes settings.json whole or not at all: another process reading halfway
+ *  through a plain write saw a broken file and carried on with the defaults.
+ *  Refuses while the file has a mistake in it, since what's about to be saved
+ *  was read as defaults and would replace everything in it. */
+function writeWhole(data) {
+  const broken = brokenFile();
+  if (broken) throw new Error(`settings.json has a mistake in it (${broken}). Fix it first, so your settings aren't lost`);
+  const text = JSON.stringify(data, null, 2);
+  const temp = `${FILE}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(temp, text, { mode: 0o600 });
+    fs.renameSync(temp, FILE);
+  } catch {
+    // Windows won't replace a file another program has open.
+    try { fs.unlinkSync(temp); } catch { /* never made */ }
+    fs.writeFileSync(FILE, text, { mode: 0o600 });
+  }
+  lockDown();
+}
+
+// Time limits, and the shortest that can work. Empty used to be saved as 0,
+// which ended every check as it started.
+const SHORTEST_MS = { classTimeoutMs: 1000, emptyTimeoutMs: 1000, passLimitMs: 30000 };
+
 function read() {
   const result = { ...DEFAULTS };
   if (!fs.existsSync(FILE)) return result;
@@ -457,6 +494,7 @@ function read() {
     for (const key of Object.keys(DEFAULTS)) {
       if (own[key] !== undefined && own[key] !== null) result[key] = own[key];
     }
+    for (const key of Object.keys(SHORTEST_MS)) if (!(Number(result[key]) > 0)) result[key] = DEFAULTS[key];
     // From before v3: the Home API on and on the network is LAN access on.
     if (own.apiLan === undefined && own.apiEnabled === true && own.apiNetwork !== false) result.apiLan = true;
   } catch (e) {
@@ -635,6 +673,12 @@ function validate(key, raw) {
     const clock = require('./71-check-pause.js').parseClock(raw);
     if (!clock) return { ok: false, why: 'needs to be a time like 23:00' };
     return { ok: true, value: clock.map(n => String(n).padStart(2, '0')).join(':') };
+  }
+  if (kind === 'timeLimit') {
+    if (raw === null || String(raw).trim() === '') return { ok: true, value: DEFAULTS[key] };
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < SHORTEST_MS[key]) return { ok: false, why: `needs to be at least ${SHORTEST_MS[key]} (milliseconds)` };
+    return { ok: true, value: n };
   }
   if (kind === 'number') {
     const n = Number(raw);
@@ -898,6 +942,7 @@ function pendingFetchKeys(settings = read()) {
 // from before is moved there too. If the store can't take them, this throws
 // and nothing is written, so a key is never lost or left behind in the file.
 function saveFile(current, changedSecrets = []) {
+  if (brokenFile()) return writeWhole(null); // says why, before the store is touched
   let raw = {};
   try { raw = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* new or broken: nothing to keep */ }
   let saved = raw.savedSecrets && typeof raw.savedSecrets === 'object' ? raw.savedSecrets : {};
@@ -910,8 +955,7 @@ function saveFile(current, changedSecrets = []) {
   const out = { ...current };
   for (const key of secrets.KEYS) delete out[key];
   if (Object.keys(saved).length) out.savedSecrets = saved;
-  fs.writeFileSync(FILE, JSON.stringify(out, null, 2), { mode: 0o600 });
-  lockDown();
+  writeWhole(out);
 }
 
 // A key kept in the secrets store that isn't a setting (the Home API's
@@ -933,11 +977,11 @@ function secretSaved(name) {
   try { return hasText(secrets.load(raw.savedSecrets)[name]); } catch { return false; }
 }
 function saveSecret(name, value) {
+  if (brokenFile()) return writeWhole(null); // says why, before the store is touched
   const raw = rawFile();
   raw.savedSecrets = secrets.save(raw.savedSecrets || {}, { [name]: value });
   if (!Object.keys(raw.savedSecrets).length) delete raw.savedSecrets;
-  fs.writeFileSync(FILE, JSON.stringify(raw, null, 2), { mode: 0o600 });
-  lockDown();
+  writeWhole(raw);
 }
 
 function lockDown() {

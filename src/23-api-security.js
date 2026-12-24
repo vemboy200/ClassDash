@@ -127,7 +127,8 @@ function ensureToken() {
     } catch { /* left where it was, still working */ }
     return;
   }
-  if (!saved) rollToken();
+  // Refused while settings.json has a mistake in it: made at a later start.
+  if (!saved) try { rollToken(); } catch (e) { console.warn(`no access key made: ${e.message}`); }
 }
 
 /** The current token, or null if none has ever been made. Read on every
@@ -200,7 +201,7 @@ function ensureAppKey() {
     } catch { /* left where it was, still working */ }
     return;
   }
-  if (!saved) settingsFile().saveSecret('appKey', crypto.randomBytes(32).toString('hex'));
+  if (!saved) try { settingsFile().saveSecret('appKey', crypto.randomBytes(32).toString('hex')); } catch (e) { console.warn(`no app key made: ${e.message}`); }
 }
 
 function currentAppKey() {
