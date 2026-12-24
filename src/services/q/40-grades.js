@@ -624,7 +624,12 @@ function estimateGrade(c) {
   if (w.weighted) {
     const used = groups.filter(g => g.possible > 0 && g.weight > 0);
     const total = used.reduce((n, g) => n + g.weight, 0);
-    if (total) percent = used.reduce((n, g) => n + g.weight * (g.earned / g.possible), 0) / total * 100;
+    // Canvas scales weights up when they come to less than 100 (a category
+    // with nothing graded yet), but not down when they come to more: extra
+    // credit categories add on top (its lib/grade_calculator.rb). Weights
+    // typed in for Q are shares of their total.
+    const full = w.shares ? total : Math.min(total, 100);
+    if (total) percent = used.reduce((n, g) => n + g.weight * (g.earned / g.possible), 0) / full * 100;
   } else {
     const earned = groups.reduce((n, g) => n + g.earned, 0);
     const possible = groups.reduce((n, g) => n + g.possible, 0);
@@ -672,7 +677,7 @@ function typedEstimate(c, weights) {
   const cats = categoriesOf(c.assignments.filter(a => a.score !== null && a.score !== undefined && !a.omitted && !a.excused));
   if (!cats.length || cats.some(cat => typeof weights[cat] !== 'number')) return null;
   const est = estimateGrade({
-    weighting: { weighted: true, groups: cats.map(cat => ({ id: cat, name: cat, weight: weights[cat], dropLowest: 0, dropHighest: 0, neverDrop: [] })) },
+    weighting: { weighted: true, shares: true, groups: cats.map(cat => ({ id: cat, name: cat, weight: weights[cat], dropLowest: 0, dropHighest: 0, neverDrop: [] })) },
     assignments: c.assignments.map(a => ({ ...a, group: a.category })),
   });
   if (!est) return null;

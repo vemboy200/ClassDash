@@ -61,6 +61,11 @@ function open(proj, posted) {
   // Tests 45/50 = 90%. Homework: excused one out, never-drop 24 stays, the lowest other (2/10) dropped: 19/30. The Final has nothing graded, so 60+40 rescale.
   ok('weighted: drops, excused, never-drop, and an ungraded group rescaled away', Math.abs(est.percent - (0.6 * 90 + 0.4 * 19 / 30 * 100)) < 0.01, JSON.stringify(est));
   ok('...each group\'s numbers', est.groups[1].earned === 19 && est.groups[1].possible === 30 && est.groups[1].dropped === 1 && est.groups[2].percent === null && est.groups[0].percent === 90);
+  // An extra credit category on top of a full 100: Canvas adds it, and never scales down.
+  const over = { weighted: true, groups: [{ id: '1', weight: 100 }, { id: '3', weight: 5 }].map(g => ({ ...g, name: g.id, dropLowest: 0, dropHighest: 0, neverDrop: [] })) };
+  const both = [ca(10, 1, 45, 50), ca(30, 3, 10, 10)];
+  ok('weights over 100 add up instead of being scaled down', grades.estimateGrade({ weighting: over, assignments: both }).percent === 95);
+  ok('...but ones typed in for Q are shares of their total', grades.estimateGrade({ weighting: { ...over, shares: true }, assignments: both }).percent === 90.48);
   est = grades.estimateGrade({ weighting: { ...wt, weighted: false }, assignments: work });
   ok('not weighted: all the points together', Math.abs(est.percent - 64 / 80 * 100) < 0.01 && !est.weighted, JSON.stringify(est));
   ok('...omitted and not-graded work doesn\'t count', grades.canvasAssignment({ id: 1, omit_from_final_grade: true }).omitted && grades.canvasAssignment({ id: 2, grading_type: 'not_graded' }).omitted &&
