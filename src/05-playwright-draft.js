@@ -211,7 +211,8 @@ require('./27-diagnostics-forward.js').install();
 //      (npm run setup-browser) — the safe default, used for nothing else;
 //   3. channel: 'chrome' — if neither of those exist.
 // Details, and why this matters at all, are in 20-browser.js.
-const { isInstalled: ownBrowserInstalled, BINARY: OWN_BROWSER, forgetOpenTabs } = require('./20-browser.js');
+const { isInstalled: ownBrowserInstalled, BINARY: OWN_BROWSER, forgetOpenTabs, waitUntilClosed } = require('./20-browser.js');
+const lightChecks = require('./75-light-checks.js');
 const { recordActivity, isNews, woken } = require('./22-class-activity.js');
 const { record: recordCheckStatus } = require('./25-check-status.js');
 const live = require('./28-live-state.js');
@@ -345,6 +346,8 @@ const CUSTOM = SERVICES.list().filter(m => m.custom && m.runs !== 'background').
 // How long a custom service's read() may take before it counts as failed,
 // so one that hangs can't hold up the whole check until PASS_LIMIT.
 const CUSTOM_READ_LIMIT_MS = 2 * 60 * 1000;
+// How long Edpuzzle's own window may take to open (edpuzzleOwnWindow).
+const WINDOW_LAUNCH_LIMIT_MS = 60 * 1000;
 
 /** The custom services this check reads: on, and a "visible" one only in a
  *  full check, like Edpuzzle. */
@@ -393,6 +396,13 @@ let COOKIES_EXPIRED = false;
 // minute. Five minutes is fifteen times that margin: even a very slow day
 // won't hit it, and a hung pass will die on its own.
 const PASS_LIMIT = SETTINGS.passLimitMs;
+
+// Light checks and Edpuzzle's own window read things one after another, so an
+// ordinary check with a lot of classes can take longer than PASS_LIMIT. For
+// those, the limit is on time without anything finishing: it starts over
+// every time a class or service is done (see the watchdog).
+const READERS_AT_ONCE = lightChecks.readersAtOnce(SETTINGS);
+const IN_TURNS = !!READERS_AT_ONCE || !!SETTINGS.edpuzzleOwnWindow;
 
 // ── Login mode ───────────────────────────────────────────────
 
@@ -589,7 +599,9 @@ function killLeftoverBrowser() {
   } catch { /* nothing to kill, or pkill isn't here (Windows) — either way, fine */ }
 }
 
-async function launchForCollection(withEdpuzzle, options) {
+// `windowOnly`: the second browser of a check, opened for Edpuzzle after the
+// rest was read (edpuzzleOwnWindow), so it failing says nothing about them.
+async function launchForCollection(withEdpuzzle, options, { windowOnly = false } = {}) {
   // Failures in a row are counted, with the whole error kept, and lead to a
   // server restart and then a request to sign in (63-browser-health.js).
   const health = require('./63-browser-health.js');
@@ -606,7 +618,7 @@ async function launchForCollection(withEdpuzzle, options) {
     const reason = String(e.message).split('\n')[0];
     const message = `couldn't start a browser (${reason}) — ` + (health.restarted()
       ? 'restarting ClassDash\'s server didn\'t help: sign in again in Settings → Sign-ins, or choose a browser in Settings → Services → Setup'
-      : 'set one up in Settings → Services → Setup (Choose Browser…)') + (CANVAS_NEEDS_BROWSER
+      : 'set one up in Settings → Services → Setup (Choose Browser…)') + (CANVAS_NEEDS_BROWSER && !windowOnly
         ? ', or give Canvas an access token, which needs no browser' : '');
     console.error(message);
     if (step === 'restart') {
@@ -619,9 +631,9 @@ async function launchForCollection(withEdpuzzle, options) {
       } catch (err) { console.warn('server restart not started:', err.message); }
     }
     if (step === 'signIn') notify(t('schoolLabel'), t('browserStuck'), t('browserStuckHint'));
-    if (CLASSROOM_ENABLED) recordCheckStatus('classroom', false, message);
+    if (CLASSROOM_ENABLED && !windowOnly) recordCheckStatus('classroom', false, message);
     if (withEdpuzzle) recordCheckStatus('edpuzzle', false, message);
-    if (CANVAS_NEEDS_BROWSER) recordCheckStatus('canvas', false, message);
+    if (CANVAS_NEEDS_BROWSER && !windowOnly) recordCheckStatus('canvas', false, message);
     throw new Error(message);
   }
 }
@@ -631,8 +643,18 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
   const useBrowser = browserNeeded(withEdpuzzle, fullCheck);
   const customs = customInCheck(fullCheck);
   // A window, when anything in this check needs one (see below).
-  const headed = withEdpuzzle || customs.some(c => c.manifest.browser_class === 'visible');
-  const launchOptions = {
+  const needsWindow = c => c.manifest.browser_class === 'visible';
+  const windowNeeded = withEdpuzzle || customs.some(needsWindow);
+  // On the screen for the whole check, to watch it (showCheckBrowser).
+  const onScreen = !!SETTINGS.showCheckBrowser;
+  // The window for Edpuzzle alone (edpuzzleOwnWindow): what can be read in a
+  // hidden browser is read in one first, and the window is a second browser,
+  // opened once that one is closed. Nothing to split when the check is shown
+  // on the screen anyway, or when nothing else needs a browser.
+  const split = !!SETTINGS.edpuzzleOwnWindow && windowNeeded && !onScreen &&
+    ((CLASSROOM_ENABLED && CLASSROOM.browserNeeded(CLASSROOM_BRIDGE)) || CANVAS_NEEDS_BROWSER ||
+     customs.some(c => !needsWindow(c) && customNeedsBrowser(c)));
+  const optionsFor = headed => ({
     ...BROWSER,               // the same browser as login mode —
                               // otherwise the cookie profile won't be picked up
     // THE WINDOW IS ONLY SHOWN FOR EDPUZZLE'S SAKE.
@@ -659,8 +681,10 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     // screen, so at least it doesn't sit there in view.
     headless: !headed,
     viewport: headed ? null : { width: 1280, height: 900 },
+    // Shown on purpose, it needs a place on the screen said out loud: the
+    // profile remembers where the last window was, which was out there.
     args: headed
-      ? ['--window-position=-3000,-3000', '--window-size=1280,1000']
+      ? [onScreen ? '--window-position=40,40' : '--window-position=-3000,-3000', '--window-size=1280,1000']
       : [],
     // The profile remembers Russian — Chrome picked it up from the system
     // when it was created. Canvas was serving pages in Russian because of
@@ -669,7 +693,9 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     // settings aren't touched: the user's interface on their Chromebook
     // stays Russian.
     extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' },
-  };
+  });
+  const launchOptions = optionsFor(onScreen || (windowNeeded && !split));
+  if (useBrowser && onScreen) console.log('The browser is shown during this check (Settings → Checking)');
   // A browser that won't start fails only what needed it. It used to end the
   // whole check, so for two days in November nothing updated at all: Canvas
   // on its token and Q's grades included, neither of which needs a browser.
@@ -677,9 +703,12 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
   // has already recorded it) and keeps what it had, and everything else is read.
   let ctx = null, launchFailed = null;
   if (useBrowser) {
-    try { ctx = await launchForCollection(withEdpuzzle, launchOptions); } catch (e) { launchFailed = e; }
+    try { ctx = await launchForCollection(withEdpuzzle && !split, launchOptions); } catch (e) { launchFailed = e; }
   }
   const newPage = async () => { if (!ctx) throw launchFailed; return ctx.newPage(); };
+  // Light checks: whatever opens tabs waits for its turn. Without them, this
+  // runs what it's given straight away.
+  const turn = lightChecks.turns(READERS_AT_ONCE);
 
   // A browser launched only when Canvas's FALLBACK needs one and none is
   // open: a working access token never gets here, so a Canvas-only school on
@@ -765,7 +794,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     }
   };
 
-  const canvasTask = !CANVAS_ENABLED ? null : (async () => {
+  const canvasTask = !CANVAS_ENABLED ? null : turn(async () => {
     console.log('Reading: Canvas');
     // The tab is opened INSIDE the try block (by Canvas's read(), only
     // when the browser way is used): if opening it fails outside, the whole
@@ -782,21 +811,29 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     }
     reportProgress(result);
     return result;
-  })();
+  });
 
-  const edpuzzleTask = !withEdpuzzle ? null : (async () => {
+  // `limitMs` when it's read last, on its own (split): with everything else
+  // already read and not saved yet, it hanging mustn't end the check.
+  const readEdpuzzle = async (openPage, limitMs = 0) => {
     console.log('Reading: Edpuzzle');
-    let result;
+    let result, timer;
     try {
-      const { items, status } = SERVICES.result(await EDPUZZLE.read({ ...EDPUZZLE_BRIDGE, openPage: newPage, log: console.log }));
+      const reading = EDPUZZLE.read({ ...EDPUZZLE_BRIDGE, openPage, log: console.log });
+      const { items, status } = SERVICES.result(await (!limitMs ? reading : Promise.race([reading, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`took longer than ${limitMs / 1000} s`)), limitMs);
+      })])));
       result = { cls: { id: 'edpuzzle', name: 'Edpuzzle' }, items, ok: status.ok };
     } catch (e) {
       console.error(`  error on Edpuzzle: ${e.message}`);
       result = { cls: { id: 'edpuzzle', name: 'Edpuzzle' }, items: [], ok: false, error: e.message };
+    } finally {
+      clearTimeout(timer);
     }
     reportProgress(result);
     return result;
-  })();
+  };
+  const edpuzzleTask = !withEdpuzzle || split ? null : turn(() => readEdpuzzle(newPage));
 
   // Last pass's memory, for catching turned-in work that reads as not
   // turned in, and for the instructions kept between passes.
@@ -813,7 +850,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     let parts = [];
     try {
       const r = SERVICES.result(await CLASSROOM.read({
-        ...CLASSROOM_BRIDGE, openPage: newPage, browserFailed: launchFailed, log: console.log,
+        ...CLASSROOM_BRIDGE, openPage: newPage, browserFailed: launchFailed, log: console.log, turn,
         previous: previousItems, nonEmptyClasses,
         started: classes => { sources.unshift(...classes); allListed = true; showProgress(); },
         done: part => reportProgress(asPart(part)),
@@ -834,15 +871,17 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
   // Custom services, each a source of its own like Canvas. A read() that
   // throws, or takes longer than CUSTOM_READ_LIMIT_MS, is that service
   // failing, never the check.
-  const customTasks = customs.map(c => (async () => {
+  const readCustom = async (c, openPage) => {
     const domain = c.manifest.domain;
     console.log(`Reading: ${c.name}`);
     let result, timer;
+    // Taking turns, tabs it leaves open would count against nobody's.
+    const tabs = READERS_AT_ONCE ? lightChecks.ownTabs(openPage) : { openPage, closeAll: async () => {} };
     try {
       const limit = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`took longer than ${CUSTOM_READ_LIMIT_MS / 1000} s`)), CUSTOM_READ_LIMIT_MS);
       });
-      const r = SERVICES.result(await Promise.race([c.service.read({ ...c.bridge, openPage: newPage, log: console.log }), limit]));
+      const r = SERVICES.result(await Promise.race([c.service.read({ ...c.bridge, openPage: tabs.openPage, log: console.log }), limit]));
       const items = r.items.filter(x => x && typeof x === 'object' && x.title).map(x => ({
         ...x,
         class: x.class || c.name,
@@ -856,10 +895,46 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       result = { cls: { id: domain, name: c.name }, custom: true, items: [], ok: false, error: String(e.message).split('\n')[0].slice(0, 200) };
     } finally {
       clearTimeout(timer);
+      await tabs.closeAll();
     }
     reportProgress(result);
     return result;
-  })());
+  };
+  // One that needs no browser has no tabs to wait for.
+  const customTasks = customs.filter(c => !(split && needsWindow(c)))
+    .map(c => (customNeedsBrowser(c) ? turn(() => readCustom(c, newPage)) : readCustom(c, newPage)));
+
+  // The second half of a split check: the window, for what needs one. There
+  // is one profile, and two browsers must never have it open at once, so this
+  // only starts once the hidden one has really exited, not just been told to.
+  // Whatever goes wrong here is Edpuzzle's problem (and any custom service's
+  // that needs a window): the rest has been read, and is kept.
+  const readInWindow = async () => {
+    let windowCtx = null, failed = launchFailed; // one that just failed isn't tried twice
+    if (!failed) {
+      try {
+        await waitUntilClosed(PROFILE_DIR);
+        console.log('The hidden browser is closed: opening a window for Edpuzzle');
+        windowCtx = await launchForCollection(withEdpuzzle, { ...optionsFor(true), timeout: WINDOW_LAUNCH_LIMIT_MS }, { windowOnly: true });
+      } catch (e) {
+        console.error(`  no window for Edpuzzle: ${e.message}`);
+        failed = e;
+      }
+    }
+    const openPage = async () => { if (!windowCtx) throw failed; return windowCtx.newPage(); };
+    try {
+      return await Promise.all([
+        ...(withEdpuzzle ? [turn(() => readEdpuzzle(openPage, CUSTOM_READ_LIMIT_MS))] : []),
+        ...customs.filter(needsWindow).map(c => turn(() => readCustom(c, openPage))),
+      ]);
+    } finally {
+      try {
+        if (windowCtx) await windowCtx.close();
+      } catch (e) {
+        console.warn('failed to close the browser:', e.message);
+      }
+    }
+  };
 
   // THE BROWSER CLOSES NO MATTER WHAT.
   //
@@ -891,6 +966,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       }
     }
   }
+  if (split) results.push(...await readInWindow());
   console.log(`Read in ${Math.round((Date.now() - startTime) / 1000)}s`);
 
   return {
@@ -1780,7 +1856,8 @@ if (require.main !== module) return;
     const limitStr = PASS_LIMIT >= 60000
       ? `${Math.round(PASS_LIMIT / 60000)} min`
       : `${Math.round(PASS_LIMIT / 1000)} s`;
-    console.error(`\nPass has been running longer than ${limitStr} — cutting it off. ` +
+    console.error((IN_TURNS ? `\nNothing has finished for ${limitStr} — cutting the pass off. `
+                           : `\nPass has been running longer than ${limitStr} — cutting it off. `) +
                   'The lock will clear, the next run will proceed on schedule.');
     killLeftoverBrowser();
     process.exit(1);
@@ -1888,6 +1965,8 @@ if (require.main !== module) return;
   setFeedEmail(AUTHUSER);
 
   const { all: collected, announcements, broken, results: taskResults } = await collect(({ items, reading, broken, stillReading, progress, announcements: readSoFar }) => {
+    // Something just finished, so it isn't hung (see IN_TURNS).
+    if (IN_TURNS) watchdog.refresh();
     // Add in from memory whatever hasn't been reached yet (or failed), on
     // top of what's already been read. A source's name and the class name
     // inside it are different things, as in diffWithPrevious: without

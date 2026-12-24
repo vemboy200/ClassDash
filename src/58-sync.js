@@ -63,7 +63,7 @@ const SHARED_SETTINGS = [
   // dashboard cards are hidden, which are the person's, not the screen's.
   'announcementPhotos', 'freshCheckAwakeMinutes', 'freshCheckAsleepMinutes', 'freshCheckOnlyWhenCharging',
   'quietHours', 'quietHoursStart', 'quietHoursEnd',
-  'classTimeoutMs', 'emptyTimeoutMs', 'passLimitMs', 'summaryHours', 'gradeAlerts', 'dashHidden',
+  'classTimeoutMs', 'emptyTimeoutMs', 'passLimitMs', 'lightChecks', 'edpuzzleOwnWindow', 'showCheckBrowser', 'summaryHours', 'gradeAlerts', 'dashHidden',
 ];
 
 // How long the follower's last word is believed by other processes. It rewrites

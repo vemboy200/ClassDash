@@ -128,6 +128,42 @@ function install() {
 }
 
 /**
+ * Whether a running browser has the profile open, going by its SingletonLock.
+ *
+ * SingletonLock on a Mac (a link, there only while it runs); on Windows
+ * the open browser holds its files, so they can't be removed anyway.
+ * The link names the browser ("host-pid"); one killed mid-check leaves it
+ * behind, so it only counts while that browser is still running.
+ */
+function lockHeld(profileDir) {
+  let lock = null;
+  try { lock = fs.readlinkSync(path.join(profileDir, 'SingletonLock')); } catch { return false; /* not in use */ }
+  const pid = Number((/-(\d+)$/.exec(lock) || [])[1]);
+  if (!pid) return true; // can't tell: treat it as running
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+/**
+ * Waits until no browser has the profile open, before a second one is
+ * started on it in the same check. Throws if one still does after `limitMs`:
+ * two browsers on one profile can damage it, sign-ins included.
+ *
+ * Windows has no SingletonLock. Chromium keeps a file called "lockfile" open
+ * there instead, one nobody else can write to while it runs (from Chromium's
+ * source, not tried on a real Windows computer).
+ */
+async function waitUntilClosed(profileDir, limitMs = 15000) {
+  const inUse = () => {
+    if (process.platform !== 'win32') return lockHeld(profileDir);
+    try { fs.closeSync(fs.openSync(path.join(profileDir, 'lockfile'), 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; }
+  };
+  for (const start = Date.now(); inUse();) {
+    if (Date.now() - start > limitMs) throw new Error('the browser from the first part of the check is still closing');
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+/**
  * Forgets the tabs the profile had open last time, before it's started.
  *
  * A check cut off for taking too long has its browser killed, and the
@@ -144,18 +180,7 @@ function install() {
  */
 function forgetOpenTabs(profileDir) {
   const fs = require('fs'), path = require('path');
-  // SingletonLock on a Mac (a link, there only while it runs); on Windows
-  // the open browser holds its files, so they can't be removed anyway.
-  // The link names the browser ("host-pid"); one killed mid-check leaves it
-  // behind, so it only counts while that browser is still running.
-  let lock = null;
-  try { lock = fs.readlinkSync(path.join(profileDir, 'SingletonLock')); } catch { /* not in use */ }
-  if (lock !== null) {
-    const pid = Number((/-(\d+)$/.exec(lock) || [])[1]);
-    let running = !pid; // can't tell: treat it as running
-    if (pid) { try { process.kill(pid, 0); running = true; } catch (e) { running = e.code === 'EPERM'; } }
-    if (running) return false;
-  }
+  if (lockHeld(profileDir)) return false;
   const dir = path.join(profileDir, 'Default');
   let forgot = false;
   for (const name of ['Sessions', 'Current Session', 'Current Tabs', 'Last Session', 'Last Tabs']) {
@@ -164,7 +189,7 @@ function forgetOpenTabs(profileDir) {
   return forgot;
 }
 
-module.exports = { isInstalled, hasSystemChrome, forgetOpenTabs, APP, BINARY };
+module.exports = { isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, APP, BINARY };
 
 if (require.main === module) {
   install();

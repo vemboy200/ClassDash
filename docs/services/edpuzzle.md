@@ -28,7 +28,7 @@ ClassDash asks Edpuzzle's own site endpoints from a real browser window. They ar
 
 ## Known limitations
 
-- A browser window opens during a full check.
+- A browser window opens during a full check. Usually everything else in that check is read in it too. With Settings → Checking → **Browser window only for Edpuzzle** on, the rest is read in a hidden browser first, and the window opens after that, for Edpuzzle alone.
 - It uses endpoints Edpuzzle doesn't document, found by watching the site's own traffic, so it can break without notice.
 - No video transcripts yet. The dashboard's **Edpuzzle transcripts** card is a placeholder for them. ClassDash will never pull the embedded questions or their answers, on purpose: that's a deliberate line, not a missing feature.
 
@@ -47,7 +47,7 @@ For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTR
 
 - [`index.js`](../../src/services/edpuzzle/index.js) is what ClassDash calls.
 - [`11-edpuzzle.js`](../../src/services/edpuzzle/11-edpuzzle.js) asks Edpuzzle's internal REST endpoints. They're unofficial: no public docs, no token. They were found by watching the site's own network traffic, and the shape of what they return was confirmed against real responses, not a spec. That file's top comment lists them.
-- Edpuzzle detects and refuses headless browsers ("Error 18"), so any check that includes it needs a real, visible browser window, opened off-screen (`--window-position=-3000,-3000`). Its manifest says so (`"browser_class": "visible"`), and from that, `withEdpuzzle` in [`05-playwright-draft.js`](../../src/05-playwright-draft.js) only reads it in a full check.
+- Edpuzzle detects and refuses headless browsers ("Error 18"), so any check that includes it needs a real, visible browser window, opened off-screen (`--window-position=-3000,-3000`). Its manifest says so (`"browser_class": "visible"`), and from that, `withEdpuzzle` in [`05-playwright-draft.js`](../../src/05-playwright-draft.js) only reads it in a full check. With `edpuzzleOwnWindow` on, `collect()` reads it last, in a second browser of its own.
 - [`13-transcripts.js`](../../src/services/edpuzzle/13-transcripts.js) and [`14-transcript-page.js`](../../src/services/edpuzzle/14-transcript-page.js) are written and tested on their own, but not wired into the collector yet.
 
 ## Details

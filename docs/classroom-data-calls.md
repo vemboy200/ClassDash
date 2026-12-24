@@ -27,7 +27,7 @@ The official API is covered on the [Google Classroom](services/google-classroom.
 
 ## How ClassDash uses them
 
-ClassDash first loads Classroom's class list in its own browser, signed in to your school account, the same way it always has. From that tab, it reads every class's classwork and announcements in one go.
+ClassDash first loads Classroom's class list in its own browser, signed in to your school account, the same way it always has. From that tab, it reads every class's classwork and announcements in one go. Classes that still need a page of their own (teachers, grades, or a class the calls didn't work for) are then read in tabs, all at once, or one or two at a time with Settings → Checking → **Light checks** on.
 
 ### The request
 

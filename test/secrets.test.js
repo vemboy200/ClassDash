@@ -130,7 +130,8 @@ ok(S.read().aiOpenaiKey === 'sk-by-hand' && !('aiOpenaiKey' in raw()) && stored(
   ok(/ignoreDefaultArgs: \['--use-mock-keychain'\]/.test(collector), 'K the browser is started without --use-mock-keychain');
   const launches = collector.match(/launchPersistentContext\(PROFILE_DIR, (\{\s*\.\.\.BROWSER|options\))/g) || [];
   ok(launches.length === (collector.match(/launchPersistentContext\(/g) || []).length, 'K every launch with the profile starts from BROWSER');
-  ok(/const launchOptions = \{\s*\.\.\.BROWSER/.test(collector), 'K the check\'s own options too');
+  ok(/const optionsFor = headed => \(\{\s*\.\.\.BROWSER/.test(collector) && /const launchOptions = optionsFor\(/.test(collector) &&
+     /launchForCollection\(withEdpuzzle, \{ \.\.\.optionsFor\(true\)/.test(collector), 'K the check\'s own options too, Edpuzzle\'s own window included');
 }
 
 // L. The settings panel shows a stand-in for a saved key, never the key

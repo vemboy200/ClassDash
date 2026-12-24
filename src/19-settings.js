@@ -101,6 +101,19 @@ const DEFAULTS = {
   emptyTimeoutMs: 8000,    // a class that never had any assignments
   passLimitMs: 300000,     // longer than this — treated as hung and aborted
 
+  // Checks that use less of the computer (75-light-checks.js, and collect()
+  // in 05-playwright-draft.js). All three keep a check as it always was
+  // until they're changed.
+  //   lightChecks       how many classes are read at once: 0 is all of them,
+  //                     1 or 2 is slower with far fewer tabs open
+  //   edpuzzleOwnWindow a full check reads everything else in a hidden
+  //                     browser first, closes it, and opens the window
+  //                     Edpuzzle needs for Edpuzzle alone
+  //   showCheckBrowser  the check's browser on the screen, to watch it work
+  lightChecks: 0,
+  edpuzzleOwnWindow: false,
+  showCheckBrowser: false,
+
   // Home API port.
   apiPort: 8734,
 
@@ -410,6 +423,7 @@ const TYPES = {
   staleMonths: 'staleMonths',
   announcementPhotos: 'announcementPhotos',
   passLimitMs: 'number', apiPort: 'number',
+  lightChecks: 'lightChecks', edpuzzleOwnWindow: 'boolean', showCheckBrowser: 'boolean',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
   freshCheckOnlyWhenCharging: 'boolean', quietHours: 'boolean', quietHoursStart: 'clock', quietHoursEnd: 'clock', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
   canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', canvasTokenRenew: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
@@ -624,6 +638,11 @@ function validate(key, raw) {
     const id = String(raw).trim();
     if (id !== 'none' && id !== 'q') return { ok: false, why: `no such grades provider: ${id}` };
     return { ok: true, value: id };
+  }
+  if (kind === 'lightChecks') {
+    const n = String(raw).trim();
+    if (!['0', '1', '2'].includes(n)) return { ok: false, why: 'needs to be 0 (every class at once), 1 or 2' };
+    return { ok: true, value: Number(n) };
   }
   if (kind === 'gradeAlerts') {
     const mode = String(raw).trim();
