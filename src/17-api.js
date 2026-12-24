@@ -1266,7 +1266,7 @@ function isPageRoute(urlPath) {
   return /^\/(dashboard|workspace|grades|settings(\/services)?(\/[a-z0-9-]+)?)$/.test(urlPath);
 }
 const PAGE_FILES = [
-  { pattern: /^\/live\/(page-version|check-run)\.js$/, type: 'text/javascript; charset=utf-8' },
+  { pattern: /^\/live\/(page-version|check-run|study-timer)\.js$/, type: 'text/javascript; charset=utf-8' },
   { pattern: /^\/chat-live\/answer\.js$/, type: 'text/javascript; charset=utf-8' },
   { pattern: /^\/announcement-photos\/[a-f0-9]+\.jpg$/, type: 'image/jpeg' },
   { pattern: /^\/announcement-photos\/[a-f0-9]+\.png$/, type: 'image/png' },

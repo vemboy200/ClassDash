@@ -26,6 +26,7 @@ Everything lives in the ClassDash folder you picked on first run, plus the macOS
 | Aequitas Q password | macOS: your login keychain (item "ClassDash Q grades"). Windows: `grades-secret.dat`, encrypted with Windows' own per-user encryption | Never written to settings, logs or the page. It goes to the keychain or Windows' encryption through standard input, so it never shows up in a process list. |
 | Canvas access token, AI API keys, the Home API access key, the app's own sign-in key | macOS: your login keychain (item "ClassDash secrets"). Windows: `secrets.dat`, encrypted with Windows' own per-user encryption | Not in `settings.json`, which only notes which ones are saved. A copy of the ClassDash folder doesn't include them in a readable form. |
 | Assignments, announcements, grades, grade history, classes | JSON files in the ClassDash folder | Only what ClassDash read from your accounts. |
+| Your focus timer: its lengths, and the total time focused on each assignment you picked | `workspace/timer.json` in the ClassDash folder | Only totals, with no record of which days or when. It isn't copied to your other computers. Deleting the file starts it over. |
 | Home API certificate | `api-cert.pem` (public); its private key in your login keychain (item "ClassDash secrets", account "api-tls-key") or, on Windows, `api-tls-key.dat`, encrypted like the others | The certificate is what other devices check this computer by, so it isn't secret. |
 
 ## Where ClassDash connects

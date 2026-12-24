@@ -46,6 +46,11 @@
  * never writes in work that's turned in, that it can be wrong, and what it
  * sees. "I understand" is kept in desk.json (aiOk), so it's shown once.
  *
+ * ── The timer ──
+ *
+ * In the top bar, not a pane, so it's there whatever the panes show
+ * (76-pomodoro.js has all of it).
+ *
  * ── Messages ──
  *
  * The desk is the frame in the main page's Workspace panel. A PDF pane's
@@ -157,6 +162,7 @@ function strings() {
     'wsAiTool_list_assignments', 'wsAiTool_get_assignment', 'wsAiTool_list_classes', 'wsAiTool_list_announcements',
     'wsAiTool_list_pdfs', 'wsAiTool_read_pdf_pages', 'wsAiTool_get_grades', 'wsAiTool_read_web_page', 'wsAiTool_look_at_web_page'];
   const out = { locale: t('locale'), guide: GUIDE_URL };
+  for (const k of require('./76-pomodoro.js').STRING_KEYS) out[k] = t(k);
   for (const k of [...keys, ...require('./51-model-picker.js').STRING_KEYS]) out[k] = t(k);
   return out;
 }
@@ -265,6 +271,7 @@ function pageHtml() {
   .ai-gate a { color: var(--accent); font-size: 13px; text-align: center; }
   [hidden] { display: none !important; }
 ${require('./51-model-picker.js').CSS}
+${require('./76-pomodoro.js').CSS}
 </style>
 </head>
 <body>
@@ -277,6 +284,7 @@ ${require('./51-model-picker.js').CSS}
 <div id="panes"></div>
 <script>
 ${require('./51-model-picker.js').SCRIPT}
+${require('./76-pomodoro.js').SCRIPT}
 ${PAGE_SCRIPT.replace('__STRINGS__', () => JSON.stringify(L).replace(/</g, '\\u003c')).replace('__WARNING__', () => WARNING_B64)}
 </script>
 </body>
@@ -706,7 +714,7 @@ function openKindMenu(id, button) {
   menu = { el: m, pane: id };
   syncWeb();
 }
-function closeMenu() { if (!menu) return; menu.el.remove(); menu = null; syncWeb(); }
+function closeMenu() { if (!menu) return; const was = menu; was.el.remove(); menu = null; if (was.closed) was.closed(); syncWeb(); }
 
 function setKind(id, kind) {
   const p = findPane(id);
@@ -758,6 +766,7 @@ function fromMain(m) {
   } else if (m.type === 'flush') flushAll();
   else if (m.type === 'live' && m.live) showLive(m.live);
   else if (m.type === 'web' && m.web) webEvent(m.web);
+  else if (m.type === 'timer') timerDo('state');
 }
 
 // Closing or quitting: every PDF pane saves, then the desk, then the main
@@ -1140,6 +1149,7 @@ async function start() {
   });
   document.addEventListener('pointerdown', e => { if (menu && !menu.el.contains(e.target)) closeMenu(); });
   wireDividers();
+  makeTimer();
   const [d, caps] = await Promise.all([bridge('workspaceDesk'), bridge('webCaps')]);
   canWeb = !!(caps && caps.ok && caps.web);
   desk = d && d.ok && d.desk ? d.desk : { layout: { pane: 'p1', kind: 'pdf' }, focus: 'p1', bookmarks: [] };

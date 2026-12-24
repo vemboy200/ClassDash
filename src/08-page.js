@@ -5128,6 +5128,20 @@ window.addEventListener('message', function (e) {
   else if (m.type === 'doc') workspaceDoc = /^[a-f0-9]{16}$/.test(m.doc || '') ? m.doc : '';
 });
 
+// The focus timer (76-pomodoro.js) was changed, here or in another window:
+// the desk looks again. Called whenever the app says something in live/
+// changed; the file holds a new number for each change to the timer.
+WORKSPACE_ACTIONS.push('studyTimer');
+var studyTimerSeen = null;
+function checkStudyTimer() {
+  if (document.getElementById('workspace-panel').hidden) return;
+  loadLiveFile('study-timer.js', function (ok) {
+    if (!ok || window.classdashStudyTimer === studyTimerSeen) return;
+    studyTimerSeen = window.classdashStudyTimer;
+    toWorkspace({ type: 'timer' });
+  });
+}
+
 // Reads chat-live/answer.js (41-grades-center.js liveWriter) every quarter
 // second for the workspace's question with this id, and posts each new
 // version to the frame. Answers a function that stops it.
@@ -9543,6 +9557,7 @@ window.classdashLiveChanged = function (state) {
   livePushed = true;
   clearTimeout(liveTimer);
   if (state) onLiveState(state.run, state.version);
+  checkStudyTimer();
 };
 
 // Called by the Mac app when its window becomes active again. It used to

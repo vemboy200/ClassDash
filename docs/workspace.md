@@ -35,6 +35,16 @@ A **Web** pane shows a site from your bookmarks (in the Mac and Windows apps, no
 - Closing the workspace closes its pages so nothing keeps running in the background; they open again on the same page next time.
 - The **AI** button in a web page's bar says what the AI may see of it (see below).
 
+## Focus timer
+
+**Timer** at the top of the workspace runs a stretch of focus (25 minutes), then a break (5), with a long break (15) after four. It stays in the top bar whatever the panes show.
+
+- **Start**, **Pause**, **Skip** (on to the next stretch) and **Restart** are in the panel it opens. The next stretch never starts by itself: a note at the top says the time is over, with a button to start the next one, and × puts the note away.
+- **Lengths and sound** changes the minutes, how many focuses come before a long break, and turns on a soft sound at the end (off to start with). A new length counts from the next stretch if one is already running.
+- **Working on** ties it to an assignment, if you want: the panel then shows how long you've focused on that one in total. Breaks and pauses don't count, and **Clear time** takes the total away. Without an assignment no time is kept.
+- It goes by the clock, so it stays right if you close the workspace, reload, or the computer sleeps (a focus the computer slept through counts in full, but never more than its length). Every window of this ClassDash shows the same timer.
+- The note and the sound are in the workspace: with the workspace closed the timer still runs, and the note is there when you open it again.
+
 ## The AI pane
 
 The first time, the **AI** pane shows a short warning about what the AI is for and what it won't do, with a link to [Using AI with ClassDash](ai-use.md); **I understand** puts it away for good.

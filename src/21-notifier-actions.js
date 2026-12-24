@@ -1321,6 +1321,9 @@ function act(action, arg) {
       }
       return { ok: require('./50-desk.js').writeDesk(raw).ok, action };
     }
+    // The workspace's focus timer (76-pomodoro.js).
+    case 'studyTimer':
+      return { ...require('./76-pomodoro.js').act(arg), action };
     // Whether the app draws web panes itself. The Mac and Windows apps
     // answer this one before it gets here; anywhere it does get here (a
     // page in a plain browser), nothing can.
