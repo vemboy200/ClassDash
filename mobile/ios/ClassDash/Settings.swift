@@ -20,6 +20,7 @@ struct SettingsView: View {
                 }
                 NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
                 NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
+                NavigationLink { AppleAppsPage().pixelBack() } label: { row("calendar", "Reminders and Calendar", AppleAppsPage.line) }
                 NavigationLink { GradesSettingsPage().pixelBack() } label: { row("grades", "Grades", "Graphs and letters") }
                 NavigationLink {
                     Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()

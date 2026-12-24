@@ -101,6 +101,8 @@ final class LiveDay {
         let plan = Self.plan(from: s)
         PlanStore.save(plan)
         Task { await update(plan) }
+        // Apple's Reminders and Calendar follow the same copy (AppleApps.swift).
+        AppleApps.shared.synced(s)
     }
 
     /// Today's and the next school day's classes with bell times, and up to
