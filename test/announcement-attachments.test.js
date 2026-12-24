@@ -91,6 +91,10 @@ const request = { get: async (url) => { asked.push(url); return { ok: () => true
   ok('class comments are left out of the text', withComment[0].text === 'Happy made-up day!\nEnjoy your weekend.', JSON.stringify(withComment[0].text));
   const { withoutComments } = require(path.join(proj, 'services/classroom/12-feed.js'));
   ok('...and taken out of a post saved with them', withoutComments('Quiz Friday\n2 class comments\nMade-up Student\nok\nAdd class comment…') === 'Quiz Friday');
+  const asks = 'Discussion today.\nAdd a comment with your answer to question 3.\nThe quiz is moved to Thursday.';
+  ok('...but a teacher asking for comments is part of the post', withoutComments(asks) === asks);
+  const asked1 = await collectFeed(fakePage(post('k2', asks + '\n1 class comment\nMade-up Student\nok'), request), { id: '1', name: 'Made-up Bio' });
+  ok('...when it\'s read, too', asked1[0].text === asks, JSON.stringify(asked1[0].text));
   ok('...text without any stays as it was', withoutComments('No comments here\nline two') === 'No comments here\nline two' && withoutComments(null) === null);
 
   asked.length = 0;

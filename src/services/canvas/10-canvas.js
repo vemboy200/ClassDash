@@ -74,7 +74,7 @@ function normalizeCanvasSite(raw) {
 }
 const SITE = normalizeCanvasSite(require('../../19-settings.js').read().canvas);
 const TOKEN = String(require('../../19-settings.js').read().canvasToken || '').trim();
-const { isClassStale } = require('../../22-class-activity.js');
+const { isClassStale, wakeIfActive } = require('../../22-class-activity.js');
 
 // The last successfully read list of active courses. Written here, not
 // just returned, so the settings page can list every known Canvas course
@@ -130,18 +130,50 @@ function fatal(message) {
   return e;
 }
 
+// Canvas sends at most 100 things at a time, with the address of the next page
+// in the Link header. Assignments come oldest due date first, so without the
+// next pages a long course lost its newest work. The cap only stops a loop.
+const MAX_PAGES = 20;
+
+/** The path of the next page from a Link header, or null. Only the path is
+ *  taken, so a request (and the token on it) never goes to another address. */
+function nextPage(link) {
+  for (const part of String(link || '').split(/,\s*(?=<)/)) {
+    const m = part.match(/^\s*<([^>]+)>\s*;.*\brel="?next"?/);
+    if (!m) continue;
+    try { const u = new URL(m[1], SITE); return u.pathname + u.search; } catch { return null; }
+  }
+  return null;
+}
+
+/** Everything a list has, however many pages it takes. `askOnce` answers
+ *  { data, link } for one path. */
+async function askAll(askOnce, apiPath) {
+  let { data, link } = await askOnce(apiPath);
+  if (!Array.isArray(data)) return data;
+  let next = nextPage(link);
+  for (let page = 1; next; page++) {
+    if (page >= MAX_PAGES) { console.warn(`  Canvas: stopped after ${MAX_PAGES} pages of ${apiPath.split('?')[0]}`); break; }
+    const more = await askOnce(next);
+    if (!Array.isArray(more.data)) break;
+    data = data.concat(more.data);
+    next = nextPage(more.link);
+  }
+  return data;
+}
+
 /**
  * A request to the API from inside the already-open Canvas page (the
  * browser way). Canvas guards against forgery by prepending `while(1);`
  * before the JSON — that junk has to be trimmed off, or parsing crashes.
  */
 async function askViaPage(page, apiPath) {
-  const text = await page.evaluate(async (u) => {
+  const { text, link } = await page.evaluate(async (u) => {
     const r = await fetch(u, { headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error(`Canvas responded ${r.status} to ${u}`);
-    return await r.text();
+    return { text: await r.text(), link: r.headers.get('link') };
   }, SITE + apiPath);
-  return JSON.parse(text.replace(/^while\(1\);?/, ''));
+  return { data: JSON.parse(text.replace(/^while\(1\);?/, '')), link };
 }
 
 /**
@@ -168,7 +200,7 @@ async function askWithToken(apiPath) {
                 'Canvas → Account → Settings and paste it into ClassDash settings');
   }
   if (!res.ok) throw new Error(`Canvas responded ${res.status} to ${apiPath}`);
-  return JSON.parse((await res.text()).replace(/^while\(1\);?/, ''));
+  return { data: JSON.parse((await res.text()).replace(/^while\(1\);?/, '')), link: res.headers.get('link') };
 }
 
 /**
@@ -318,7 +350,7 @@ async function collectCanvasOnce(page, way) {
     if (!/^https:\/\//i.test(SITE) && !local) {
       throw fatal('the Canvas address needs to be https:// — the access token is sent with every request');
     }
-    return await readCanvas(askWithToken);
+    return await readCanvas(apiPath => askAll(askWithToken, apiPath));
   }
   if (way !== 'browser') throw new Error(`unknown way of reading Canvas: ${way}`);
 
@@ -351,7 +383,7 @@ async function collectCanvasOnce(page, way) {
   if (!page.url().startsWith(SITE)) {
     throw new Error(`stuck on sign-in (${page.url()}) — Canvas may need signing into again`);
   }
-  return await readCanvas(apiPath => askViaPage(page, apiPath));
+  return await readCanvas(apiPath => askAll(p => askViaPage(page, p), apiPath));
 }
 
 /** A course's teachers as one line, "A, B" — or '' when Canvas didn't say. */
@@ -378,6 +410,21 @@ function lockOf(a) {
     lockAt: info.lock_at || a.lock_at || null,
     module: module ? String(module) : null,
   };
+}
+
+/**
+ * What a course has been up to, for wakeIfActive (22-class-activity.js): when
+ * each assignment was posted, unlocked, due, turned in or graded, the latest of
+ * those gone by. Work still to do with its due date ahead counts as now, however
+ * long ago the teacher made it.
+ */
+function publishedIn(assignments, now) {
+  return assignments.map(a => {
+    const s = a.submission || {};
+    const past = [a.created_at, a.unlock_at, a.due_at, s.submitted_at, s.graded_at].map(x => Date.parse(x)).filter(x => x <= now);
+    const toDo = !s.submitted_at && s.workflow_state !== 'graded' && Date.parse(a.due_at) > now;
+    return { id: `canvas-${a.id}`, at: toDo ? now : Math.max(0, ...past) };
+  });
 }
 
 /** Everything after signing in: the same for both ways, given a function
@@ -427,6 +474,31 @@ async function readCanvas(ask) {
   // "last activity" of its own to check the way Edpuzzle's updatedAt
   // does. See 22-class-activity.js for the full reasoning, shared with
   // Classroom's own resolveClasses().
+  // include[]=submission — to know whether it's already turned in.
+  // No reason to show turned-in work as due soon.
+  // include[]=score_statistics — the class's low, mean and high on each
+  // graded assignment, for the Grades center. Canvas only sends it to a
+  // student when the teacher hasn't turned it off and at least 5
+  // students are graded; otherwise the field just isn't there.
+  const askAssignments = course => ask(
+    `/api/v1/courses/${course.id}/assignments` +
+    '?include[]=submission&include[]=score_statistics&per_page=100&order_by=due_at');
+
+  // A skipped course is never read, so nothing could end its being skipped:
+  // its assignments alone are still looked at, and one with something new is
+  // read again in this same check. A look that fails leaves it skipped.
+  const lookedAt = new Map();
+  for (const course of availableNow.filter(c => isClassStale(c.name))) {
+    try {
+      const assignments = await askAssignments(course);
+      if (!wakeIfActive(course.name, publishedIn(assignments, now))) continue;
+      lookedAt.set(course.id, assignments);
+      console.log(`  Canvas: something new in a skipped course: ${course.name}`);
+    } catch (e) {
+      console.warn(`  Canvas: couldn't look at the skipped course ${course.name} (${e.message})`);
+    }
+  }
+
   const stale = availableNow.filter(c => isClassStale(c.name)).map(c => c.name);
   const active = availableNow.filter(c => !isClassStale(c.name));
   const lastYear = all.filter(c => c.workflow_state === 'available' && hasEnded(c))
@@ -453,15 +525,7 @@ async function readCanvas(ask) {
   const gradebook = {};
   const weights = {};
   for (const course of active) {
-    // include[]=submission — to know whether it's already turned in.
-    // No reason to show turned-in work as due soon.
-    // include[]=score_statistics — the class's low, mean and high on each
-    // graded assignment, for the Grades center. Canvas only sends it to a
-    // student when the teacher hasn't turned it off and at least 5
-    // students are graded; otherwise the field just isn't there.
-    const assignments = await ask(
-      `/api/v1/courses/${course.id}/assignments` +
-      '?include[]=submission&include[]=score_statistics&per_page=100&order_by=due_at');
+    const assignments = lookedAt.get(course.id) || await askAssignments(course);
     try { gradebook[course.name] = assignments.map(a => require('../q/40-grades.js').canvasAssignment(a)); } catch { /* the grades center just won't have this course's work */ }
     // The course's assignment groups (Tests, Homework…) with their weights
     // and drop rules, so ClassDash can estimate a grade the teacher hides.
@@ -589,4 +653,4 @@ async function readCanvas(ask) {
   return { items, courses, pending };
 }
 
-module.exports = { collectCanvas, collectCanvasPlanned, testSettings, lockOf, normalizeCanvasSite, SITE };
+module.exports = { nextPage, publishedIn, collectCanvas, collectCanvasPlanned, testSettings, lockOf, normalizeCanvasSite, SITE };

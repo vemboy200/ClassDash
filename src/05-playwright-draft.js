@@ -2146,6 +2146,8 @@ if (require.main !== module) return;
   const mark = x => (freshIds.has(x.id) ? ' ← new' : '');
   const dueLine = x => {
     if (x.note) return t(x.note);
+    // Locked Canvas work goes in "Ahead" with or without a due date.
+    if (!x.due_at) return 'no due date, locked';
     const days = daysUntil(now, x.due_at);
 
     // Classroom's date arrives as text ("Due Aug 25, 8:30 AM"), while
@@ -2301,14 +2303,11 @@ if (require.main !== module) return;
   // quiet. One annoying popup beats a week of silence with missed
   // deadlines. The log doesn't apply here: this isn't a summary, it's a
   // failure, and it needs repeating every time until it's fixed.
+  // The rest goes on as always: Canvas (on a token) and Q don't need Google,
+  // and returning here saved their new work as seen without ever saying so.
   if (COOKIES_EXPIRED) {
     // Said once, by the sign-in alerts above, not on every check.
     console.log('\nCOOKIES EXPIRED — need to sign in again');
-    rememberCollection(all);
-    fs.writeFileSync(STREAM_FILE, JSON.stringify(allAnnouncements, null, 2));
-    // Q is its own sign-in, unaffected by Google's having run out.
-    startBackgroundServices();
-    return;
   }
 
   // Its words are in 76-news-words.js, shared with a computer following this one.

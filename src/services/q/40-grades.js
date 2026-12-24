@@ -646,7 +646,7 @@ const round2 = n => Math.round(n * 100) / 100;
 function saveCanvasGrades(courses, gradebook = {}, now = new Date(), weights = {}) {
   if (gradebook instanceof Date) { now = gradebook; gradebook = {}; }
   const classes = courses.map(c => ({ class: c.name, ...(canvasGrade(c) || { grade: null, percent: null }),
-    ...(gradebook[c.name] ? { assignments: gradebook[c.name].slice(0, 200) } : {}),
+    ...(gradebook[c.name] ? { assignments: gradebook[c.name] } : {}),
     ...(weights[c.name] ? { weighting: weights[c.name] } : {}) }));
   fs.writeFileSync(CANVAS_FILE, JSON.stringify({ checkedAt: now.toISOString(), classes }, null, 2));
 }

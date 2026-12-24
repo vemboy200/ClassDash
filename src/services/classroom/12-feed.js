@@ -147,7 +147,7 @@ async function collectFeed(page, cls, U = 0) {
       // there (COMMENTS_START below, the same test for saved posts).
       const own = [];
       for (const s of body) {
-        if (/^\d+\s+class comments?$/i.test(s) || /^Add (a |class )?comment/i.test(s)) break;
+        if (/^\d+\s+class comments?$/i.test(s) || /^Add (a |class )?comment\s*(…|\.\.\.)?$/i.test(s)) break;
         own.push(s);
       }
       const text = own.filter(s => !attachmentLines.has(s));
@@ -192,9 +192,10 @@ function setFeedEmail(email) { FEED_AUTHOR_EMAIL = email; }
 /**
  * A saved post's text without the class comments a feed read before this
  * fix took in with it (see the cut in collectFeed). Text without any is
- * returned as it was.
+ * returned as it was. Only the comment box's exact words count: a teacher's
+ * "Add a comment with your topic" is part of the post.
  */
-const COMMENTS_START = /^(\d+\s+class comments?|Add (a |class )?comment.*)$/i;
+const COMMENTS_START = /^(\d+\s+class comments?|Add (a |class )?comment\s*(…|\.\.\.)?)$/i;
 function withoutComments(text) {
   if (typeof text !== 'string') return text;
   const lines = text.split('\n');
