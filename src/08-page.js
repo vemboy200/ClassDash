@@ -19,6 +19,7 @@ const { read: readSettings, appliedFetchSettings, pendingFetchKeys, secretSaved 
 const secrets = require('./16-secrets.js');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
+const trends = require('./77-trends.js');
 // The API's token/fingerprint aren't settings — nothing here writes
 // them, 23-api-security.js is the only writer — just values this page
 // reads at redraw time to show in the panel. See that file's own
@@ -1528,6 +1529,16 @@ function leadSvg() {
     [0, 0, 12, 2, '#5b5f66'], [1, 0, 10, 1, '#8a8f98'], [0, 0, 1, 2, '#3a3d42'],
   ])}</svg>`;
 }
+// The desk and its status line, on their own: the trend archive (77-trends.js)
+// plays them without the rest.
+function inventorDeskBody() {
+  return `          <div class="gc-desk" id="gc-desk">
+            <div class="gc-drag gc-cb" id="gc-cb" role="img" aria-label="${escapeHtml(t('gcInventLaptop'))}" data-start="16,30" style="left: 16px; top: 30px">${chromebookSvg()}</div>
+            <div class="gc-drag gc-lead" id="gc-lead" role="img" aria-label="${escapeHtml(t('gcInventLead'))}" data-start="320,120" style="left: 320px; top: 120px">${leadSvg()}</div>
+          </div>
+          <p class="hint gc-invent-status"><span class="gc-invent-smoking">${escapeHtml(t('gcInventSmoking'))}</span><span class="gc-invent-done">${escapeHtml(t('gcInventDone'))} <button type="button" class="mini-btn" onclick="inventorReset()">${escapeHtml(t('gcInventAgain'))}</button></span></p>
+`;
+}
 function inventorDesk(classes) {
   const fs = classes.map(gradeLetter).filter(L => L && L.text.trim().charAt(0).toUpperCase() === 'F');
   if (!fs.length) return '';
@@ -1538,12 +1549,7 @@ function inventorDesk(classes) {
             <p class="gc-invent-by">— ${escapeHtml(t('gcInventQuoteBy'))}</p>
             <p class="gc-invent-warn">${escapeHtml(t('gcInventNotAdvice'))} ${escapeHtml(t('gcInventWarn'))}</p>
           </div>
-          <div class="gc-desk" id="gc-desk">
-            <div class="gc-drag gc-cb" id="gc-cb" role="img" aria-label="${escapeHtml(t('gcInventLaptop'))}" data-start="16,30" style="left: 16px; top: 30px">${chromebookSvg()}</div>
-            <div class="gc-drag gc-lead" id="gc-lead" role="img" aria-label="${escapeHtml(t('gcInventLead'))}" data-start="320,120" style="left: 320px; top: 120px">${leadSvg()}</div>
-          </div>
-          <p class="hint gc-invent-status"><span class="gc-invent-smoking">${escapeHtml(t('gcInventSmoking'))}</span><span class="gc-invent-done">${escapeHtml(t('gcInventDone'))} <button type="button" class="mini-btn" onclick="inventorReset()">${escapeHtml(t('gcInventAgain'))}</button></span></p>
-        </section>
+${inventorDeskBody()}        </section>
 `;
 }
 
@@ -2193,7 +2199,7 @@ ${field('passLimitMs', t('settingsPassLimit'), String(s.passLimitMs), t('setting
           <button type="button" class="mini-btn" data-native-only onclick="clearBrowserPath()">${escapeHtml(t('settingsBrowserPathClear'))}</button>
         </span>
         <span class="field-hint">${escapeHtml(t('settingsBrowserPathHint'))}</span>
-      </div>` },
+      </div>${trends.trendArchive(s.trendsFound || [], inventorDeskBody(), escapeHtml)}` },
   ];
 
   const ORDER = ['services', 'sign-ins', 'ai', 'classes', 'schedule', 'calendar', 'grades', 'fetching', 'display', 'sync', 'api', 'advanced'];
@@ -4404,7 +4410,7 @@ ${cardHtml[id]}
   .gc-ai-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .gc-agree p { margin: 0 0 6px; }
   #gc-pick { margin-top: -4px; }
-${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
+${require('./51-model-picker.js').CSS}${trends.CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
   .grades-hidden .grade-mark > * { display: none; }
   .grades-hidden .grade-mark::after { content: '•••'; color: var(--dim); letter-spacing: 2px; }
   .schedule-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin: 0 0 10px; }
@@ -4860,6 +4866,7 @@ const WORDS = ${JSON.stringify({
   ggFailed: t('ggFailed'),
   ggDone: t('ggDone'),
   ...Object.fromEntries(require('./51-model-picker.js').STRING_KEYS.map(k => [k, t(k)])),
+  ...Object.fromEntries(trends.STRING_KEYS.map(k => [k, t(k)])),
   gcThought: t('aiPostThinking'),
   gcAskFailed: t('gcAskFailed'),
   gcWeightsBad: t('gcWeightsBad'),
@@ -6179,6 +6186,7 @@ function showSettingsSection(name) {
   }
   document.getElementById('settings-menu').hidden = true;
   window.scrollTo(0, 0);
+  closeTrendStage();
   if (name === 'ai') refreshAiStates();
   if (name === 'api') watchDevices();
   if (name === 'sync') watchSync();
@@ -6985,6 +6993,7 @@ ${require('./51-model-picker.js').SCRIPT}
 function toggleGradesCenter(open) {
   var panel = document.getElementById('grades-center');
   if (!panel) return;
+  if (open) closeTrendStage();
   panel.hidden = !open;
   syncPages();
   if (open) { drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
@@ -7013,7 +7022,7 @@ function gradesPicker() {
 var INVENT_MS = 30000, INVENT_PX = ${INVENTOR_PX};
 var inventTimers = [];
 function inventLater(fn, ms) { inventTimers.push(setTimeout(fn, ms)); }
-(function () {
+function inventorDrag() {
   var desk = document.getElementById('gc-desk');
   if (!desk) return;
   var box = document.getElementById('gc-invent');
@@ -7037,7 +7046,8 @@ function inventLater(fn, ms) { inventTimers.push(setTimeout(fn, ms)); }
     }
     item.addEventListener('pointermove', move); item.addEventListener('pointerup', up); item.addEventListener('pointercancel', up);
   });
-})();
+}
+inventorDrag();
 // The lead's tip (its left end) within 14px of the port.
 function leadAtPort() {
   var port = document.querySelector('#gc-cb .gc-cb-port'), lead = document.querySelector('#gc-lead svg');
@@ -7053,6 +7063,7 @@ function inventorInsert() {
   lead.style.left = (cb.offsetLeft + 28 * INVENT_PX) + 'px';
   lead.style.top = (cb.offsetTop + 15.5 * INVENT_PX) + 'px';
   box.classList.add('gc-smoking');
+  trendFound('inventors');
   var started = Date.now();
   (function puff() {
     if (!box.classList.contains('gc-smoking')) return;
@@ -7100,6 +7111,7 @@ function inventorReset() {
   box.classList.remove('gc-smoking', 'gc-hot', 'gc-done');
   desk.querySelectorAll('.gc-drag').forEach(function (x) { var at = x.dataset.start.split(','); x.style.left = at[0] + 'px'; x.style.top = at[1] + 'px'; });
 }
+${trends.SCRIPT}
 document.addEventListener('keydown', function (e) {
   var panel = document.getElementById('grades-center');
   if (e.key === 'Escape' && panel && !panel.hidden) toggleGradesCenter(false);

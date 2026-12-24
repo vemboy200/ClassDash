@@ -205,6 +205,7 @@ Almost everything below now has a control in the settings panel (Settings in the
 | `gradesAddress`, `gradesUsername` | Q's portal address (the whole thing, with its path; only the part before `/Home/` is kept) and username. |
 | `gradesHidden` | `true` masks the grades on the Grades list (Hide), names kept. |
 | `navCollapsed` | `true` folds the page's sidebar down to its icons (its ☰ button). |
+| `trendsFound` | the school-trend Easter eggs found so far, any of `apple` and `inventors` (`77-trends.js`), so the trend archive in Settings → System can play them again. Not shared with a follower. |
 | `gradesWeights` | `{"Q class name": {"Category": 40}}`: the category weights typed in (or saved by the AI) for Q classes, by Q's own class name even when the class is linked. |
 | `gradeAlerts` | `"all"` (default), `"drops"` or `"off"`: when a class's grade change gets a notification (`45-grade-history.js`). |
 | `gradeGraphBig` | `true` (default): the Grades center's graphs stay full size on a folded class; `false` shows a small one beside the grade until the class is opened. Not shared with a follower. |
@@ -481,7 +482,7 @@ All of these live under `src/`, except `16-summary.swift` (`mac/`) and the two e
 | `24-virtual-assignments.js` | reminders the user types in themselves — storage, done/hidden/delete, and bucketing by due date |
 | `25-check-status.js` | per-platform "did the last check work?" — ok/problem/unknown |
 | `26-update-check.js` | reads the update check the native wrapper already ran; writes dismissedVersion; downloads the release asset (`.dmg` on macOS, `.exe` on Windows — the destination filename is derived from the actual download URL's own extension) |
-| `28-live-state.js` | what lets an open page notice things without a refresh: writes `live/page-version` (bumped every time the page is rewritten) `live/check-run` (the running collection's done/total, with a heartbeat) and `live/ai-scan` (the announcements an AI scan is reading, the same way), which the hosting app pushes into the page — see [Live updates](#live-updates) |
+| `28-live-state.js` | what lets an open page notice things without a refresh: writes `live/page-version` (bumped every time the page is rewritten), `live/check-run` (the running collection's done/total, with a heartbeat) and `live/ai-scan` (the announcements an AI scan is reading, the same way), which the hosting app pushes into the page — see [Live updates](#live-updates) |
 | `build.sh` | builds the macOS app, registers its URL scheme, bakes in the project path, bundles the new-project template |
 | `electron/main.js` | the Windows app — same jobs as 16-summary.swift, see [The Windows wrapper](#the-windows-wrapper) above |
 | `electron/preload.js` | the bridge shim — makes `08-page.js` believe it's still talking to Swift's WKWebView |
