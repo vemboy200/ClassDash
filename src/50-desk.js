@@ -10,6 +10,7 @@
  *   web  a bookmarked site: Google Docs, Word, Desmos... There's no address
  *        bar: the bookmarks are the way in (a new one is typed in on the
  *        bookmarks screen), so ClassDash stays a desk, not a second browser
+ *   cards  flashcards (78-card-decks.js)
  * Panes split right or down and the dividers drag; the arrows in a pane's
  * head (only the ways there's a pane to go to) trade its
  * place with the pane next to it that way. The layout, each pane's
@@ -63,7 +64,7 @@ const { PROJECT_ROOT } = require('./00-project-root.js');
 
 const PAGE = path.join(PROJECT_ROOT, 'workspace.html');
 const MAX_PANES = 5;
-const KINDS = ['pdf', 'ai', 'web'];
+const KINDS = ['pdf', 'ai', 'web', 'cards'];
 const MAX_BOOKMARKS = 40;
 const GUIDE_URL = 'https://github.com/vemboy200/ClassDash/blob/main/docs/ai-use.md';
 
@@ -152,7 +153,7 @@ function writeDesk(raw) {
 
 function strings() {
   const { t } = require('./18-language.js');
-  const keys = ['wsTitle', 'wsClose', 'wsNoBridge',
+  const keys = [...require('./78-card-decks.js').STRING_KEYS, 'wsTitle', 'wsClose', 'wsNoBridge',
     'wsPaneKind', 'wsPanePdf', 'wsPaneWeb', 'wsSplitRight', 'wsSplitDown', 'wsMoveLeft', 'wsMoveRight', 'wsMoveUp', 'wsMoveDown', 'wsClosePane', 'wsMaxPanes', 'wsAiOnlyOne',
     'wsWebBack', 'wsWebForward', 'wsWebReload', 'wsWebBookmarks', 'wsWebNewMark', 'wsWebNewName', 'wsWebNewUrl', 'wsWebNewAdd', 'wsWebNewBad', 'wsWebAddPage', 'wsWebRemove', 'wsWebNoNative', 'wsWebNoBookmarks', 'wsWebDownloaded',
     'wsAi', 'wsAiTitle', 'wsAiHints', 'wsAiHintsTip', 'wsAiClear', 'wsAiAsk', 'wsAiPlaceholder', 'wsAiThinking', 'wsAiThought',
@@ -269,6 +270,7 @@ function pageHtml() {
   .ai-gate ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .ai-gate .ok { align-self: center; }
   .ai-gate a { color: var(--accent); font-size: 13px; text-align: center; }
+${require('./78-card-decks.js').CSS}
   [hidden] { display: none !important; }
 ${require('./51-model-picker.js').CSS}
 ${require('./76-pomodoro.js').CSS}
@@ -286,6 +288,7 @@ ${require('./76-pomodoro.js').CSS}
 ${require('./51-model-picker.js').SCRIPT}
 ${require('./76-pomodoro.js').SCRIPT}
 ${PAGE_SCRIPT.replace('__STRINGS__', () => JSON.stringify(L).replace(/</g, '\\u003c')).replace('__WARNING__', () => WARNING_B64)}
+${require('./78-card-decks.js').SCRIPT}
 </script>
 </body>
 </html>
@@ -311,7 +314,7 @@ const GAP = 6;
 const MIN_PANE = 150;
 const NARROW = 700;
 const $ = id => document.getElementById(id);
-const KIND_WORD = { pdf: L.wsPanePdf, ai: L.wsAi, web: L.wsPaneWeb };
+const KIND_WORD = { pdf: L.wsPanePdf, ai: L.wsAi, web: L.wsPaneWeb, cards: L.fcPane };
 
 // ── Talking to the main page ──
 const embedded = window.parent !== window;
@@ -567,6 +570,7 @@ function fill(p) {
   } else e.frame = null;
   if (p.kind === 'ai') makeAi(e.body);
   if (p.kind === 'web') makeWeb(p, e.body);
+  if (p.kind === 'cards') makeCards(e.body);
   setTitle(p.pane);
   headButtons();
 }
@@ -700,7 +704,7 @@ function openKindMenu(id, button) {
   const m = document.createElement('div');
   m.className = 'menu';
   const otherAi = panesOf(desk.layout).some(q => q.kind === 'ai' && q.pane !== id);
-  for (const kind of ['pdf', 'ai', 'web']) {
+  for (const kind of ['pdf', 'ai', 'web', 'cards']) {
     const b = document.createElement('button');
     b.textContent = KIND_WORD[kind];
     b.disabled = (kind === 'ai' && otherAi) || (kind === 'web' && !canWeb);
@@ -1002,8 +1006,9 @@ function makeAi(body) {
   $('ai-hints').onchange = () => { if (ai.doc !== null) bridge('workspaceChatHints', ai.doc + ':' + ($('ai-hints').checked ? '1' : '0')); };
 }
 
-// The warning before the AI can be used, until "I understand".
-function aiGate(body) {
+// The warning before the AI can be used, until "I understand" (then, if
+// given, goes on with what was asked for).
+function aiGate(body, then) {
   const gate = document.createElement('div');
   gate.className = 'ai-gate';
   const img = document.createElement('img');
@@ -1020,7 +1025,7 @@ function aiGate(body) {
   const ok = document.createElement('button');
   ok.className = 'ok';
   ok.textContent = L.wsAiGateOk;
-  ok.onclick = () => { desk.aiOk = new Date().toISOString(); gate.remove(); save(); if ($('ai-q')) $('ai-q').focus(); };
+  ok.onclick = () => { desk.aiOk = new Date().toISOString(); document.querySelectorAll('.ai-gate').forEach(g => g.remove()); save(); if (then) then(); else if ($('ai-q')) $('ai-q').focus(); };
   const more = document.createElement('a');
   more.href = L.guide;
   more.target = '_blank';

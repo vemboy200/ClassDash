@@ -116,7 +116,7 @@ const panesOf = (n, out = []) => { if (n.pane) out.push(n); else n.kids.forEach(
     d.querySelector('.pane[data-id="p3"] .kind').click();
     const menu = d.querySelector('.menu');
     const items = menu ? [...menu.querySelectorAll('button')] : [];
-    ok('the pane menu: PDF, AI (taken), Web (not here)', items.map(b => b.textContent + (b.disabled ? '-' : '+')).join() === 'PDF+,AI-,Web-' && /ClassDash app/.test(menu.textContent), items.map(b => b.textContent + b.disabled).join());
+    ok('the pane menu: PDF, AI (taken), Web (not here), Flashcards', items.map(b => b.textContent + (b.disabled ? '-' : '+')).join() === 'PDF+,AI-,Web-,Flashcards+' && /ClassDash app/.test(menu.textContent), items.map(b => b.textContent + b.disabled).join());
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     ok('Escape shuts the menu first, not the workspace', !d.querySelector('.menu') && !posted.some(m => m.type === 'close'));
     d.querySelector('.pane[data-id="p4"] .shut').click();

@@ -1308,6 +1308,11 @@ function act(action, arg) {
       const [doc, on] = String(arg).split(':');
       return { ...require('./49-ai-sidebar.js').setHints(doc, on === '1'), action };
     }
+    // The workspace's flashcards, and drafting some with the AI (78-card-decks.js).
+    case 'studyCards':
+      return { ...require('./78-card-decks.js').cardsAction(arg), action };
+    case 'studyDraft':
+      return require('./78-card-decks.js').draftAction(arg).then(result => ({ ...result, action }));
     // The workspace's desk (50-desk.js): its layout and bookmarks, the
     // saved one as base64url JSON, cleaned before it's written.
     case 'workspaceDesk':

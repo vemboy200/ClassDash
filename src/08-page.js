@@ -5029,6 +5029,8 @@ var WORKSPACE_ORIGIN = WORKSPACE_SERVED ? location.origin : 'classdash-ws://app'
 var WORKSPACE_BASE = WORKSPACE_SERVED ? '/ws' : WORKSPACE_ORIGIN;
 var WORKSPACE_ACTIONS = ['workspaceList', 'workspaceRemove', 'wsImport', 'wsSave', 'wsExport', 'workspaceAsk', 'workspaceChat', 'workspaceChatClear', 'workspaceChatHints',
   'workspaceDesk', 'workspaceDeskSave', 'webCaps', 'webPane', 'aiChoices', 'aiPick', 'webCapture'];
+// The workspace's flashcards (78-card-decks.js).
+WORKSPACE_ACTIONS.push('studyCards', 'studyDraft');
 var workspaceDoc = '';
 var workspaceClosing = null;
 if (hasNativeBridge()) document.getElementById('workspace-button').style.display = '';

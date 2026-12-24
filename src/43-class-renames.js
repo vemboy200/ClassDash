@@ -111,6 +111,7 @@ function followRenames(renames) {
   moved += editJson('new.json', d => renameIn(d.assignments, renames) + renameIn(d.announcements, renames));
   moved += editJson('school-schedule.json', d => renameIn(d.classes, shown));
   moved += require('./24-virtual-assignments.js').renameClasses(shown);
+  moved += require('./78-card-decks.js').renameClasses(shown);
   return { moved };
 }
 
