@@ -17,15 +17,18 @@
  * Known keys are never pruned, so a check that read nothing (Canvas down)
  * can't make every old grade "new" the next time. Nor are pending ones: work
  * that a check misses, or that's ungraded for a while, is still hidden when
- * its grade is back.
+ * its grade is back. Its class stays hidden too, for up to a week: when Q's
+ * progress report can't be read, only the last two weeks of work are listed, and
+ * the class's grade has the test's score in it. A week, since the teacher may
+ * have deleted it.
  *
  * ── What's hidden ──
  *
  * apply() runs inside gradesView (40-grades.js), so everything that shows
  * grades gets the hidden version: the page, the AI sidebar, the workspace
  * AI and MCP tools, and the API (the iPhone, Home Assistant). A guessed
- * assignment has no score, percent or teacher comment (the comment could
- * give it away); the class's statistics stay, as a hint, like the videos'
+ * assignment has no score, percent, teacher comment or extra columns, and
+ * isn't marked missing (any of them could give it away); the class's statistics stay, as a hint, like the videos'
  * grade card. Its class has no grade or estimate either, since a changed
  * class grade gives the score away; and any class shown under the same
  * name (a linked Q class) is hidden with it. Only the grade history reads
@@ -54,6 +57,8 @@ const { PROJECT_ROOT } = require('./00-project-root.js');
 
 const FILE = path.join(PROJECT_ROOT, 'grade-game.json');
 const MAX_KNOWN = 5000;
+// How long a class stays hidden for a test that isn't in its list anymore.
+const MISSING_DAYS = 7;
 const MAX_DONE = 200;
 const MAX_QUESTIONS = 60;
 const MAX_TYPED = 300;
@@ -103,6 +108,8 @@ function keysOf(c) {
   }
   return keys;
 }
+/** A class as pending entries keep it. */
+const classId = c => `${c.source}|${c.sourceClass || c.class}`;
 const graded = a => typeof a.percent === 'number' && isFinite(a.percent) && !a.excused;
 
 /** The words, from the setting: split on commas, lower case. None means
@@ -165,6 +172,14 @@ function sync(classes, s) {
     state.byName = true;
     changed = true;
   }
+  const listed = new Map();
+  for (const c of classes) for (const key of keysOf(c).values()) listed.set(key, c);
+  for (const [key, p] of Object.entries(state.pending)) {
+    const c = listed.get(key);
+    if (c && (p.missing || p.class !== classId(c))) { p.class = classId(c); delete p.missing; changed = true; }
+    // Not when its class wasn't read at all: then there's nothing to show.
+    else if (!c && !p.missing && classes.some(x => classId(x) === p.class)) { p.missing = now; changed = true; }
+  }
   for (const c of classes) {
     for (const [a, key] of keysOf(c)) {
       if (!graded(a)) continue;
@@ -172,7 +187,7 @@ function sync(classes, s) {
       known.add(key);
       state.known.push(key);
       changed = true;
-      if (!first && !state.done[key] && matches(a, words)) state.pending[key] = { at: now, questions: [] };
+      if (!first && !state.done[key] && matches(a, words)) state.pending[key] = { at: now, questions: [], class: classId(c) };
     }
   }
   if (changed) {
@@ -192,13 +207,15 @@ function apply(classes, s) {
   if (!state) return classes;
   const hiddenNames = new Set();
   for (const c of classes) for (const [a, key] of keysOf(c)) if (graded(a) && state.pending[key]) hiddenNames.add(c.class);
+  const missing = new Set(Object.values(state.pending).filter(p => p.missing && Date.now() - Date.parse(p.missing) < MISSING_DAYS * 864e5).map(p => p.class));
+  for (const c of classes) if (missing.has(classId(c))) hiddenNames.add(c.class);
   return classes.map(c => {
     const keys = keysOf(c);
     const assignments = (c.assignments || []).map(a => {
       if (!graded(a)) return a;
       const key = keys.get(a);
       const p = state.pending[key];
-      if (p) return { ...a, score: null, percent: null, points: null, scoreText: null, comment: null, guessing: { key, questions: p.questions || [] } };
+      if (p) return { ...a, score: null, percent: null, points: null, scoreText: null, comment: null, extra: null, missing: false, guessing: { key, questions: p.questions || [] } };
       const d = state.done[key];
       return d ? { ...a, guessed: { key, guess: d.guess, off: d.off, questions: d.questions, skipped: !!d.skipped } } : a;
     });
@@ -331,9 +348,14 @@ async function play(move, { s = require('./19-settings.js').read(), complete } =
     if (p.questions.length >= MAX_QUESTIONS) return { ok: false, why: 'many' };
     const r = await askMove(move, found, s, complete);
     if (!r.ok) return r;
-    p.questions.push(r.q);
-    save();
-    return { ok: true, answer: r.answer, questions: p.questions };
+    // Read again: an AI can take a while, and another grade may have been
+    // guessed (or this one) meanwhile.
+    const latest = read();
+    const its = latest && latest.pending[key];
+    if (!its) return { ok: false, why: 'gone' };
+    its.questions = [...(its.questions || []), r.q];
+    try { write(latest); } catch { /* the page still has it */ }
+    return { ok: true, answer: r.answer, questions: its.questions };
   }
 
   if (move.guess !== undefined || move.give) {

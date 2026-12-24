@@ -39,6 +39,28 @@ start(old, a);
 c = see(b, old, a);
 ok('...a second one posted later is hidden, and the first isn\'t', hidden(c).join() === 'Unit 5 Test 11', JSON.stringify(hidden(c)));
 
+// The progress report couldn't be read: the test isn't listed, but the class's grade has it in it.
+start(old);
+see(old, item('Unit 5 Test', 71));
+c = see(old);
+ok('the test missing from the list: its class is still hidden', c.guessing && c.percent === null, JSON.stringify(c));
+c = see(old, item('Unit 5 Test', 71));
+ok('...and the test is there to guess when it\'s back', hidden(c).join() === 'Unit 5 Test' && !Object.values(JSON.parse(fs.readFileSync(game.FILE)).pending)[0].missing);
+see(old);
+{
+  const f = JSON.parse(fs.readFileSync(game.FILE));
+  for (const p of Object.values(f.pending)) p.missing = new Date(Date.now() - 8 * 864e5).toISOString();
+  fs.writeFileSync(game.FILE, JSON.stringify(f));
+  c = see(old);
+  ok('...gone for over a week: the class shows again', !c.guessing && c.percent === 85);
+}
+start(old);
+c = see(old, item('Unit 5 Test', 0, { missing: true, extra: { 'Scored As': '0 F' } }));
+{
+  const a = c.assignments.find(x => x.guessing);
+  ok('a hidden test isn\'t marked missing, and its extra columns are hidden', a && a.missing === false && a.extra === null, JSON.stringify(a));
+}
+
 // Q's older work is numbered by where it is in the progress report, so new work shifts the numbers.
 const report = (...list) => list.map((a, i) => ({ ...a, id: `report-${i}` }));
 start(...report(old, item('Essay', 80)));
@@ -74,4 +96,16 @@ ok('...the same one with an id from Q\'s page', hidden(c).join() === 'Unit 5 Tes
   ok('...and leaves the other hidden', !!view().find(x => x.assigned === '2026-12-10').guessing && !view().find(x => x.assigned === '2026-12-11').guessing);
   const r2 = await game.play({ key: first, guess: 70 });
   ok('...to be guessed next', r2.ok && r2.percent === 71 && r2.off === 1, JSON.stringify(r2));
+
+  // One guessed while the AI is still thinking about another.
+  fs.writeFileSync('settings.json', JSON.stringify({ language: 'en', gradeGame: true, gradeGameAi: true, gradesProvider: 'q', gradesAddress: 'https://q.school.test', aiChatProvider: 'ollama', aiChatModel: 'made-up' }));
+  fs.rmSync(game.FILE, { force: true });
+  save(old); grades.gradesView();
+  save(old, item('Test A', 71), item('Test B', 60));
+  const of = t => view().find(x => x.title === t);
+  const keyA = of('Test A').guessing.key, keyB = of('Test B').guessing.key;
+  const settings = require(path.join(proj, '19-settings.js')).read();
+  const slow = await game.play({ key: keyA, ai: 'did I do well?' }, { s: settings, complete: async () => { await game.play({ key: keyB, guess: 58 }); return { ok: true, text: 'YES' }; } });
+  ok('a slow AI answer doesn\'t undo another guess', slow.ok && of('Test B').percent === 60 && !of('Test B').guessing, JSON.stringify([slow, of('Test B')]));
+  ok('...and is kept', of('Test A').guessing.questions.length === 1);
 })();

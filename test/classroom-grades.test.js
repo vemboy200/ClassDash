@@ -125,6 +125,12 @@ const WORK_PAGE = `<main>
   const s = JSON.parse(fs.readFileSync(path.join(proj, 'settings.json'), 'utf8'));
   s.classroomEnabled = false;
   fs.writeFileSync(path.join(proj, 'settings.json'), JSON.stringify(s));
+  // "Due Oct 3" is the year it was read in, whatever year it is now.
+  {
+    const list = () => cg.gradeClasses([{ id: 'c9', name: 'Made-up Art' }])[0].assignments[0].due;
+    cg.save(new Map([['c9', { name: 'Made-up Art', entries: [{ id: '1', title: 'Unit 1 Test', due: 'Due Oct 3', status: null, score: 71, possible: 100 }] }]]), new Date(2025, 11, 20));
+    ok('a due date without a year keeps the year it was read in', list() === '2025-10-03', list());
+  }
   // Nothing graded yet: not in the list.
   cg.save(new Map([['c2', { name: 'Made-up Spanish', entries: [{ id: '9', title: 'Made-up', due: null, status: 'Turned in', score: null, possible: null }] }]]));
   ok('a Classroom class with nothing graded isn\'t listed', !grades.gradesView().classes.some(c => c.class === 'Made-up Spanish'));

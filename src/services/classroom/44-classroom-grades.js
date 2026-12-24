@@ -141,7 +141,7 @@ function gradeClasses(known = readClassList()) {
       percent: points.percent,
       assignments: (s.assignments || []).map(a => ({
         title: a.title,
-        due: dueDate(a.due),
+        due: dueDate(a.due, new Date(s.checkedAt || Date.now())), // the year it was read in, not today's
         score: a.score,
         possible: a.possible,
         percent: typeof a.score === 'number' && a.possible ? Math.round(a.score / a.possible * 10000) / 100 : null,
