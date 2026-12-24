@@ -1365,8 +1365,7 @@ function gradeMark(c) {
 function gradeLetter(c) {
   if (c.grade) return { text: String(c.grade), guessed: false };
   if (typeof c.percent !== 'number') return null;
-  const p = c.percent;
-  return { text: p >= 90 ? 'A' : p >= 80 ? 'B' : p >= 70 ? 'C' : p >= 60 ? 'D' : 'F', guessed: true };
+  return { text: require('./71-final-grade.js').letterFor(c.percent), guessed: true };
 }
 
 /** How grades look (Settings → Grades), as classes and color variables on
@@ -1694,7 +1693,7 @@ ${x.assignments.length ? workTable(x.assignments) : ''}
     </div>
     <div class="gc-body">
       <div class="gc-classes">
-${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
+${require('./72-final-calculator.js').panel(classes, { hidden: !!s.gradesHidden, labels: SOURCE_LABEL, t, escapeHtml, jsonForScript })}${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
 ${inventorDesk(classes.filter(c => !c.superseded))}      </div>
       <aside class="gc-ai">
         <h2>${escapeHtml(t('gcAiTitle'))}</h2>
@@ -2825,13 +2824,13 @@ function toggleKnobCss(selector, [W, H]) {
 /** The stepped-corner rules — shared geometry once, then the sprite each
  *  kind of element uses, generated for both themes. */
 function pixelCornerCss() {
-  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .gc-ai, .gc-invent, .svc-card, .repair-box';
+  const TILES = '.post, .item, .filters, .settings-panel, .check-status-panel, .warn, .tip, .gc-class, .fc, .gc-ai, .gc-invent, .svc-card, .repair-box';
   const BUTTONS = '.reload, .check-status, .quiet, .filters button, .mini-btn, .dash-edit, .dash-hide, ' +
     '.show-hidden-btn, .reminder-toggle-btn, .reminder-add button';
   const each = (list, suffix) => list.split(', ').map(s => s + suffix).join(', ');
   const FIELDS = '.setting-row input[type="text"], .setting-row input[type="password"], ' +
     '.setting-row select, #schedule-settings select, #schedule-settings input, .reminder-add input[type="text"], ' +
-    '.reminder-add input[type="datetime-local"], .class-picker, .gc-weight-row input, #gc-question, .gc-history-frame';
+    '.reminder-add input[type="datetime-local"], .class-picker, .gc-weight-row input, .fc-field, #gc-question, .gc-history-frame';
   const PILLS = '.count, .plat, .removed-badge, .lock-badge, .class-next-badge, .check-row .count-badge, .gc-flag';
   const CHECK = 'input[type="checkbox"]:not(.toggle)';
   const SLIDER = '.field-with-value input[type="range"]';
@@ -4422,7 +4421,7 @@ ${cardHtml[id]}
   .gc-ai-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .gc-agree p { margin: 0 0 6px; }
   #gc-pick { margin-top: -4px; }
-${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
+${require('./72-final-calculator.js').CSS}${require('./51-model-picker.js').CSS}  @media (max-width: 760px) { .gc-body { grid-template-columns: minmax(0, 1fr); } .gc-ai { position: static; max-height: none; } }
   .grades-hidden .grade-mark > * { display: none; }
   .grades-hidden .grade-mark::after { content: '•••'; color: var(--dim); letter-spacing: 2px; }
   .schedule-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin: 0 0 10px; }
@@ -4869,6 +4868,7 @@ const WORDS = ${JSON.stringify({
   ggFailed: t('ggFailed'),
   ggDone: t('ggDone'),
   ...Object.fromEntries(require('./51-model-picker.js').STRING_KEYS.map(k => [k, t(k)])),
+  ...Object.fromEntries(require('./72-final-calculator.js').STRING_KEYS.map(k => [k, t(k)])),
   gcThought: t('aiPostThinking'),
   gcAskFailed: t('gcAskFailed'),
   gcWeightsBad: t('gcWeightsBad'),
@@ -6991,12 +6991,13 @@ function aiSaveFirst(id, show, then) {
 // ── The Grades center ──
 
 ${require('./51-model-picker.js').SCRIPT}
+${require('./72-final-calculator.js').SCRIPT}
 function toggleGradesCenter(open) {
   var panel = document.getElementById('grades-center');
   if (!panel) return;
   panel.hidden = !open;
   syncPages();
-  if (open) { drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
+  if (open) { finalCalcHidden(); drawGradesChat(); gradesPicker(); var q = document.getElementById('gc-question'); if (q && !q.disabled) q.focus(); }
 }
 // The chat's model picker (51-model-picker.js), made the first time the
 // center opens. A pick reloads the page, so whether the chat can ask (and
@@ -7448,6 +7449,7 @@ function toggleGradesHidden(button) {
   section.classList.toggle('grades-hidden', hide);
   button.setAttribute('aria-pressed', String(hide));
   button.textContent = hide ? WORDS.gradesShow : WORDS.gradesHide;
+  finalCalcHidden();
   dispatchAction('config', toBase64Url(JSON.stringify({ gradesHidden: hide })));
 }
 
