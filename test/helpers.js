@@ -31,6 +31,10 @@ const REPO = path.resolve(__dirname, '..');
 // keychain either: saved keys go to a plain file in the throwaway project.
 process.env.CLASSDASH_SECRETS_STORE = process.env.CLASSDASH_SECRETS_STORE || 'file';
 
+// Nor the ClassDash app installed here: without this, a test whose check has
+// news opens the real one to show it.
+process.env.CLASSDASH_NOTIFY_TO = process.env.CLASSDASH_NOTIFY_TO || os.devNull;
+
 // What the apps bundle as a project template (see build.sh and
 // electron/package.json): src/'s top-level scripts and settings.example.json,
 // and its services/ and icons/ folders. Nothing else in src/ is a project file.
