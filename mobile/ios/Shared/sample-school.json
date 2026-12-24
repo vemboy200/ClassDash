@@ -1,0 +1,131 @@
+{
+  "about": "One made-up school for the iPhone app's sample data (Shared/SampleSchool.swift) and the computer's demo project (test/demo-project.js). Nothing in it is real, and nothing real goes in it. Dates count from the day it's shown: days 2 is the day after tomorrow, daysAgo 3 is three days back. Leave days 7 out: whether that still counts as due soon depends on the time of day. test/sample-school.test.js checks that both sides show the same.",
+  "firstDay": "B",
+  "nextPeriod": 4,
+  "breaks": [{ "name": "Lunch", "kind": "lunch", "start": "10:27", "end": "10:52" }],
+  "noSchool": { "weekdaysAhead": 6, "label": "No school: teacher work day" },
+  "classes": [
+    {
+      "name": "Spanish II", "period": 1, "room": "108", "start": "07:45", "end": "08:35", "percent": 96.1, "letter": "A", "weights": { "Homework": 45, "Quizzes": 40, "Projects": 15 },
+      "history": [
+        { "daysAgo": 35, "percent": 91.6, "letter": "A-" },
+        { "daysAgo": 28, "percent": 93.1, "letter": "A" },
+        { "daysAgo": 14, "percent": 94.6, "letter": "A" },
+        { "daysAgo": 0, "percent": 96.1, "letter": "A" }
+      ],
+      "work": [
+        { "id": "g101", "title": "Vocabulario: la comida", "daysAgo": 2, "score": 19, "possible": 20, "category": "Homework" },
+        { "id": "g102", "title": "Quiz: el pretérito", "daysAgo": 6, "score": 47, "possible": 50, "category": "Quizzes", "stats": { "min": 22, "max": 50, "mean": 39.4, "lowerQ": 34, "median": 41, "upperQ": 45 } },
+        { "id": "g103", "title": "Presentación oral", "daysAgo": 12, "score": 25, "possible": 25, "category": "Projects" },
+        { "id": "g104", "title": "Cuaderno p. 42", "daysAgo": 15, "score": 10, "possible": 10, "category": "Homework" }
+      ]
+    },
+    {
+      "name": "Algebra II", "period": 2, "room": "220", "start": "08:41", "end": "09:31", "percent": 79.5, "letter": "C+", "weights": { "Homework": 35, "Quizzes": 20, "Tests": 45 },
+      "history": [
+        { "daysAgo": 35, "percent": 84, "letter": "B" },
+        { "daysAgo": 28, "percent": 82.5, "letter": "B-" },
+        { "daysAgo": 21, "percent": 81, "letter": "B-" },
+        { "daysAgo": 14, "percent": 79.5, "letter": "C+" },
+        { "daysAgo": 7, "percent": 81, "letter": "B-" },
+        { "daysAgo": 0, "percent": 79.5, "letter": "C+" }
+      ],
+      "work": [
+        { "id": "g201", "title": "Problem Set 4.2", "daysAgo": 1, "score": null, "possible": 20, "category": "Homework", "missing": true },
+        { "id": "g202", "title": "Quiz 4A", "daysAgo": 5, "score": 14, "possible": 20, "category": "Quizzes" },
+        { "id": "g203", "title": "Problem Set 4.1", "daysAgo": 8, "score": 17, "possible": 20, "category": "Homework" },
+        { "id": "g204", "title": "Unit 3 test", "daysAgo": 14, "score": 71, "possible": 100, "category": "Tests" },
+        { "id": "g205", "title": "Unit 2 test", "daysAgo": 31, "score": 88, "possible": 100, "category": "Tests" }
+      ]
+    },
+    {
+      "name": "US History", "period": 3, "room": "131", "start": "09:37", "end": "10:27", "percent": 88, "letter": "B+", "weights": { "Classwork": 30, "Quizzes": 25, "Writing": 10, "Projects": 35 },
+      "history": [
+        { "daysAgo": 35, "percent": 89.5, "letter": "B+" },
+        { "daysAgo": 28, "percent": 88, "letter": "B+" },
+        { "daysAgo": 14, "percent": 86.5, "letter": "B" },
+        { "daysAgo": 7, "percent": 88, "letter": "B+" }
+      ],
+      "work": [
+        { "id": "g301", "title": "Primary source analysis", "daysAgo": 2, "score": 17, "possible": 20, "category": "Classwork" },
+        { "id": "g302", "title": "Chapter 9 quiz", "daysAgo": 7, "score": 21, "possible": 25, "category": "Quizzes" },
+        { "id": "g303", "title": "Reconstruction DBQ", "daysAgo": 13, "score": 41, "possible": 50, "category": "Writing" },
+        { "id": "g304", "title": "Map project", "daysAgo": 20, "score": 47, "possible": 50, "category": "Projects" },
+        { "id": "g305", "title": "Chapter 8 reading quiz", "daysAgo": 24, "score": 9, "possible": 10, "category": "Quizzes" }
+      ]
+    },
+    {
+      "name": "Chemistry", "period": 4, "room": "214", "start": "10:52", "end": "11:40", "percent": 91.4, "letter": "A-", "weights": { "Tests": 45, "Labs": 20, "Homework": 35 },
+      "history": [
+        { "daysAgo": 35, "percent": 86.9, "letter": "B" },
+        { "daysAgo": 28, "percent": 88.4, "letter": "B+" },
+        { "daysAgo": 21, "percent": 91.4, "letter": "A-" },
+        { "daysAgo": 14, "percent": 89.9, "letter": "B+" },
+        { "daysAgo": 0, "percent": 91.4, "letter": "A-" }
+      ],
+      "work": [
+        { "id": "g401", "title": "Unit 4 test", "daysAgo": 1, "score": 84, "possible": 100, "category": "Tests", "toGuess": true, "comment": "Good work on the graphs. Review the rate law questions.", "stats": { "min": 48, "max": 99, "mean": 76.5 } },
+        { "id": "g402", "title": "Lab: Reaction rates", "daysAgo": 4, "score": 27, "possible": 30, "category": "Labs", "comment": "Show your units." },
+        { "id": "g403", "title": "Unit 3 test", "daysAgo": 8, "score": 88, "possible": 100, "category": "Tests" },
+        { "id": "g404", "title": "Stoichiometry practice", "daysAgo": 11, "score": 15, "possible": 15, "category": "Homework" },
+        { "id": "g405", "title": "Lab: Titration", "daysAgo": 18, "score": 26, "possible": 30, "category": "Labs" }
+      ]
+    },
+    {
+      "name": "English 11", "period": 5, "room": "305", "start": "11:46", "end": "12:34", "percent": 94.2, "letter": "A", "weights": { "Classwork": 15, "Writing": 35, "Homework": 15, "Participation": 35 },
+      "history": [
+        { "daysAgo": 35, "percent": 94.2, "letter": "A" },
+        { "daysAgo": 28, "percent": 92.7, "letter": "A-" },
+        { "daysAgo": 21, "percent": 94.2, "letter": "A" },
+        { "daysAgo": 7, "percent": 95.7, "letter": "A" },
+        { "daysAgo": 0, "percent": 94.2, "letter": "A" }
+      ],
+      "work": [
+        { "id": "g501", "title": "Reading journal: Of Mice and Men ch. 3", "daysAgo": 3, "score": 9, "possible": 10, "category": "Classwork" },
+        { "id": "g502", "title": "Essay draft", "daysAgo": 9, "score": 46, "possible": 50, "category": "Writing", "stats": { "min": 28, "max": 49, "mean": 40.2 } },
+        { "id": "g503", "title": "Vocabulary set 7", "daysAgo": 10, "score": 18, "possible": 20, "category": "Homework", "late": true },
+        { "id": "g504", "title": "Socratic seminar", "daysAgo": 16, "score": 20, "possible": 20, "category": "Participation" }
+      ]
+    },
+    {
+      "name": "PE", "period": 6, "room": "Gym", "start": "12:40", "end": "13:30", "percent": 100, "letter": "A+", "weights": { "Activity": 50, "Participation": 50 },
+      "history": [
+        { "daysAgo": 35, "percent": 100, "letter": "A+" }
+      ],
+      "work": [
+        { "id": "g601", "title": "Mile run", "daysAgo": 3, "score": 10, "possible": 10, "category": "Activity" },
+        { "id": "g602", "title": "Dress out: week 12", "daysAgo": 5, "score": 5, "possible": 5, "category": "Participation" }
+      ]
+    }
+  ],
+  "assignments": [
+    { "id": "canvas-101", "title": "Lab report: reaction rates", "class": "Chemistry", "platform": "Canvas", "due": { "days": 0, "time": "23:59" }, "instructions": "Write up this week's lab using the template in Files → Labs.\n\nInclude:\n• Your data table and the graph of rate against concentration\n• A conclusion of one paragraph\n• Two sources of error\n\nThe rubric is at https://example.com/rubric. Submit one PDF." },
+    { "id": "900000000102", "title": "Chapter 7 vocab quiz", "class": "Spanish II", "platform": "Google Classroom", "due": { "days": 0, "time": "23:59" }, "instructions": "20 questions on the chapter 7 vocabulary list. You have one try, and it closes tonight." },
+    { "id": "edpuzzle-demo103", "title": "Video: causes of WWI", "class": "US History", "platform": "Edpuzzle", "due": { "days": 0, "time": "23:59" }, "instructions": null },
+    { "id": "900000000104", "title": "Worksheet 4.3", "class": "Algebra II", "platform": "Google Classroom", "due": { "days": 1, "time": "23:59" }, "instructions": "Quadratic functions, problems 1–29 odd. Show all work.\nFor 21–29, also sketch the graph and label the vertex and axis of symmetry." },
+    { "id": "canvas-105", "title": "Read pages 112–130", "class": "English 11", "platform": "Canvas", "due": { "days": 1, "time": "23:59" }, "instructions": "Mark two quotes you'd like to talk about in class." },
+    { "id": "900000000106", "title": "Reading log", "class": "English 11", "platform": "Google Classroom", "due": null, "instructions": "Log what you read each night this unit. No due date: it's checked at the end of the unit." },
+    { "id": "canvas-107", "title": "Reaction Rates Worksheet", "class": "Chemistry", "platform": "Canvas", "due": { "days": 2, "time": "23:59" }, "instructions": "Complete the worksheet on reaction rates (in the workspace as \"Reaction Rates Worksheet\").\nAnswer questions 1–6 in full sentences, then label every part of the diagram on page 2.\nTurn in a PDF." },
+    { "id": "canvas-108", "title": "Essay plan: causes of World War I", "class": "US History", "platform": "Canvas", "due": { "days": 3, "time": "23:59" }, "instructions": "Plan a 5-paragraph essay on the main causes of WWI (militarism, alliances, imperialism, nationalism, and the assassination of Franz Ferdinand).\nA thesis statement plus 3 body points with 2 pieces of evidence each." },
+    { "id": "canvas-109", "title": "Reading journal: Of Mice and Men ch. 4", "class": "English 11", "platform": "Canvas", "due": { "days": 4, "time": "23:59" }, "instructions": "One page: a quote that stood out, why, and one question you still have." },
+    { "id": "900000000110", "title": "Fitness log", "class": "PE", "platform": "Google Classroom", "due": { "days": 5, "time": "23:59" }, "instructions": "Write down 3 workouts of at least 20 minutes: what you did, for how long, and how it felt." },
+    { "id": "900000000111", "title": "Presentación oral: mi ciudad", "class": "Spanish II", "platform": "Google Classroom", "due": { "days": 8, "time": "23:59" }, "instructions": "A 2-minute presentation about your town, in Spanish. Bring 3 photos or drawings." },
+    { "id": "canvas-112", "title": "Unit 4 test", "class": "Algebra II", "platform": "Canvas", "due": { "days": 9, "time": "23:59" }, "instructions": "Covers 4.1–4.5: graphing quadratics, vertex form, factoring, the quadratic formula, and the discriminant. Calculators allowed on part 2 only." },
+    { "id": "canvas-113", "title": "Equilibrium practice", "class": "Chemistry", "platform": "Canvas", "due": { "days": 12, "time": "23:59" }, "instructions": "Problems 1–15. Write the equilibrium expression before you put in any numbers." },
+    { "id": "canvas-114", "title": "Essay outline", "class": "English 11", "platform": "Canvas", "due": { "days": -2, "time": "23:59" }, "instructions": "Outline your argument essay: a thesis, three body paragraphs with one piece of evidence each, and a counterargument." },
+    { "id": "canvas-115", "title": "Lab safety quiz", "class": "Chemistry", "platform": "Canvas", "due": { "days": -9, "time": "23:59" }, "closed": { "days": -6, "time": "23:59" }, "instructions": "10 questions on the lab safety rules. This quiz has closed." },
+    { "id": "900000000116", "title": "Unidad 7: slides from class", "class": "Spanish II", "platform": "Google Classroom", "due": null, "type": "Material", "instructions": "For review." }
+  ],
+  "reminders": [
+    { "id": "demo-r1", "title": "Bring the permission slip", "class": "Chemistry", "due": { "days": 1, "time": "08:00" } },
+    { "id": "demo-r2", "title": "Ask about the essay rubric", "class": "English 11", "due": null },
+    { "id": "demo-r3", "title": "Bring new goggles", "class": "Chemistry", "due": { "days": 5, "time": "08:00" }, "fromAnnouncement": "post-demo-2" }
+  ],
+  "announcements": [
+    { "id": "post-demo-1", "class": "Spanish II", "author": "Made-up Teacher", "daysAgo": 0, "fresh": true, "text": "The chapter 7 vocab quiz is open until tonight. Study the list on page 214 first: you only get one try.", "attachments": [{ "kind": "pdf", "title": "Chapter 7 vocab list.pdf" }, { "kind": "slides", "title": "Unidad 7: repaso" }] },
+    { "id": "post-demo-2", "class": "Chemistry", "author": "Made-up Teacher", "daysAgo": 1, "text": "Reminder: goggles every lab day. If you lost yours, there are spares in the back, but you'll need to bring a new pair by next week.\n\nAlso, the lab report template is up in the Labs folder.", "attachments": [{ "kind": "doc", "title": "Lab report template" }, { "kind": "link", "title": "Lab safety rules" }], "scan": { "hoursAgo": 22, "steps": [{ "title": "Bring new goggles", "due": { "days": 5, "time": "08:00" }, "outcome": "kept" }] } },
+    { "id": "post-demo-3", "class": "Algebra II", "author": "Made-up Teacher", "daysAgo": 2, "text": "Review session for the Unit 4 test after school on Monday in room 220. Bring questions from 4.4 and 4.5, those were the toughest on the quiz." },
+    { "id": "post-demo-4", "class": "US History", "author": "Made-up Teacher", "daysAgo": 3, "text": "No class on Thursday: we're at the assembly in the gym. Sit with your class." },
+    { "id": "post-demo-5", "class": "English 11", "author": "Made-up Teacher", "daysAgo": 4, "text": "We'll discuss the end of chapter 3 in class, so no spoilers in the journals please." }
+  ]
+}

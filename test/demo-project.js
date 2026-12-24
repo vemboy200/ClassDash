@@ -5,7 +5,12 @@
 //
 // The folder is made (or emptied of a previous demo) and gets this repo's
 // scripts, a link to its node_modules, and made-up classes, assignments,
-// announcements, grades and a worksheet PDF in the workspace. "Let other AI
+// announcements, grades, a schedule and a worksheet PDF in the workspace.
+//
+// The school is mobile/ios/Shared/sample-school.json, the one the iPhone
+// app's sample data shows, so the two match in screenshots: change it there.
+// Only what the phone has no place for is in here (the worksheet's pages and
+// the video's transcript, both for assignments in that file). "Let other AI
 // apps use ClassDash" is on, grades too, so an MCP app pointed at the
 // folder's 48-mcp.js sees only this. Nothing here is a real person, class or
 // school; the Canvas address is a .test one, which can't exist.
@@ -32,162 +37,187 @@ for (const name of fs.readdirSync(path.join(REPO, 'src'))) {
 for (const folder of ['services', 'icons']) fs.cpSync(path.join(REPO, 'src', folder), path.join(dir, folder), { recursive: true });
 fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
 
+const SCHOOL = JSON.parse(fs.readFileSync(path.join(REPO, 'mobile', 'ios', 'Shared', 'sample-school.json'), 'utf8'));
 const day = 86400000, now = Date.now();
-const at = (days, hour = 23, minute = 59) => { const d = new Date(now + days * day); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+// By the calendar, not in steps of 24 hours, so a clock change in between
+// doesn't move a date; the phone counts the same way (SampleSchool.swift).
+const at = (days, hour = 23, minute = 59) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+const when = w => (w ? at(w.days, ...w.time.split(':').map(Number)) : null);
 const write = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data, null, 2));
 const SITE = 'https://canvas.demo.test';
 
 write('settings.json', {
   language: 'en', email: 'student@demo.test', canvas: SITE, canvasToken: 'demo', canvasApiEnabled: true, canvasSsoEnabled: false,
   classroomEnabled: true, edpuzzleEnabled: true, aiMcpExternal: true, aiMcpGrades: true,
+  // On in the phone's sample data too: one new test is hidden until it's guessed.
+  gradeGame: true,
 });
 
-let n = 100;
-const assignment = (cls, title, dueDays, description, extra = {}) => ({
-  platform: 'Canvas', class: cls, id: `canvas-${n}`, type: 'Assignment', title, link: `${SITE}/courses/1/assignments/${n++}`,
-  due_iso: dueDays === null ? null : at(dueDays), due: null, posted: at(-5, 9, 0), description, ...extra,
-});
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const classroomDue = days => {
-  if (days === null) return null;
-  const d = new Date(at(days));
+const classroomDue = iso => {
+  if (!iso) return null;
+  const d = new Date(iso);
   const h = d.getHours() % 12 || 12, ampm = d.getHours() < 12 ? 'AM' : 'PM';
   return `Due ${MONTHS[d.getMonth()]} ${d.getDate()}, ${h}:${String(d.getMinutes()).padStart(2, '0')} ${ampm}`;
 };
 // Classroom shows a post's date as "Nov 18".
-const shortDate = days => { const d = new Date(at(days)); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
-const classroom = (cls, title, dueDays, description, extra = {}) => ({
-  class: cls, id: String(900000000000 + n++), type: 'Assignment', title, link: `https://classroom.demo.test/c/${n}`,
-  due: classroomDue(dueDays), posted: at(-4, 8, 30), description, descriptionAt: at(-1), ...extra,
-});
-const edpuzzle = (cls, title, dueDays) => ({
-  platform: 'Edpuzzle', class: cls, id: `edpuzzle-demo${n++}`, type: 'Assignment', title,
-  link: `https://edpuzzle.demo.test/assignments/${n}/watch`, due_iso: at(dueDays), due: null, posted: at(-3, 7, 45),
-});
-write('last-collection.json', [
-  assignment('Biology', 'Cell Organelles Worksheet', 1, 'Complete the worksheet on organelles (in the workspace as "Cell Organelles Worksheet").\nLabel every part of the diagram on page 2, then answer questions 1-6 in full sentences.\nTurn in a PDF.'),
-  assignment('Biology', 'Lab report: Osmosis in potatoes', 6, 'Write up the osmosis lab.\nSections: Hypothesis, Materials, Procedure, Data (table of mass change for each salt concentration), Analysis, Conclusion.\n2-3 pages. Graph the percent change in mass against salt concentration.'),
-  assignment('Algebra II', 'Problem Set 4.3: Quadratic functions', 2, 'Page 214, problems 1-29 odd. Show all work.\nFor 21-29, also sketch the graph and label the vertex and axis of symmetry.'),
-  assignment('Algebra II', 'Unit 4 Test', 9, 'Covers 4.1-4.5: graphing quadratics, vertex form, factoring, the quadratic formula, and the discriminant. Calculators allowed on part 2 only.'),
-  assignment('World History', 'Essay outline: Causes of World War I', 3, 'Outline a 5-paragraph essay on the main causes of WWI (militarism, alliances, imperialism, nationalism, and the assassination of Franz Ferdinand).\nThesis statement plus 3 body points with 2 pieces of evidence each.'),
-  assignment('World History', 'Reading quiz: Chapter 12', -2, null),
-  assignment('English 10', 'Reading journal: Of Mice and Men ch. 3-4', 4, 'One page per chapter. For each: a quote that stood out, why, and one question you still have.'),
-  assignment('English 10', 'Vocabulary set 8', null, 'Learn the 20 words on the class page. Quiz next week.'),
-  assignment('Chemistry', 'Stoichiometry practice', 12, 'Worksheet problems 1-15. Use the molar masses on the back of the periodic table handout.'),
-  // Google Classroom: no platform field and a due date written the way
-  // Classroom shows it ("Due Nov 21, 11:59 PM"), like the real collector.
-  classroom('Spanish II', 'Vocabulario: la comida', 2, 'Study the food vocabulary list and complete the Quizlet set. Quiz on Friday.'),
-  classroom('Spanish II', 'Presentación oral: mi familia', 8, 'A 2-minute presentation about your family, in Spanish. Bring 3 photos or drawings.'),
-  classroom('Spanish II', 'Unit 5 slides', null, 'Slides from class, for review.', { type: 'Material' }),
-  classroom('Digital Art', 'Pixel portrait project', 5, 'Draw a self-portrait on a 32x32 pixel grid. Limit yourself to 8 colors. Export as PNG at 10x size.'),
-  classroom('Digital Art', 'Color theory reflection', -1, 'One paragraph: which color scheme did you use in your last project, and why?'),
-  // Edpuzzle videos.
-  edpuzzle('Biology', 'How cells divide: mitosis', 1),
-  edpuzzle('World History', 'The assassination that started World War I', 3),
-]);
+const shortDate = days => { const d = new Date(at(days, 12, 0)); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
 
-write('messages.json', [
-  { platform: 'Classroom', type: 'announcement', id: 'post-demo-m4', class: 'Spanish II', author: 'Demo Teacher', date: shortDate(0), sortTime: now - 0.3 * day, title: '¡Hola! Quiz moved', text: '¡Hola! The vocabulary quiz is moving to Monday. The review slides are attached, and the practice set is linked below.', link: 'https://classroom.demo.test/c/spanish', attachments: [
-    { kind: 'slides', title: 'Unidad 5: la comida (review)', link: 'https://docs.demo.test/presentation/demo-slides' },
-    { kind: 'link', title: 'Practice set: la comida', link: 'https://practice.demo.test/la-comida' },
-  ] },
-  { platform: 'Classroom', type: 'announcement', id: 'post-demo-m5', class: 'Digital Art', author: 'Demo Teacher', date: shortDate(-2), sortTime: now - 1.5 * day, title: 'Gallery walk next week', text: 'Gallery walk next Wednesday! Finish your pixel portraits by Tuesday so I can print them. The rubric is attached.', link: 'https://classroom.demo.test/c/art', attachments: [
-    { kind: 'pdf', title: 'Pixel portrait rubric.pdf', link: 'https://drive.demo.test/file/d/demo-rubric/view' },
-  ] },
-  { platform: 'Classroom', type: 'announcement', id: 'post-demo-m1', class: 'Biology', author: 'Demo Teacher', date: shortDate(-1), sortTime: now - day, title: 'Lab moved to Thursday', text: 'Heads up: the osmosis lab is moving to Thursday because of the assembly. Bring your lab notebook. The report due date moves back a day too.', link: 'https://classroom.demo.test/c/biology', attachments: [] },
-  { platform: 'Classroom', type: 'announcement', id: 'post-demo-m2', class: 'Algebra II', author: 'Demo Teacher', date: shortDate(-2), sortTime: now - 2 * day, title: 'Test review session', text: 'Review session for the Unit 4 test after school on Monday in room 214. Bring questions from 4.4 and 4.5, those were the toughest on the quiz.', link: 'https://classroom.demo.test/c/algebra', attachments: [] },
-  { platform: 'Classroom', type: 'announcement', id: 'post-demo-m3', class: 'English 10', author: 'Demo Teacher', date: shortDate(-3), sortTime: now - 3 * day, title: 'Reading schedule', text: 'Finish chapter 4 by Friday. We will discuss the ending of chapter 3 in class, so no spoilers in the journals please.', link: 'https://classroom.demo.test/c/english', attachments: [] },
-]);
+// Each platform's items as its reader saves them.
+const PLATFORMS = {
+  Canvas: a => ({
+    platform: 'Canvas', class: a.class, id: a.id, type: 'Assignment', title: a.title,
+    link: `${SITE}/courses/1/assignments/${a.id.replace('canvas-', '')}`,
+    due_iso: when(a.due), due: null, posted: at(-5, 9, 0), description: a.instructions,
+    ...(a.closed ? { lock: { lockAt: when(a.closed) } } : {}),
+  }),
+  // No platform field and a due date written the way Classroom shows it
+  // ("Due Nov 21, 11:59 PM"), like the real collector.
+  'Google Classroom': a => ({
+    class: a.class, id: a.id, type: a.type || 'Assignment', title: a.title, link: `https://classroom.demo.test/c/${a.id}`,
+    due: classroomDue(when(a.due)), posted: at(-4, 8, 30), description: a.instructions, descriptionAt: at(-1),
+  }),
+  Edpuzzle: a => ({
+    platform: 'Edpuzzle', class: a.class, id: a.id, type: 'Assignment', title: a.title,
+    link: `https://edpuzzle.demo.test/assignments/${a.id}/watch`, due_iso: when(a.due), due: null, posted: at(-3, 7, 45),
+  }),
+};
+write('last-collection.json', SCHOOL.assignments.map(a => PLATFORMS[a.platform](a)));
 
-// Due dates spread over the past month (4, 12, 20, 28 days ago, in turn).
-let k = 0;
-const gradedDaysAgo = () => 4 + (k++ % 4) * 8;
-const graded = (title, score, possible, extra = {}) => { const d = gradedDaysAgo(); return { id: `g${n++}`, title, due: at(-d), assigned: at(-d - 7), possible, score, scoreText: null, percent: Math.round(score / possible * 1000) / 10, comment: null, missing: false, late: false, excused: false, link: `${SITE}/grades`, group: 1, omitted: false, ...extra }; };
-const gradeClass = (cls, grade, percent, assignments) => ({ class: cls, grade, percent, assignments, weighting: null });
-write('canvas-grades.json', {
+const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ATTACHED = { slides: 'https://docs.demo.test/presentation/', doc: 'https://docs.demo.test/document/', pdf: 'https://drive.demo.test/file/', link: 'https://links.demo.test/' };
+write('messages.json', SCHOOL.announcements.map(p => ({
+  platform: 'Classroom', type: 'announcement', id: p.id, class: p.class, author: p.author, date: shortDate(-p.daysAgo),
+  sortTime: now - (p.daysAgo + 0.1) * day, title: p.text.split('\n')[0].slice(0, 80), text: p.text, link: `https://classroom.demo.test/p/${p.id}`,
+  attachments: (p.attachments || []).map(a => ({ kind: a.kind, title: a.title, link: ATTACHED[a.kind] + slug(a.title) })),
+})));
+// What the AI scan did with them. All of them known, so an AI switched on in
+// the demo doesn't start by scanning old posts.
+write('ai-scan.json', {
+  known: SCHOOL.announcements.map(p => p.id),
+  scanned: Object.fromEntries(SCHOOL.announcements.filter(p => p.scan).map(p => [p.id, {
+    at: new Date(now - p.scan.hoursAgo * 3600000).toISOString(), kept: p.scan.steps.filter(s => s.outcome === 'kept').length,
+    steps: p.scan.steps.map(s => ({ title: s.title, due: when(s.due), outcome: s.outcome })),
+  }])),
+});
+// Marked new since the last check, like a real collection would.
+write('new.json', { assignments: [], announcements: SCHOOL.announcements.filter(p => p.fresh).map(p => p.id) });
+
+// Grades, all from Canvas: the only one with class statistics. The weights
+// add up to about each class's own percent, so the Grades center's estimate
+// agrees with it.
+const graded = w => ({
+  id: w.id, title: w.title, due: at(-w.daysAgo), assigned: at(-w.daysAgo - 7), possible: w.possible, score: w.score, scoreText: null,
+  percent: w.score === null ? null : Math.round(w.score / w.possible * 1000) / 10, comment: w.comment || null,
+  missing: !!w.missing, late: !!w.late, excused: false, link: `${SITE}/grades`, group: w.category, omitted: false, ...(w.stats ? { stats: w.stats } : {}),
+});
+const writeGrades = work => write('canvas-grades.json', {
   checkedAt: new Date(now - 3600000).toISOString(),
-  classes: [
-    gradeClass('Biology', 'B+', 88.4, [graded('Cell membrane quiz', 17, 20, { stats: { min: 9, max: 20, mean: 15.4 } }), graded('Microscope lab', 45, 50), graded('Unit 2 test', 81, 100, { comment: 'Review the parts of the cell membrane.', stats: { min: 42, max: 98, mean: 76.3, lowerQ: 68, median: 78, upperQ: 87 } })]),
-    gradeClass('Algebra II', 'B-', 81.2, [graded('Problem Set 4.1', 18, 25, { late: true }), graded('Quiz 4.1-4.2', 15, 20), graded('Unit 3 test', 84, 100)]),
-    gradeClass('World History', 'A-', 91.0, [graded('Chapter 11 reading quiz', 9, 10), graded('Map project', 47, 50)]),
-    gradeClass('English 10', 'A', 94.6, [graded('Reading journal ch. 1-2', 20, 20), graded('Vocabulary quiz 7', 18, 20)]),
-    gradeClass('Chemistry', 'C+', 78.3, [graded('Moles worksheet', 12, 20, { comment: 'Show your units.' }), graded('Lab safety quiz', 10, 10)]),
-  ],
+  classes: SCHOOL.classes.map(c => ({
+    class: c.name, grade: c.letter, percent: c.percent, assignments: c.work.filter(work).map(graded),
+    weighting: { weighted: true, groups: Object.entries(c.weights).map(([name, weight]) => ({ id: name, name, weight, dropLowest: 0, dropHighest: 0, neverDrop: [] })) },
+  })),
 });
+// Guess my grade hides only grades that come in once it's on: read them
+// without the new test first, then with it, through the app's own code.
+const { gradesView } = require(path.join(dir, 'services', 'q', '40-grades.js'));
+writeGrades(w => !w.toGuess);
+gradesView();
+writeGrades(() => true);
+gradesView();
 
 // Grade history, so the Grades center draws its graphs: each class's grade
-// as it changed over the past couple of months, ending at the grade above.
-// Only changes are kept (see 45-grade-history.js), so the points are uneven.
-const letter = p => p >= 93 ? 'A' : p >= 90 ? 'A-' : p >= 87 ? 'B+' : p >= 83 ? 'B' : p >= 80 ? 'B-' : p >= 77 ? 'C+' : p >= 73 ? 'C' : p >= 70 ? 'C-' : 'D';
-const history = (cls, points, last) => ({ class: cls, source: 'canvas', points: [
-  ...points.map(([daysAgo, percent]) => ({ at: at(-daysAgo, 16, 0), percent, grade: letter(percent) })),
-  { at: new Date(now - 3600000).toISOString(), percent: last[1], grade: last[0] }] });
-write('grade-history.json', { series: {
-  'canvas:Biology': history('Biology', [[58, 92], [51, 90.5], [44, 91.2], [37, 87.6], [30, 86.1], [23, 88.9], [12, 87.2]], ['B+', 88.4]),
-  'canvas:Algebra II': history('Algebra II', [[58, 76], [49, 78.4], [41, 74.9], [33, 77.5], [26, 79.8], [17, 82.6], [8, 80.3]], ['B-', 81.2]),
-  'canvas:World History': history('World History', [[56, 95], [47, 93.8], [38, 89.5], [29, 90.7], [19, 92.4], [10, 90.2]], ['A-', 91.0]),
-  'canvas:English 10': history('English 10', [[57, 90], [45, 92.3], [34, 93.1], [22, 95.8], [11, 94.1]], ['A', 94.6]),
-  'canvas:Chemistry': history('Chemistry', [[59, 85], [50, 82.7], [43, 80.1], [35, 76.4], [27, 74.8], [18, 77.9], [9, 76.5]], ['C+', 78.3]),
-} });
+// as it changed, ending at the grade above. Only changes are kept (see
+// 45-grade-history.js).
+write('grade-history.json', { series: Object.fromEntries(SCHOOL.classes.map(c => [`canvas:${c.name}`, {
+  class: c.name, source: 'canvas',
+  points: c.history.map(p => ({ at: new Date(now - p.daysAgo * day - 3600000).toISOString(), percent: p.percent, grade: p.letter })),
+}])) });
 
-// A few things marked new since the last check, like a real collection would.
-write('new.json', { assignments: [], announcements: ['post-demo-m4'] });
+// The school calendar and the class schedule with its bell times, saved
+// through the app's own code. The day off is a mark on a made-up calendar
+// PDF, always the same number of weekdays away.
+const saved = (what, r) => { if (!r.ok) throw new Error(`the demo's ${what} wasn't saved: ${r.why}`); };
+const calendar = require(path.join(dir, '33-school-calendar.js'));
+const off = new Date(at(0, 12, 0));
+for (let left = SCHOOL.noSchool.weekdaysAhead; left > 0;) { off.setDate(off.getDate() + 1); if (off.getDay() % 6) left--; }
+calendar.importRead({ selected: [1], pages: [{
+  page: 1, name: 'Made-up school year', months: [...new Set([calendar.dayKey(new Date(now)), calendar.dayKey(off)].map(d => d.slice(0, 7)))],
+  marks: { [calendar.dayKey(off)]: ['circle'] }, legend: [{ mark: 'circle', text: SCHOOL.noSchool.label }], warnings: [],
+}] }, 'Made-up school calendar.pdf');
+const schedule = require(path.join(dir, '35-school-schedule.js'));
+const today = new Date(now);
+const extras = SCHOOL.breaks.map((b, i) => ({ id: `x${i + 1}`, kind: b.kind, name: b.name }));
+saved('schedule', schedule.saveSchedule({
+  type: 'ab', ab: { anchor: calendar.dayKey(calendar.isSchoolDay(today) ? today : calendar.nextSchoolDay(today)), anchorDay: SCHOOL.firstDay },
+  classes: SCHOOL.classes.map(c => ({ class: c.name, period: c.period, days: 'all' })), extras,
+  bells: Object.fromEntries([...SCHOOL.classes.map(c => [c.period, c]), ...SCHOOL.breaks.map((b, i) => [extras[i].id, b])]
+    .map(([row, b]) => [row, { regular: { start: b.start, end: b.end } }])),
+}));
 
-// Reminders typed in by hand, through the app's own code so they're stored
-// exactly like real ones.
+// Reminders typed in by hand (and one the AI scan made), through the app's
+// own code so they're stored exactly like real ones.
 const reminders = require(path.join(dir, '24-virtual-assignments.js'));
-reminders.create({ title: 'Bring the signed field trip form', class: 'Biology', due: at(2, 8, 0) });
-reminders.create({ title: 'Ask about the extra credit lab', class: 'Chemistry' });
+for (const r of SCHOOL.reminders) {
+  saved(`reminder "${r.title}"`, reminders.create({ title: r.title, class: r.class, due: when(r.due),
+    ...(r.fromAnnouncement ? { from: { announcement: r.fromAnnouncement, link: `https://classroom.demo.test/p/${r.fromAnnouncement}` } } : {}) }));
+}
 
 // An Edpuzzle transcript page (the dashboard's Transcripts card isn't wired
-// up yet, so this is the page on its own): transcripts/mitosis.html.
+// up yet, so this is the page on its own): transcripts/causes-of-wwi.html.
+const VIDEO = SCHOOL.assignments.find(a => a.platform === 'Edpuzzle');
 const vtt = ['WEBVTT', '',
-  ['00:00:00.000', '00:00:06.000', 'Every second, millions of cells in your body are dividing.'],
-  ['00:00:06.000', '00:00:13.500', "Today we're looking at mitosis: how one cell becomes two identical cells."],
-  ['00:00:13.500', '00:00:21.000', 'It starts with prophase. The DNA, which is normally loose, coils up into chromosomes you can see under a microscope.'],
-  ['00:00:21.000', '00:00:30.000', 'In metaphase, the chromosomes line up in the middle of the cell, along what we call the metaphase plate.'],
-  ['00:00:30.000', '00:00:38.500', 'Anaphase is when the copies are pulled apart, toward opposite ends of the cell.'],
-  ['00:00:38.500', '00:00:47.000', 'Finally, telophase: two new nuclei form, and the cell pinches in two. That last split is called cytokinesis.'],
-  ['00:00:47.000', '00:00:53.000', 'An easy way to remember the order: PMAT. Prophase, metaphase, anaphase, telophase.'],
+  ['00:00:00.000', '00:00:06.000', 'In the summer of 1914, one assassination pulled most of Europe into a war.'],
+  ['00:00:06.000', '00:00:13.500', "Today we're looking at why: the long-term causes of World War I."],
+  ['00:00:13.500', '00:00:21.000', 'First, militarism. The great powers had spent years building up their armies and navies.'],
+  ['00:00:21.000', '00:00:30.000', 'Second, alliances. Countries had promised to defend each other, so a fight between two could become a fight between many.'],
+  ['00:00:30.000', '00:00:38.500', 'Third, imperialism: the competition for colonies, and the resources that came with them.'],
+  ['00:00:38.500', '00:00:47.000', 'And fourth, nationalism. In the Balkans, many people wanted to be free of Austria-Hungary.'],
+  ['00:00:47.000', '00:00:53.000', 'An easy way to remember them: MAIN. Militarism, alliances, imperialism, nationalism.'],
 ].map(x => Array.isArray(x) ? `${x[0]} --> ${x[1]}\n${x[2]}\n` : x).join('\n');
 fs.mkdirSync(path.join(dir, 'transcripts'), { recursive: true });
 require(path.join(dir, 'services', 'edpuzzle', '14-transcript-page.js')).writeTranscript({
-  title: 'How cells divide: mitosis', className: 'Biology', platform: 'Edpuzzle',
-  link: 'https://edpuzzle.demo.test/assignments/demo/watch', source: 'machine', duration: '0:53',
+  title: VIDEO.title, className: VIDEO.class, platform: 'Edpuzzle',
+  link: `https://edpuzzle.demo.test/assignments/${VIDEO.id}/watch`, source: 'machine', duration: '0:53',
   text: vtt.split('\n').filter(l => l && !l.includes('-->') && l !== 'WEBVTT').join(' '),
   timed: vtt, questions: [22, 48],
-}, path.join(dir, 'transcripts', 'mitosis.html'));
+}, path.join(dir, 'transcripts', 'causes-of-wwi.html'));
 
+// The assignment "Reaction Rates Worksheet" says it's in the workspace.
+const WORKSHEET = 'Reaction Rates Worksheet';
 (async () => {
   const { PDFDocument, StandardFonts } = require(path.join(dir, 'pdf-lib.min.js'));
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const page1 = pdf.addPage([612, 792]);
   const lines = [
-    [bold, 18, 'Cell Organelles Worksheet'], [font, 11, 'Name: ____________________   Period: ____'], [font, 11, ''],
+    [bold, 18, WORKSHEET], [font, 11, 'Name: ____________________   Period: ____'], [font, 11, ''],
     [bold, 12, 'Answer each question in a full sentence.'], [font, 11, ''],
-    [font, 12, '1. Which organelle makes most of the cell\'s energy (ATP)?'], [font, 11, ''], [font, 11, ''],
-    [font, 12, '2. What does the cell membrane control?'], [font, 11, ''], [font, 11, ''],
-    [font, 12, '3. Where are proteins made?'], [font, 11, ''], [font, 11, ''],
-    [font, 12, '4. Name two organelles found in plant cells but not animal cells.'], [font, 11, ''], [font, 11, ''],
-    [font, 12, '5. What is the job of the nucleus?'], [font, 11, ''], [font, 11, ''],
-    [font, 12, '6. How is the Golgi apparatus like a post office?'],
+    [font, 12, '1. What does the rate of a reaction measure?'], [font, 11, ''], [font, 11, ''],
+    [font, 12, '2. Why does a higher temperature speed up most reactions?'], [font, 11, ''], [font, 11, ''],
+    [font, 12, '3. What has to happen for a collision to lead to a reaction?'], [font, 11, ''], [font, 11, ''],
+    [font, 12, '4. Name two other ways to speed up a reaction.'], [font, 11, ''], [font, 11, ''],
+    [font, 12, '5. What is activation energy?'], [font, 11, ''], [font, 11, ''],
+    [font, 12, '6. How is a catalyst like a tunnel through a mountain?'],
   ];
   let y = 740;
   for (const [f, size, text] of lines) { if (text) page1.drawText(text, { x: 54, y, font: f, size }); y -= size + 10; }
   const page2 = pdf.addPage([612, 792]);
-  page2.drawText('Diagram: label the animal cell', { x: 54, y: 740, font: bold, size: 16 });
-  page2.drawEllipse({ x: 306, y: 420, xScale: 200, yScale: 150, borderWidth: 2 });
-  page2.drawEllipse({ x: 300, y: 430, xScale: 50, yScale: 40, borderWidth: 1.5 });
-  page2.drawText('Word bank: nucleus, mitochondria, ribosome, cell membrane, Golgi apparatus, endoplasmic reticulum', { x: 54, y: 200, font, size: 10 });
-  const pdfFile = path.join(dir, 'Cell Organelles Worksheet.pdf');
+  page2.drawText('Diagram: label the energy diagram', { x: 54, y: 740, font: bold, size: 16 });
+  const line = (x1, y1, x2, y2) => page2.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 2 });
+  line(110, 290, 110, 600); line(110, 290, 500, 290);
+  line(110, 400, 190, 400); line(190, 400, 290, 560); line(290, 560, 390, 340); line(390, 340, 490, 340);
+  page2.drawText('Energy', { x: 60, y: 440, font, size: 10 });
+  page2.drawText('Progress of the reaction', { x: 240, y: 270, font, size: 10 });
+  page2.drawText('Word bank: reactants, products, activation energy, transition state, energy released', { x: 54, y: 200, font, size: 10 });
+  const pdfFile = path.join(dir, `${WORKSHEET}.pdf`);
   fs.writeFileSync(pdfFile, await pdf.save());
   const W = require(path.join(dir, '46-workspace.js'));
   const doc = W.importPdf(pdfFile);
   fs.unlinkSync(pdfFile);
   fs.writeFileSync(path.join(W.DIR, doc.id, 'ink.json'), JSON.stringify({ version: 1, pageCount: 2, pages: { 1: [
-    { id: 'd1', type: 'text', color: '#1d4ed8', size: 14, x: 70, y: 175, text: 'The mitochondria makes most of the ATP.' },
-    { id: 'd2', type: 'text', color: '#1d4ed8', size: 14, x: 70, y: 245, text: 'What goes in and out of the cell?' },
+    { id: 'd1', type: 'text', color: '#1d4ed8', size: 14, x: 70, y: 175, text: 'How fast the reactants turn into products.' },
+    { id: 'd2', type: 'text', color: '#1d4ed8', size: 14, x: 70, y: 245, text: 'The particles move faster and hit harder.' },
     { id: 'd3', type: 'hl', color: '#facc15', width: 16, points: [[54, 302], [380, 302]] },
   ] } }));
 
@@ -195,5 +225,5 @@ require(path.join(dir, 'services', 'edpuzzle', '14-transcript-page.js')).writeTr
   if (run.status !== 0) console.error('(the page wasn\'t drawn: ' + (run.stderr || run.stdout).trim().split('\n').pop() + ')');
   const { launch } = require(path.join(dir, '48-mcp.js'));
   const l = launch();
-  console.log(`Demo project in ${dir}\nA transcript page: ${path.join(dir, 'transcripts', 'mitosis.html')}\nIts MCP server: ${[l.command, ...l.args].map(a => /\s/.test(a) ? JSON.stringify(a) : a).join(' ')}`);
+  console.log(`Demo project in ${dir}\nA transcript page: ${path.join(dir, 'transcripts', 'causes-of-wwi.html')}\nIts MCP server: ${[l.command, ...l.args].map(a => /\s/.test(a) ? JSON.stringify(a) : a).join(' ')}`);
 })();

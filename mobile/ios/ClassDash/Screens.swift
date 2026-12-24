@@ -373,26 +373,28 @@ struct TodayView: View {
     }
 
     @ViewBuilder private var demo: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("NEXT CLASS · IN 12 MIN").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.dim)
-            HStack {
-                Text("Chemistry").font(.system(size: 22, weight: .bold))
-                Spacer()
-                Text("P4").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.onnew)
-                    .padding(.horizontal, 8).padding(.vertical, 2)
-                    .pixelFrame(Corner.pill, fill: Theme.new)
+        if let c = Demo.nextClass {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("NEXT CLASS · IN 12 MIN").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.dim)
+                HStack {
+                    Text(c.name).font(.system(size: 22, weight: .bold))
+                    Spacer()
+                    Text("P\(c.period)").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.onnew)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .pixelFrame(Corner.pill, fill: Theme.new)
+                }
+                Text("Room \(c.room) · \(c.start)–\(c.end)").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                PixelProgress(value: 0.7).padding(.top, 6)
             }
-            Text("Room 214 · 10:52–11:40").font(.system(size: 13)).foregroundStyle(Theme.dim)
-            PixelProgress(value: 0.7).padding(.top, 6)
+            .pixelCard(edge: Theme.new)
+            .padding(.top, 4)
         }
-        .pixelCard(edge: Theme.new)
-        .padding(.top, 4)
         SectionTitle(text: "Due soon", count: store.dueSoon.count)
         ForEach(store.dueSoon) { assignmentRow($0) }
         missingSection
         remindersSection
-        SectionTitle(text: "Tomorrow")
-        ForEach(Demo.tomorrow) { assignmentRow($0) }
+        SectionTitle(text: "Coming up", count: Demo.ahead.count)
+        ForEach(Demo.ahead) { assignmentRow($0) }
         notUrgentSection
     }
 }
@@ -419,7 +421,7 @@ struct GradesView: View {
                 }
             }
             .navigationTitle("Grades")
-            .subtitle(store.isDemo ? "Semester 1 · from Q" : "")
+            .subtitle(store.isDemo ? "Semester 1 · from Canvas" : "")
         }
     }
 }
@@ -428,22 +430,23 @@ struct GradesView: View {
 
 struct ScheduleView: View {
     @Environment(Store.self) private var store
-    @State private var day = Demo.today
 
     var body: some View {
         NavigationStack {
             Page {
                 SyncLine()
-                if store.isDemo { demo } else if let s = store.snapshot { live(s) }
+                // The sample goes through the same drawing as a real schedule, so
+                // it can't show more than the tab does.
+                if store.isDemo { days(Demo.schedule, Demo.calendar) } else if let s = store.snapshot { days(s.schedule, s.calendar) }
             }
             .navigationTitle("Schedule")
         }
     }
 
-    @ViewBuilder private func live(_ s: Snapshot) -> some View {
-        if let today = s.schedule.today { dayCard("Today", today) }
-        if let next = s.schedule.nextSchoolDay, next.date != s.schedule.today?.date { dayCard("Next school day", next) }
-        let spans = s.calendar.upcoming ?? []
+    @ViewBuilder private func days(_ schedule: APISchedule, _ calendar: APICalendar) -> some View {
+        if let today = schedule.today { dayCard("Today", today) }
+        if let next = schedule.nextSchoolDay, next.date != schedule.today?.date { dayCard("Next school day", next) }
+        let spans = calendar.upcoming ?? []
         if !spans.isEmpty {
             SectionTitle(text: "Coming up")
             ForEach(spans.indices, id: \.self) { i in
@@ -472,53 +475,6 @@ struct ScheduleView: View {
             }
         } else {
             EmptyCard(text: "No class schedule saved. Set one in ClassDash → Settings → Schedule.")
-        }
-    }
-
-    @ViewBuilder private var demo: some View {
-        HStack(spacing: 6) {
-            ForEach(Demo.week.indices, id: \.self) { i in
-                let (letter, date, ab) = Demo.week[i]
-                let lit = i == day
-                Button { day = i } label: {
-                    VStack(spacing: 0) {
-                        Text(letter).font(.system(size: 11))
-                        Text(date).font(.system(size: 16, weight: .bold))
-                        Text(ab).font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(lit ? Theme.onnew : Theme.text)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .pixelFrame(Corner.medium, fill: lit ? Theme.new : Theme.card)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.vertical, 4)
-
-        if day == 4 {
-            EmptyCard(text: "No school · Thanksgiving break")
-        } else {
-            ForEach(Demo.periods) { p in
-                let showPast = day == Demo.today
-                HStack(spacing: 12) {
-                    Text(p.number.isEmpty ? "·" : p.number)
-                        .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                        .frame(width: 22)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name).font(.system(size: 15, weight: .semibold))
-                        Text(p.room.isEmpty ? "\(p.start)–\(p.end)" : "\(p.start)–\(p.end) · Room \(p.room)")
-                            .font(.system(size: 12)).foregroundStyle(Theme.dim)
-                    }
-                    Spacer()
-                    if p.due > 0 {
-                        Rectangle().fill(Theme.hot).frame(width: 8, height: 8)
-                        Text("\(p.due) due").font(.system(size: 12)).foregroundStyle(Theme.dim)
-                    }
-                }
-                .pixelCard(edge: showPast && p.next ? Theme.new : Theme.ink)
-                .opacity(showPast && p.done ? 0.5 : 1)
-            }
         }
     }
 }
