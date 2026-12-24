@@ -49,6 +49,14 @@ ClassDash checks on its own schedule (Settings → Checking): **quick checks** (
 
 Either way, opening the app and clicking the reload button (or holding it down for a full check) works fine on its own in the meantime.
 
+### Checks that use less of the computer
+
+Three more switches in Settings → Checking, all off unless you change them:
+
+- **Light checks** reads one or two classes at a time instead of all of them at once. Fewer browser tabs are open, so a check needs less memory but takes longer. Meant for a weak laptop or a NAS.
+- **Browser window only for Edpuzzle**: a full check normally reads everything in the window Edpuzzle needs. With this on, everything else is read in a hidden browser first, and then a window opens for Edpuzzle alone. If that window can't open, only Edpuzzle isn't updated.
+- **Show the browser during checks** puts the browser on your screen for every check, quick ones too, to see what a check does or what's going wrong. Closing it cuts the check short. It needs a screen, so leave it off on a NAS.
+
 ## Doing it by hand
 
 Prefer Terminal, want to modify the code, or you're on Linux where the app-based setup above isn't available at all? The manual path still works exactly like it always has:

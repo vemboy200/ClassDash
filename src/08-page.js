@@ -2161,6 +2161,23 @@ ${field('freshCheckAsleepMinutes', t('settingsFreshCheckAsleep'), String(s.fresh
         <span class="field-name">${escapeHtml(t('settingsFreshCheckCharging'))}</span>
         <input type="checkbox" class="toggle" data-bool-key="freshCheckOnlyWhenCharging"${s.freshCheckOnlyWhenCharging ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsFreshCheckChargingHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsLightChecks'))}</span>
+        <select data-key="lightChecks">
+${[0, 2, 1].map(n => `          <option value="${n}"${(Number(s.lightChecks) || 0) === n ? ' selected' : ''}>${escapeHtml(t('settingsLightChecks_' + n))}</option>`).join('\n')}
+        </select>
+        <span class="field-hint">${escapeHtml(t('settingsLightChecksHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsEdpuzzleOwnWindow'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="edpuzzleOwnWindow"${s.edpuzzleOwnWindow ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsEdpuzzleOwnWindowHint'))}</span>
+      </label>
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsShowCheckBrowser'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="showCheckBrowser"${s.showCheckBrowser ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsShowCheckBrowserHint'))}</span>
       </label>` },
     // The update's page (updatePage), opened from the Updates card at the
     // top, not a row of the menu.

@@ -6,6 +6,9 @@
  *   bridge.openPage         async () => a tab of ClassDash's signed-in browser (in read)
  *   bridge.browserFailed    the error the browser failed to start with, or null:
  *                           then every class fails with it, and keeps what it had
+ *   bridge.turn             optional: turn(fn) runs fn when a tab may be opened
+ *                           (light checks, 75-light-checks.js); without it
+ *                           everything is read at once
  *   bridge.log              a line for the check's log (in read)
  *   bridge.previous         last check's items, for the turned-in checks and
  *                           the instructions kept between checks
@@ -60,6 +63,7 @@ async function read(bridge) {
   const grades = require('./44-classroom-grades.js');
   const { isClassStale, wakeIfActive } = require('../../22-class-activity.js');
   const log = bridge.log || (() => {});
+  const turn = bridge.turn || (fn => fn());
   const previous = bridge.previous || [];
   const nonEmpty = bridge.nonEmptyClasses || new Set();
   // How long to wait for assignments to show up on a class page.
@@ -100,8 +104,9 @@ async function read(bridge) {
   let viaCalls = new Map();
   let postsViaCalls = new Map();
   let classes = cr.classesFromMemory().filter(c => !cr.EXCLUSIONS.includes(c.name) && !isClassStale(c.name));
-  if (!bridge.browserFailed) try {
-    const probe = await bridge.openPage();
+  let probe = null;
+  if (!bridge.browserFailed) await turn(async () => { try {
+    probe = await bridge.openPage();
     await probe.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
     multiplier = await cr.measureNetwork(probe);
     classes = await cr.resolveClasses(probe);
@@ -142,7 +147,9 @@ async function read(bridge) {
   } catch (e) {
     console.warn(`couldn't open a tab to measure (${e.message}) — using the class list from memory and timeouts with margin`);
     multiplier = 4;
-  }
+    // It would stay open, on top of the classes' own, for the whole check.
+    if (probe) { try { await probe.close(); } catch { /* already closed */ } }
+  } });
   if (bridge.started) bridge.started(classes.map(c => ({ id: c.id, name: c.name })));
 
   // Teachers and grades are read along the way for a few classes a check,
@@ -154,7 +161,8 @@ async function read(bridge) {
 
   // Every class is read AT THE SAME TIME, each in its own tab when it needs
   // one: the total time is the slowest class's, not the sum. The user's idea.
-  const parts = await Promise.all(classes.map(async (cls) => {
+  // (With light checks on, `turn` lets one or two through at a time.)
+  const parts = await Promise.all(classes.map(cls => turn(async () => {
     log(`Reading: ${cls.name}`);
     // A class that's never had an assignment gets less time. If its first
     // one doesn't render in time, it shows up on the next check: the cost
@@ -210,7 +218,7 @@ async function read(bridge) {
     }
     if (bridge.done) bridge.done(part);
     return part;
-  }));
+  })));
 
   try {
     cr.saveClassroomTeachers(teachersFound);

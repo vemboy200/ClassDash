@@ -24,6 +24,12 @@ Each service's own docs page has a **Code** section with its files and how it's 
 
 Everything that needs a browser runs through one shared Playwright browser instance per pass — not one per source — so Edpuzzle's headless restriction ends up governing the whole pass: the moment it's included, the entire browser goes visible, whether or not Classroom or Canvas individually need that. Positioned off-screen (`--window-position=-3000,-3000`) so it doesn't actually get in the way; confirmed compatible with both Edpuzzle and Classroom.
 
+Two settings change that, both off by default. **`edpuzzleOwnWindow`** splits a full check: everything else is read in a hidden browser, which is closed, and then the same profile is opened in a window for Edpuzzle (and any custom service with the `visible` browser class). There's one profile, and two browsers must never have it open at once, so the second only starts once `waitUntilClosed()` (`20-browser.js`) sees the first has really exited. If the window can't open, or Edpuzzle takes over 2 minutes, only Edpuzzle fails and keeps its old data. **`showCheckBrowser`** opens the check's one browser in a window on the screen, so there's nothing to split.
+
+**`lightChecks`** limits how many readers may have tabs open at once (`75-light-checks.js`). A turn is taken by a whole reader (the class list, one class, Canvas, Edpuzzle, a custom service that uses the browser), not by a tab: counting tabs could lock up, with every reader holding one and waiting for another. `collect()` hands Classroom's `read()` a `bridge.turn` for its classes. A custom service that opens several tabs at once still gets all of them in its one turn.
+
+With `lightChecks` or `edpuzzleOwnWindow` on, a check can rightly take longer than `passLimitMs`, so the watchdog's time starts over whenever a class or service finishes. A check where nothing finishes for that long is still cut off.
+
 ---
 
 ## Building from source
@@ -192,7 +198,10 @@ Almost everything below now has a control in the settings panel (Settings in the
 | `apiPort` | port for the API, default `8734`. **CLI/config-file only, deliberately not in the settings panel** — a user-changeable port would mean any client integration (e.g. a Home Assistant component) has to discover or be told about a moving target instead of a fixed default |
 | `classTimeoutMs` | how long to wait for a class page, ms — panel's System section |
 | `emptyTimeoutMs` | shorter wait for classes that never had assignments, ms — System |
-| `passLimitMs` | a pass longer than this is treated as hung and killed, ms — System |
+| `passLimitMs` | a pass longer than this is treated as hung and killed, ms — System. With `lightChecks` or `edpuzzleOwnWindow` on, it's how long a pass may go without a class or service finishing |
+| `lightChecks` | `0` (default) reads every class at once; `1` or `2` reads that many at a time, for a weak laptop or a NAS: fewer tabs open at once, so less memory, and a slower check — Checking |
+| `edpuzzleOwnWindow` | `false` (default) — `true` has a full check read everything else in a hidden browser first, close it, and open a window for Edpuzzle alone. Without it, the whole check runs in the off-screen window — Checking |
+| `showCheckBrowser` | `false` (default) — `true` shows the browser on the screen for the whole of every check, quick ones too, for watching and debugging. Needs a screen, so not for a NAS. Q's own browser stays hidden — Checking |
 | `aiProvider` | `none` (default), or `apple`, `ollama`, `lmstudio`, `foundry` (on this computer) or `codex`, `claudecode`, `openai`, `anthropic`, `gemini` (cloud). See "AI providers" below |
 | `aiModel` | the model; empty is the provider's default: for the OpenAI, Anthropic and Gemini APIs the newest GPT Luna (or GPT mini where no Luna is listed), Haiku or Gemini Flash in its own model list (`37-ai.js` `newest()`, kept a day in `ai-defaults.json`; `gpt-5-mini`, `claude-haiku-5-5` and `gemini-2.5-flash` only when the list can't be read), `haiku` for Claude Code, Codex's own, or for Ollama and LM Studio the first one downloaded, for Foundry Local the first one loaded). No spaces or quotes |
 | `aiLocalUrl` | Ollama's or LM Studio's address (Foundry Local's isn't saved: it's asked each time); empty is `http://localhost:11434/v1` or `http://localhost:1234/v1`. Only this computer, a private home-network address or a `.local` name is accepted |
@@ -471,6 +480,7 @@ All of these live under `src/`, except `16-summary.swift` (`mac/`) and the two e
 | `18-language.js` | Russian and English wording |
 | `19-settings.js` | settings: read, write, validate |
 | `20-browser.js` | downloads and installs the project's own isolated Brave — **macOS only**; the Windows wrapper has its own, separate Brave-install logic in `electron/main.js`, since Windows has no equivalent of an isolated app-bundle copy |
+| `75-light-checks.js` | light checks: whatever opens tabs takes turns, one or two at a time |
 | `21-notifier-actions.js` | the actual logic behind every `napominalka://` action — run by 16-summary.swift directly on macOS, by `electron/main.js` (as a real spawned subprocess, see its own section above) on Windows, not a separate app on either platform |
 | `22-class-activity.js` | "has this class gone quiet?" — shared by Classroom's and Canvas's own staleness checks |
 | `23-api-security.js` | the API's certificate/token generation, auth check, and running-process tracking — shared by 17-api.js and 21-notifier-actions.js; certificate generation uses the `selfsigned` package (pinned to 4.x), not `openssl` — Windows doesn't ship it the way macOS does |

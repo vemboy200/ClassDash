@@ -38,7 +38,7 @@ There are no local classes: every school service is on the internet, not on your
 Some services can only be read through ClassDash's own browser, signed in as you. These match the browser badges on the cards in Settings → **Services**:
 
 - **Background browser**: a *headless* browser: it runs in the background with no window, so nothing shows on screen.
-- **Visible browser**: a *headed* browser, with a window you can see, because the service refuses headless ones. It only opens during full checks, and while it's open, the background-browser services that share it (Google Classroom, and Canvas's Google sign-in) are read in that same window.
+- **Visible browser**: a *headed* browser, with a window you can see, because the service refuses headless ones. It only opens during full checks, and while it's open, the background-browser services that share it (Google Classroom, and Canvas's Google sign-in) are read in that same window. To have it open for Edpuzzle alone, turn on **Browser window only for Edpuzzle** in Settings → Checking.
 - **Optional browser**: it depends on how you set it up. Canvas needs one for Google sign-in, but not with an access token.
 - **No browser**: read directly, over the internet, with no browser at all.
 

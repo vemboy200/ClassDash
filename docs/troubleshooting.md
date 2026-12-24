@@ -6,6 +6,10 @@
 
 **Notifications never show up.** On macOS, this almost always means the manual System Settings grant hasn't been done — macOS doesn't prompt for it on its own. **On Windows, this is currently expected, not a bug to chase**: desktop notifications (new assignments, a "you got signed out, sign in again" alert) haven't been built for Windows yet — the app still works and collects normally, there's just nothing that pops up to tell you about it. Check the page itself, or the status cloud at the bottom of the sidebar, instead.
 
+**A check slows the computer down.** It opens a browser tab for several classes at once. Settings → Checking → **Light checks** reads one or two at a time instead: slower, with less memory used.
+
+**A check keeps failing and you want to see why.** Turn on Settings → Checking → **Show the browser during checks**, run one, and watch the window. Turn it off again after.
+
 **A full check or a save is stuck / did nothing (macOS).** The first one after install may be waiting on the App Management permission prompt — check System Settings → Privacy & Security.
 
 **On Windows, Settings → API says the server isn't running** — most likely after reinstalling the app or letting it self-update. Reopening ClassDash starts it again, and so does the next check.
