@@ -19,7 +19,7 @@ const { read: readSettings, appliedFetchSettings, pendingFetchKeys, secretSaved 
 const secrets = require('./16-secrets.js');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
-const trends = require('./77-trends.js');
+const trends = require('./85-trends.js');
 // The API's token/fingerprint aren't settings — nothing here writes
 // them, 23-api-security.js is the only writer — just values this page
 // reads at redraw time to show in the panel. See that file's own
@@ -507,6 +507,23 @@ function syncingBanner() {
     : '';
   const text = t(when ? 'syncingBanner' : 'syncingBannerFirst').split('{name}').join(status.name).split('{when}').join(when);
   return `  <div class="warn syncing-banner"><span>${escapeHtml(text)}</span></div>`;
+}
+
+/** What was done here while cut off and not applied on the computer this one
+ *  follows, because it was changed there too (75-sync-conflicts.js). */
+function notAppliedBanner() {
+  const conflicts = require('./75-sync-conflicts.js');
+  const name = masterName();
+  const list = name ? conflicts.readRefused() : [];
+  if (!list.length) return '';
+  const MOST = 5;
+  const lines = [...new Set(list.map(conflicts.describeRefused))];
+  if (lines.length > MOST) lines.splice(MOST - 1, lines.length, t('syncNotAppliedMore', lines.length - MOST + 1));
+  return `  <div class="warn not-applied-banner" id="not-applied-banner">
+       <div><span>${escapeHtml(t('syncNotApplied', name))}</span>
+         <ul>${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul></div>
+       <button type="button" class="update-dismiss" onclick="dismissNotApplied()" title="${escapeHtml(t('updateDismiss'))}">&times;</button>
+     </div>`;
 }
 
 /** The other computer asking this one to follow it. */
@@ -1402,7 +1419,7 @@ function gradeMark(c) {
 function gradeLetter(c) {
   if (c.grade) return { text: String(c.grade), guessed: false };
   if (typeof c.percent !== 'number') return null;
-  return { text: require('./71-final-grade.js').letterFor(c.percent), guessed: true };
+  return { text: require('./79-final-grade.js').letterFor(c.percent), guessed: true };
 }
 
 /** How grades look (Settings → Grades), as classes and color variables on
@@ -1560,7 +1577,7 @@ function leadSvg() {
     [0, 0, 12, 2, '#5b5f66'], [1, 0, 10, 1, '#8a8f98'], [0, 0, 1, 2, '#3a3d42'],
   ])}</svg>`;
 }
-// The desk and its status line, on their own: the trend archive (77-trends.js)
+// The desk and its status line, on their own: the trend archive (85-trends.js)
 // plays them without the rest.
 function inventorDeskBody() {
   return `          <div class="gc-desk" id="gc-desk">
@@ -3088,7 +3105,7 @@ function setupAndSignInBanners() {
   }
   const noInternetBanner = !noInternet ? '' : `  <div class="warn no-internet-banner"><span>${escapeHtml(lastCopy ? t('noInternet').split('{when}').join(lastCopy) : t('noInternetNoCopy'))}</span></div>`;
 
-  return noInternetBanner + syncingBanner() + setupBanner + syncOfferBanner();
+  return noInternetBanner + syncingBanner() + notAppliedBanner() + setupBanner + syncOfferBanner();
 }
 
 /** The banners under them: a setting waiting for a check, schedule heads-ups. */
@@ -3849,6 +3866,8 @@ ${cardHtml[id]}
     flex-shrink: 0;
   }
   .update-dismiss:hover { opacity: 1; }
+  .not-applied-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .not-applied-banner ul { margin: 4px 0 0; padding-left: 18px; }
   .update-error-note { color: var(--warn); }
   .empty { color: var(--dim); padding: 20px 0; }
   .row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px; }
@@ -4873,6 +4892,8 @@ const WORDS = ${JSON.stringify({
   syncWhy_remoteUnreachable: t('syncWhy_remoteUnreachable'),
   syncStopHead: t('syncStopHead'),
   syncStopKeep: t('syncStopKeep'),
+  syncNotify: t('syncNotify'),
+  syncNotifyHint: t(process.platform === 'darwin' ? 'syncNotifyHintMac' : 'syncNotifyHintOther'),
   syncStopRestore: t('syncStopRestore'),
   syncStopConfirm: t('syncStopConfirm'),
   syncFollowersHead: t('syncFollowersHead'),
@@ -5155,7 +5176,7 @@ var WORKSPACE_ORIGIN = WORKSPACE_SERVED ? location.origin : 'classdash-ws://app'
 var WORKSPACE_BASE = WORKSPACE_SERVED ? '/ws' : WORKSPACE_ORIGIN;
 var WORKSPACE_ACTIONS = ['workspaceList', 'workspaceRemove', 'wsImport', 'wsSave', 'wsExport', 'workspaceAsk', 'workspaceChat', 'workspaceChatClear', 'workspaceChatHints',
   'workspaceDesk', 'workspaceDeskSave', 'webCaps', 'webPane', 'aiChoices', 'aiPick', 'webCapture'];
-// The workspace's flashcards (78-card-decks.js).
+// The workspace's flashcards (84-card-decks.js).
 WORKSPACE_ACTIONS.push('studyCards', 'studyDraft');
 var workspaceDoc = '';
 var workspaceClosing = null;
@@ -5256,7 +5277,7 @@ window.addEventListener('message', function (e) {
   else if (m.type === 'doc') workspaceDoc = /^[a-f0-9]{16}$/.test(m.doc || '') ? m.doc : '';
 });
 
-// The focus timer (76-pomodoro.js) was changed, here or in another window:
+// The focus timer (82-pomodoro.js) was changed, here or in another window:
 // the desk looks again. Called whenever the app says something in live/
 // changed; the file holds a new number for each change to the timer.
 WORKSPACE_ACTIONS.push('studyTimer');
@@ -6272,6 +6293,12 @@ function dismissHeadsUp(btn) {
   if (banner && !banner.querySelector('.schedule-heads-up')) banner.hidden = true;
 }
 
+// What wasn't applied on the computer this one follows: read, and put away.
+function dismissNotApplied() {
+  dispatchAction('dismissNotApplied', '');
+  document.getElementById('not-applied-banner').hidden = true;
+}
+
 // Updates card: Skip this version (dismissUpdate, 26-update-check.js). A
 // newer one than it is offered again.
 function skipUpdate(btn) {
@@ -6479,6 +6506,17 @@ function drawSyncFollowing(body, res) {
   row.appendChild(withValue);
   row.appendChild(syncEl('span', 'field-hint', syncRemoteWorked ? WORDS.syncRemoteWorks : WORDS.syncRemoteHint));
   body.appendChild(row);
+  var notifyRow = syncEl('label', 'setting-row');
+  notifyRow.appendChild(syncEl('span', 'field-name', WORDS.syncNotify));
+  var notify = syncEl('input', 'toggle');
+  notify.type = 'checkbox';
+  notify.id = 'sync-notify';
+  notify.checked = !!res.notify;
+  // Let go of, since the pane isn't redrawn while something in it has the focus.
+  notify.onchange = function () { notify.blur(); syncDo('config', { followerNotify: notify.checked }); };
+  notifyRow.appendChild(notify);
+  notifyRow.appendChild(syncEl('span', 'field-hint', syncFill(WORDS.syncNotifyHint, { name: name })));
+  body.appendChild(notifyRow);
   body.appendChild(syncEl('h3', '', WORDS.syncStopHead));
   var actions = syncEl('div', 'sync-actions');
   var stop = function (restore) {
@@ -6494,7 +6532,7 @@ function drawSync(res) {
   var body = document.getElementById('sync-body');
   if (!body) return;
   // Unchanged, it's left alone, so what someone's typing isn't lost.
-  var drawing = JSON.stringify([res.status && [res.status.state, res.status.via, res.status.waiting, res.status.lastSync], res.pending, res.proposal, res.followers, res.remoteUrl, !!syncFacts, syncError, syncNearbyList]);
+  var drawing = JSON.stringify([res.status && [res.status.state, res.status.via, res.status.waiting, res.status.lastSync], res.pending, res.proposal, res.followers, res.remoteUrl, res.notify, !!syncFacts, syncError, syncNearbyList]);
   if (drawing === syncLastDrawn) return;
   // "Last copied" moves every few seconds during a check.
   if (body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;

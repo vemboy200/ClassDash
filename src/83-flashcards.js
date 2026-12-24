@@ -1,7 +1,7 @@
 /**
  * Flashcards, the part that's only arithmetic and text: when a card comes
  * back, and cards read from and written as plain text. No files, no clock of
- * its own. The decks and their pane are in 78-card-decks.js.
+ * its own. The decks and their pane are in 84-card-decks.js.
  *
  * ── When a card comes back ──
  *
@@ -83,7 +83,7 @@ function choices(card, today) {
 // side can be in quotes, the way spreadsheets do it ("" for a quote inside),
 // which is how one holds a comma, a tab or a new line.
 //
-// These two also run in the pane (78-card-decks.js puts their source in its
+// These two also run in the pane (84-card-decks.js puts their source in its
 // script), so they use nothing from outside themselves.
 
 /** { cards: [{ front, back }], bad: [lines that aren't a card] } */

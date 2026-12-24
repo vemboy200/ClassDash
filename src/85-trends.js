@@ -69,7 +69,7 @@ ${deskHtml}        </section></template>
 
 const STRING_KEYS = ['trendUnknown', 'trendPlay', 'trendStop', 'trendApple', 'trendAppleHint', 'trendAppleStill', 'trendInventors', 'trendInventorsHint'];
 
-const CSS = `  /* The trend archive and Clottie (77-trends.js). */
+const CSS = `  /* The trend archive and Clottie (85-trends.js). */
   .trend-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
   .trend-list li { display: flex; align-items: center; gap: 10px; min-height: 30px; }
   .trend-list .trend-name { flex: 1 1 auto; min-width: 0; }
@@ -86,7 +86,7 @@ const CSS = `  /* The trend archive and Clottie (77-trends.js). */
 `;
 
 const SCRIPT = `
-// ── School trends (77-trends.js) ──
+// ── School trends (85-trends.js) ──
 function trendsFound() {
   var list = document.getElementById('trend-list');
   try { return JSON.parse(list.getAttribute('data-found')) || []; } catch (e) { return []; }

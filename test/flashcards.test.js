@@ -1,6 +1,6 @@
-// Flashcards: when a card comes back (77-flashcards.js), over a clock change
+// Flashcards: when a card comes back (83-flashcards.js), over a clock change
 // and missed days too; cards as text and back; the decks and drafting
-// (78-card-decks.js); and the pane in the desk.
+// (84-card-decks.js); and the pane in the desk.
 process.env.TZ = 'America/Los_Angeles';
 const T = require('./helpers');
 const path = require('path'), fs = require('fs');
@@ -13,8 +13,8 @@ const proj = T.makeProject({
   'last-collection.json': [{ id: '1', title: 'Cell worksheet', class: 'Made-up Biology', due_at: null, status: 'assigned' }],
 });
 process.chdir(proj);
-const F = require(path.join(proj, '77-flashcards.js'));
-const C = require(path.join(proj, '78-card-decks.js'));
+const F = require(path.join(proj, '83-flashcards.js'));
+const C = require(path.join(proj, '84-card-decks.js'));
 const FILE = path.join(proj, 'workspace', 'flashcards.json');
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const run = (action, given) => JSON.parse(T.run(proj, '21-notifier-actions.js', [action, b64(given)]).stdout.trim().split('\n').pop());

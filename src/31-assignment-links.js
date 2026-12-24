@@ -16,12 +16,12 @@
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
-const { suggestLinks, pairKey } = require('./71-link-suggestions.js');
+const { suggestLinks, pairKey } = require('./73-link-suggestions.js');
 
 const FILE = path.join(PROJECT_ROOT, 'assignment-links.json');
 const STATE_FILE = path.join(PROJECT_ROOT, 'last-collection.json');
 // Pairs that aren't the same work, so they're never suggested again
-// (71-link-suggestions.js): [[id, id], ...].
+// (73-link-suggestions.js): [[id, id], ...].
 const NOT_SAME_FILE = path.join(PROJECT_ROOT, 'not-same-work.json');
 
 function readLinks() {

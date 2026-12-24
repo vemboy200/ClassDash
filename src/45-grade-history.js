@@ -116,4 +116,4 @@ function changeText(ch, locale) {
   return `${ch.class}: ${letters || `${a || '—'} → ${b || '—'}`}`;
 }
 
-module.exports = { FILE, readHistory, record, historyByClass, alertsFor, isDrop, changeText };
+module.exports = { FILE, keyOf, same, readHistory, record, historyByClass, alertsFor, isDrop, changeText };

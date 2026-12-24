@@ -101,7 +101,7 @@ const DEFAULTS = {
   emptyTimeoutMs: 8000,    // a class that never had any assignments
   passLimitMs: 300000,     // longer than this — treated as hung and aborted
 
-  // Checks that use less of the computer (75-light-checks.js, and collect()
+  // Checks that use less of the computer (80-light-checks.js, and collect()
   // in 05-playwright-draft.js). All three keep a check as it always was
   // until they're changed.
   //   lightChecks       how many classes are read at once: 0 is all of them,
@@ -116,6 +116,10 @@ const DEFAULTS = {
 
   // Home API port.
   apiPort: 8734,
+
+  // Notifications on a computer that follows another (77-follower-news.js). Its
+  // own choice, not shared, and off: the computer it follows notifies already.
+  followerNotify: false,
 
   // Whether Google Classroom is read at all. On by default: it's what this
   // project started as, and everyone who set it up before this existed has
@@ -312,7 +316,7 @@ const DEFAULTS = {
   assignmentLinksSameClass: true,
 
   // Point out assignments that look like the same work on two platforms
-  // (71-link-suggestions.js). Only ever a line on the card; a click links them.
+  // (73-link-suggestions.js). Only ever a line on the card; a click links them.
   assignmentLinkSuggestions: true,
 
   // AI (37-ai.js): off until a provider is picked. The local ones (apple,
@@ -380,7 +384,7 @@ const DEFAULTS = {
   // Cards taken off the dashboard in its edit mode (DASH_CARDS below);
   // + Add card puts them back.
   dashHidden: [],
-  // The school-trend Easter eggs found so far (77-trends.js), for the archive
+  // The school-trend Easter eggs found so far (85-trends.js), for the archive
   // in Settings → System.
   trendsFound: [],
   // Cloud AIs the Grades center's sidebar may send grades and teacher
@@ -422,7 +426,7 @@ const TYPES = {
   account: 'number', classTimeoutMs: 'number', emptyTimeoutMs: 'number',
   treatUndatedAsUrgent: 'boolean', skipStaleClasses: 'boolean',
   showEmptyClasses: 'boolean', hideInactiveClasses: 'boolean',
-  apiLan: 'boolean',
+  apiLan: 'boolean', followerNotify: 'boolean',
   staleMonths: 'staleMonths',
   announcementPhotos: 'announcementPhotos',
   passLimitMs: 'number', apiPort: 'number',
@@ -713,7 +717,7 @@ function validate(key, raw) {
   if (kind === 'trends') {
     const list = Array.isArray(raw) ? raw : String(raw || '').split(',');
     const out = [...new Set(list.map(x => String(x).trim()).filter(Boolean))];
-    if (out.some(x => !require('./77-trends.js').TREND_IDS.includes(x))) return { ok: false, why: 'unknown trend' };
+    if (out.some(x => !require('./85-trends.js').TREND_IDS.includes(x))) return { ok: false, why: 'unknown trend' };
     return { ok: true, value: out };
   }
   if (kind === 'aiAgreed') {

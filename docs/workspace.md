@@ -22,6 +22,8 @@ The workspace is made of panes, up to five, side by side or one above another: *
 - What you write saves itself as you go (and once more when you close the panel or quit), and the PDF is still there with it under **All files** the next time.
 - **Export PDF** saves a copy of the PDF with your writing on it, ready to hand in: the original pages stay sharp and their text stays selectable.
 
+- With [two computers synced](api.md#sync-between-two-computers), the PDFs and what's written on them are on both. An open one updates by itself when you write on it at the other computer. If you wrote on it at both while they couldn't reach each other, you get both: one stays as it is, the other becomes a PDF named "Worksheet (from *computer*)".
+
 For now PDFs are added by hand; opening an assignment's attachment straight from the page comes next.
 
 ## Flashcards

@@ -110,7 +110,7 @@ function makeDashRender({ t, locale }) {
   }
 
   /**
-   * "Looks like the same work as …" (71-link-suggestions.js), under the card
+   * "Looks like the same work as …" (73-link-suggestions.js), under the card
    * and always there, unlike its buttons: nobody hovers looking for something
    * they don't know about. Link makes the same link picking by hand does.
    */

@@ -1,12 +1,12 @@
 /**
  * The workspace's flashcards: the decks, drafting cards with the AI, and the
  * pane (kind 'cards' in 50-desk.js). When a card comes back, and cards as
- * text, are in 77-flashcards.js.
+ * text, are in 83-flashcards.js.
  *
  * ── Where they live ──
  *
  * workspace/flashcards.json, all decks in one file, changed under a lock and
- * written whole (75-study-store.js):
+ * written whole (81-study-store.js):
  *   { version, decks: [{ id, name, class, createdAt, cards: [card] }] }
  *   card: { id, front, back, due, interval, ease, reps, lapses, last }
  * class is a class's name as the page shows it, or '' for a deck of its
@@ -37,8 +37,8 @@
  */
 const crypto = require('crypto');
 const path = require('path');
-const F = require('./77-flashcards.js');
-const store = require('./75-study-store.js');
+const F = require('./83-flashcards.js');
+const store = require('./81-study-store.js');
 
 const workspace = () => require('./46-workspace.js');
 const file = () => path.join(workspace().DIR, 'flashcards.json');
@@ -300,7 +300,7 @@ const CSS = `
 
 // In the desk's script, beside its bridge(), b64(), pdfs, aiTarget() and aiGate().
 const SCRIPT = `
-// ── Flashcards (78-card-decks.js, 77-flashcards.js) ──
+// ── Flashcards (84-card-decks.js, 83-flashcards.js) ──
 ${F.cardsFromText}
 ${F.cardsToText}
 const FC_NOTES = ${MAX_NOTES};

@@ -354,15 +354,18 @@ function decodeArg(arg) {
 /** An action on a computer following another (see 58-sync.js for the kinds). */
 function throughMaster(action, arg, sync) {
   const connected = sync.isConnected();
+  const conflicts = require('./75-sync-conflicts.js');
   if (sync.RUNS_ON_MASTER.has(action)) {
     if (!connected) return act(action, arg);
     return sync.forward(action, arg).catch(() => act(action, arg));
   }
   const alsoHere = (sent, sentArg) => {
+    const started = conflicts.begin(sent, sentArg);
     const local = act(action, arg);
-    if (!connected) { sync.enqueue(sent, sentArg); return local; }
+    const touched = conflicts.finish(started, sent, sentArg);
+    if (!connected) { sync.enqueue(sent, sentArg, touched); return local; }
     return Promise.resolve(local).then(answer => sync.forward(sent, sentArg)
-      .catch(() => sync.enqueue(sent, sentArg)).then(() => answer));
+      .catch(() => sync.enqueue(sent, sentArg, touched)).then(() => answer));
   };
   if (action === 'config') {
     const shared = sync.sharedConfigChange(arg);
@@ -370,14 +373,16 @@ function throughMaster(action, arg, sync) {
   }
   if (sync.LOCAL_TOO.has(action)) return alsoHere(action, arg);
   const hereThenQueue = () => {
+    const started = conflicts.begin(action, arg);
     const local = act(action, arg);
     if (local && local.ok === false) return local;
     // Its id goes along, so later changes to it still find it on the master.
     if (action === 'virtualCreate' && local.entry) {
       const payload = decodeArg(arg) || {};
-      sync.enqueue(action, Buffer.from(JSON.stringify({ ...payload, id: local.entry.id })).toString('base64url'));
+      const withId = Buffer.from(JSON.stringify({ ...payload, id: local.entry.id })).toString('base64url');
+      sync.enqueue(action, withId, conflicts.finish(started, action, withId));
     } else {
-      sync.enqueue(action, arg);
+      sync.enqueue(action, arg, conflicts.finish(started, action, arg));
     }
     return local;
   };
@@ -544,6 +549,7 @@ async function syncSummary(action) {
     localUrl: saved.master ? saved.master.localUrl || null : null,
     remoteUrl: saved.master ? saved.master.remoteUrl || null : null,
     setAside: require('fs').existsSync(sync.ASIDE_DIR),
+    notify: require('./19-settings.js').read().followerNotify,
   };
 }
 
@@ -608,7 +614,7 @@ function syncAct(action, arg) {
       const given = decodeArg(arg) || {};
       return sync.leave(m).then(left => {
         sync.writeSync({});
-        for (const file of [sync.STATUS_FILE, sync.QUEUE_FILE]) { try { require('fs').unlinkSync(file); } catch {} }
+        for (const file of [sync.STATUS_FILE, sync.QUEUE_FILE, require('./75-sync-conflicts.js').REFUSED_FILE, require('./77-follower-news.js').FILE]) { try { require('fs').unlinkSync(file); } catch {} }
         const restored = given.restore === true && sync.restoreAside();
         logAction(`  stopped following ${m.name}`);
         redrawCards();
@@ -836,6 +842,12 @@ function act(action, arg) {
       if (result.ok) redraw();
       return { ...result, action };
     }
+    // The × on the banner saying what wasn't applied on the computer this one
+    // follows (75-sync-conflicts.js).
+    case 'dismissNotApplied':
+      require('./75-sync-conflicts.js').clearRefused();
+      redrawCards();
+      return { ok: true, action };
     // Settings → Schedule: every change, as base64url JSON (see saveSchedule
     // in 35-school-schedule.js). Answers with the schedule as the page shows it.
     case 'saveSchedule': {
@@ -1339,11 +1351,11 @@ function act(action, arg) {
       const [doc, on] = String(arg).split(':');
       return { ...require('./49-ai-sidebar.js').setHints(doc, on === '1'), action };
     }
-    // The workspace's flashcards, and drafting some with the AI (78-card-decks.js).
+    // The workspace's flashcards, and drafting some with the AI (84-card-decks.js).
     case 'studyCards':
-      return { ...require('./78-card-decks.js').cardsAction(arg), action };
+      return { ...require('./84-card-decks.js').cardsAction(arg), action };
     case 'studyDraft':
-      return require('./78-card-decks.js').draftAction(arg).then(result => ({ ...result, action }));
+      return require('./84-card-decks.js').draftAction(arg).then(result => ({ ...result, action }));
     // The workspace's desk (50-desk.js): its layout and bookmarks, the
     // saved one as base64url JSON, cleaned before it's written.
     case 'workspaceDesk':
@@ -1357,9 +1369,9 @@ function act(action, arg) {
       }
       return { ok: require('./50-desk.js').writeDesk(raw).ok, action };
     }
-    // The workspace's focus timer (76-pomodoro.js).
+    // The workspace's focus timer (82-pomodoro.js).
     case 'studyTimer':
-      return { ...require('./76-pomodoro.js').act(arg), action };
+      return { ...require('./82-pomodoro.js').act(arg), action };
     // Whether the app draws web panes itself. The Mac and Windows apps
     // answer this one before it gets here; anywhere it does get here (a
     // page in a plain browser), nothing can.

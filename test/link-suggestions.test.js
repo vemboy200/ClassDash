@@ -4,7 +4,7 @@ const T = require('./helpers');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); if (!c) process.exitCode = 1; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const { suggestLinks, pairKey, readTitle } = require('../src/71-link-suggestions.js');
+const { suggestLinks, pairKey, readTitle } = require('../src/73-link-suggestions.js');
 
 // ── the table: two titles, due this many days apart, and whether to suggest ──
 const day = n => new Date(2026, 9, 14 + n, 23, 59);

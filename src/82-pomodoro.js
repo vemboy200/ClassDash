@@ -33,7 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('./00-project-root.js');
-const store = require('./75-study-store.js');
+const store = require('./81-study-store.js');
 
 const file = () => path.join(require('./46-workspace.js').DIR, 'timer.json');
 const MIN = 60 * 1000;
@@ -224,7 +224,7 @@ const CSS = `
 
 // In the desk's script, beside its bridge(), b64(), menu, closeMenu() and syncWeb().
 const SCRIPT = String.raw`
-// ── The focus timer (76-pomodoro.js) ──
+// ── The focus timer (82-pomodoro.js) ──
 const timer = { s: null, pop: null, list: null, btn: null, notice: null, sound: null, asking: false, retryAt: 0 };
 
 async function timerDo(op, more) {

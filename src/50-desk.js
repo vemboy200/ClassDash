@@ -10,7 +10,7 @@
  *   web  a bookmarked site: Google Docs, Word, Desmos... There's no address
  *        bar: the bookmarks are the way in (a new one is typed in on the
  *        bookmarks screen), so ClassDash stays a desk, not a second browser
- *   cards  flashcards (78-card-decks.js)
+ *   cards  flashcards (84-card-decks.js)
  * Panes split right or down and the dividers drag; the arrows in a pane's
  * head (only the ways there's a pane to go to) trade its
  * place with the pane next to it that way. The layout, each pane's
@@ -50,7 +50,7 @@
  * ── The timer ──
  *
  * In the top bar, not a pane, so it's there whatever the panes show
- * (76-pomodoro.js has all of it).
+ * (82-pomodoro.js has all of it).
  *
  * ── Messages ──
  *
@@ -153,7 +153,7 @@ function writeDesk(raw) {
 
 function strings() {
   const { t } = require('./18-language.js');
-  const keys = [...require('./78-card-decks.js').STRING_KEYS, 'wsTitle', 'wsClose', 'wsNoBridge',
+  const keys = [...require('./84-card-decks.js').STRING_KEYS, 'wsTitle', 'wsClose', 'wsNoBridge',
     'wsPaneKind', 'wsPanePdf', 'wsPaneWeb', 'wsSplitRight', 'wsSplitDown', 'wsMoveLeft', 'wsMoveRight', 'wsMoveUp', 'wsMoveDown', 'wsClosePane', 'wsMaxPanes', 'wsAiOnlyOne',
     'wsWebBack', 'wsWebForward', 'wsWebReload', 'wsWebBookmarks', 'wsWebNewMark', 'wsWebNewName', 'wsWebNewUrl', 'wsWebNewAdd', 'wsWebNewBad', 'wsWebAddPage', 'wsWebRemove', 'wsWebNoNative', 'wsWebNoBookmarks', 'wsWebDownloaded',
     'wsAi', 'wsAiTitle', 'wsAiHints', 'wsAiHintsTip', 'wsAiClear', 'wsAiAsk', 'wsAiPlaceholder', 'wsAiThinking', 'wsAiThought',
@@ -163,7 +163,7 @@ function strings() {
     'wsAiTool_list_assignments', 'wsAiTool_get_assignment', 'wsAiTool_list_classes', 'wsAiTool_list_announcements',
     'wsAiTool_list_pdfs', 'wsAiTool_read_pdf_pages', 'wsAiTool_get_grades', 'wsAiTool_read_web_page', 'wsAiTool_look_at_web_page'];
   const out = { locale: t('locale'), guide: GUIDE_URL };
-  for (const k of require('./76-pomodoro.js').STRING_KEYS) out[k] = t(k);
+  for (const k of require('./82-pomodoro.js').STRING_KEYS) out[k] = t(k);
   for (const k of [...keys, ...require('./51-model-picker.js').STRING_KEYS]) out[k] = t(k);
   return out;
 }
@@ -270,10 +270,10 @@ function pageHtml() {
   .ai-gate ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .ai-gate .ok { align-self: center; }
   .ai-gate a { color: var(--accent); font-size: 13px; text-align: center; }
-${require('./78-card-decks.js').CSS}
+${require('./84-card-decks.js').CSS}
   [hidden] { display: none !important; }
 ${require('./51-model-picker.js').CSS}
-${require('./76-pomodoro.js').CSS}
+${require('./82-pomodoro.js').CSS}
 </style>
 </head>
 <body>
@@ -286,9 +286,9 @@ ${require('./76-pomodoro.js').CSS}
 <div id="panes"></div>
 <script>
 ${require('./51-model-picker.js').SCRIPT}
-${require('./76-pomodoro.js').SCRIPT}
+${require('./82-pomodoro.js').SCRIPT}
 ${PAGE_SCRIPT.replace('__STRINGS__', () => JSON.stringify(L).replace(/</g, '\\u003c')).replace('__WARNING__', () => WARNING_B64)}
-${require('./78-card-decks.js').SCRIPT}
+${require('./84-card-decks.js').SCRIPT}
 </script>
 </body>
 </html>

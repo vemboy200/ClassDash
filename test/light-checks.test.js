@@ -160,7 +160,7 @@ const everyClass = r => NAMES.every((n, i) => r.memory.includes('new-c' + i));
   ok(r.launches.length === 1 && r.launches[0].args[0] === '--window-position=40,40' && r.memory.includes('edpuzzle-new'), 'shown: one window for the whole of a full check', JSON.stringify(r.launches));
 
   // ── The parts ──
-  const light = require(at('75-light-checks.js'));
+  const light = require(at('80-light-checks.js'));
   eq([0, 1, 2, '2', 7, null, 'x'].map(n => light.readersAtOnce({ lightChecks: n })), [0, 1, 2, 2, 0, 0, 0], 'anything but 1 or 2 in the file is no limit');
   const turn = light.turns(1);
   const all = await Promise.allSettled([turn(async () => { throw new Error('x'); }), turn(async () => 'after')]);

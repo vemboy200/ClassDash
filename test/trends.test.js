@@ -1,4 +1,4 @@
-// The school-trend Easter eggs and their archive (77-trends.js): the apple
+// The school-trend Easter eggs and their archive (85-trends.js): the apple
 // always leaves the window and leaves nothing running, an egg is "???" until
 // found and playable after, and the inventors' desk played from the archive
 // needs no F and gives the Grades center's own back. Made-up classes.

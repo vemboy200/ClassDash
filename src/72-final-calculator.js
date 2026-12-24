@@ -1,7 +1,7 @@
 /**
  * "What do I need on the final?": the fold-out at the top of the Grades
  * center. The arithmetic, and what's known about each class, are in
- * 71-final-grade.js; this is its form and its words.
+ * 79-final-grade.js; this is its form and its words.
  *
  * It all happens in the page: the classes' numbers come with it, and
  * finalNeed's own source is part of SCRIPT, so the answer follows the typing
@@ -21,7 +21,7 @@
  * Hide is on, the whole calculator is covered, since the answer and the
  * target together give the grade; finalCalcHidden() follows the button.
  */
-const { finalNeed, roundUp, roundDown, classData, LETTERS, SAME } = require('./71-final-grade.js');
+const { finalNeed, roundUp, roundDown, classData, LETTERS, SAME } = require('./79-final-grade.js');
 
 const GOALS = LETTERS.map(([letter]) => letter);
 const STRING_KEYS = ['fcPickClass', 'fcNotListed', 'fcMode_cat', 'fcMode_points', 'fcMode_worth', 'fcPick', 'fcNewCat',

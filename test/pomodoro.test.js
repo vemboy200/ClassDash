@@ -1,4 +1,4 @@
-// The workspace's focus timer (76-pomodoro.js): the time worked out from
+// The workspace's focus timer (82-pomodoro.js): the time worked out from
 // when a stretch ends (through a sleep, a reload, a clock set back), what
 // comes after what, focused time per assignment, one timer for two
 // processes changing it at once, and its panel in the desk.
@@ -15,7 +15,7 @@ const proj = T.makeProject({
   'last-collection.json': [{ id: 'made-up-1', title: 'Cell worksheet', class: 'Made-up Biology', due_at: due, link: 'https://example.test/1', status: 'assigned' }],
 });
 process.chdir(proj);
-const P = require(path.join(proj, '76-pomodoro.js'));
+const P = require(path.join(proj, '82-pomodoro.js'));
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const act = given => JSON.parse(T.run(proj, '21-notifier-actions.js', ['studyTimer', b64(given)]).stdout.trim().split('\n').pop());
 const TIMER = path.join(proj, 'workspace', 'timer.json');
@@ -98,7 +98,7 @@ const TIMER = path.join(proj, 'workspace', 'timer.json');
   // Two windows at once: every change is kept.
   fs.rmSync(TIMER);
   const many = Array.from({ length: 6 }, (_, i) => new Promise(done => {
-    const code = `const P=require('./76-pomodoro.js');for(let i=0;i<10;i++)P.change({op:'assign',id:'p${i}-'+i,title:'t'},1e6+i*2),P.change({op:'start'},1e6),P.change({op:'pause'},1e6+1000*(i+1)*${i + 1});`;
+    const code = `const P=require('./82-pomodoro.js');for(let i=0;i<10;i++)P.change({op:'assign',id:'p${i}-'+i,title:'t'},1e6+i*2),P.change({op:'start'},1e6),P.change({op:'pause'},1e6+1000*(i+1)*${i + 1});`;
     cp.spawn(process.execPath, ['-e', code], { cwd: proj, stdio: 'inherit' }).on('close', done);
   }));
   const codes = await Promise.all(many);

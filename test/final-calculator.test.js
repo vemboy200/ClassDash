@@ -1,4 +1,4 @@
-// "What do I need on the final?": the arithmetic (71-final-grade.js) against
+// "What do I need on the final?": the arithmetic (79-final-grade.js) against
 // examples worked out by hand, and the form in the Grades center
 // (72-final-calculator.js). Made-up classes and scores throughout.
 process.env.CLASSDASH_GRADES_STORE = 'file';
@@ -22,7 +22,7 @@ function open(proj) {
 (async () => {
   const proj = T.makeProject({ 'settings.json': { language: 'en' } });
   process.chdir(proj);
-  const F = require(path.join(proj, '71-final-grade.js'));
+  const F = require(path.join(proj, '79-final-grade.js'));
   const need = q => F.finalNeed(q);
   const cat = (name, weight, earned, possible) => ({ name, weight, earned, possible });
   const lacks = r => r.missing.map(m => m.what + (m.name ? ':' + m.name : '')).join();

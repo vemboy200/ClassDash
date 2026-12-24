@@ -226,8 +226,22 @@ function manifest() {
   const collectedWith = Object.fromEntries(store.FETCH_AFFECTING
     .filter(key => SHARED_SETTINGS.includes(key))
     .map(key => [key, applied[key]]));
-  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith })).digest('hex');
-  return { version, files, settings, collectedWith };
+  // The workspace's PDFs go their own way (74-sync-worksheets.js): only that
+  // something about them changed is said here.
+  let worksheets = null;
+  try { worksheets = require('./74-sync-worksheets.js').version(); } catch (e) { console.error('sync: could not list the worksheets:', e.message); }
+  // Classes with a grade being guessed here, which a follower's own alerts must
+  // leave the numbers out of (77-follower-news.js). Left out when it can't be
+  // told, which a follower takes as "any of them". A follower lists its own files
+  // with this too, and nobody follows a follower.
+  let guessing;
+  try {
+    guessing = all.gradeGame && !isFollowing() ? require('./services/q/40-grades.js').gradesView(all).classes.filter(c => c.guessing).map(c => c.class).sort() : [];
+  } catch (e) { console.error('sync: could not tell which grades are hidden:', e.message); }
+  // Guess my grade is on: then no grade alert of the follower's has numbers.
+  const playing = !!all.gradeGame && !isFollowing();
+  const version = crypto.createHash('sha256').update(JSON.stringify({ files, settings, collectedWith, worksheets, guessing, playing })).digest('hex');
+  return { version, files, settings, collectedWith, worksheets, guessing, playing };
 }
 
 /** Whether a name someone asked for is a copied file, and so may be sent. */
@@ -428,13 +442,13 @@ function tlsOptions(route, m) {
 function request(route, m, urlPath, { method = 'GET', body, timeout = REQUEST_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlPath, route.url);
-    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const payload = body === undefined ? null : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
     const req = https.request(url, {
       method,
       agent: false,
       headers: {
         Authorization: `Bearer ${m.key}`,
-        ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}),
+        ...(payload ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json', 'Content-Length': payload.length } : {}),
       },
       ...tlsOptions(route, m),
     }, res => {
@@ -568,8 +582,9 @@ function queue() {
   return Array.isArray(list) ? list : [];
 }
 
-function enqueue(action, arg) {
-  writeJsonFile(QUEUE_FILE, [...queue(), { action, arg, at: Date.now() }]);
+/** `touched`: how what it changes was before and after (75-sync-conflicts.js). */
+function enqueue(action, arg, touched = null) {
+  writeJsonFile(QUEUE_FILE, [...queue(), { action, arg, at: Date.now(), ...(touched ? { touched } : {}) }]);
 }
 
 function currentRoute() {
@@ -590,14 +605,37 @@ async function forward(action, arg, route = currentRoute(), m = master()) {
 }
 
 /** What's queued goes to the master, oldest first, before anything is copied back
- *  over it. Stops at the first it can't deliver, keeping the rest. One the master
- *  refuses is dropped: asking again won't change its answer. */
+ *  over it. Stops at the first it can't deliver, keeping the rest. What was changed
+ *  on the master too meanwhile isn't sent (75-sync-conflicts.js), and one the master
+ *  refuses is dropped, since asking again won't change its answer. Either way the
+ *  person is told here. */
 async function replayQueue(route, m, log = () => {}) {
   let list = queue();
+  if (!list.length) return;
+  const conflicts = require('./75-sync-conflicts.js');
+  const master = {
+    async readFile(name) {
+      const r = await request(route, m, `/api/sync/file?name=${encodeURIComponent(name)}`);
+      if (r.status === 404) return '';
+      if (r.status !== 200) throw new Error(`could not read ${name} (${r.status})`);
+      return r.body.toString('utf8');
+    },
+    async readSettings() { return (await requestJson(route, m, '/api/sync/manifest')).settings || {}; },
+  };
   while (list.length) {
     const next = list[0];
-    const answer = await forward(next.action, next.arg, route, m);
-    if (answer && answer.ok === false) log(`sync: the master refused a waiting ${next.action}: ${answer.why || answer.error || 'no reason given'}`);
+    const { arg, refused } = await conflicts.settle(next, master);
+    if (refused.length) log(`sync: a waiting ${next.action} was not applied: changed on the master too`);
+    if (arg !== null) {
+      const answer = await forward(next.action, arg, route, m);
+      if (answer && answer.ok === false) {
+        const why = String(answer.why || answer.error || '');
+        log(`sync: the master refused a waiting ${next.action}: ${why || 'no reason given'}`);
+        refused.push({ action: next.action, title: next.touched ? next.touched.title : '', why });
+      }
+    }
+    // Only once it's delivered: cut off before that, it's all done again.
+    conflicts.noteRefused(refused);
     // Read again, in case the page queued something else meanwhile.
     list = queue().slice(1);
     if (list.length) writeJsonFile(QUEUE_FILE, list);

@@ -164,6 +164,7 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
   let seenUrl = null;
   const wake = {};
   const control = {};
+  const news = require('./77-follower-news.js').watchNews({ log });
   let current = null;
   let lastSync = null;
   let statusTimer = null;
@@ -177,8 +178,8 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
 
   /** Copies what changed. One at a time: a change arriving during a copy just
    *  means another round after it. */
-  const makePuller = (route, m) => {
-    let running = false, again = false;
+  const makePuller = (route, m, worksheets) => {
+    let running = false, again = false, first = true;
     const pull = async () => {
       if (running) { again = true; return; }
       running = true;
@@ -191,6 +192,8 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
           // first copy is done.
           await sync.replayQueue(route, m, log);
           const theirs = await sync.requestJson(route, m, '/api/sync/manifest');
+          // Notifications going wrong is no reason for the copy to.
+          try { await news.before(first); } catch (e) { log(`sync: notifications: ${e.message}`); }
           const changed = await sync.applyManifest(theirs, async name => {
             const r = await sync.request(route, m, `/api/sync/file?name=${encodeURIComponent(name)}`, { timeout: 60 * 1000 });
             if (r.status !== 200) throw new Error(`could not copy ${name} (${r.status})`);
@@ -198,6 +201,9 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
           });
           lastSync = Date.now();
           setStatus({ state: 'synced' });
+          worksheets.heard(theirs.worksheets);
+          try { news.after(first, theirs); } catch (e) { log(`sync: notifications: ${e.message}`); }
+          first = false;
           if (changed) { log(`sync: ${changed} changed`); try { applied(changed); } catch (e) { log(`sync: after copying: ${e.message}`); } }
         } while (again && !stopped);
       } catch (e) {
@@ -261,7 +267,8 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
       }
       log(`sync: connected to ${m.name} (${route.kind})`);
       setStatus({ state: 'syncing', via: route.kind, url: route.url });
-      const pull = makePuller(route, m);
+      const worksheets = require('./74-sync-worksheets.js').follow({ request: (urlPath, options) => sync.request(route, m, urlPath, options), m, log });
+      const pull = makePuller(route, m, worksheets);
       statusTimer = setInterval(() => {
         if (!sync.master()) return control.stop && control.stop('stopped following');
         setStatus({});
@@ -290,6 +297,7 @@ function startFollowing({ applied = () => {}, busy = () => false, log = () => {}
       const why = await listening;
       clearInterval(statusTimer);
       clearInterval(homeTimer);
+      worksheets.stop();
       control.onLocal = null;
       control.stop = null;
       log(`sync: connection to ${m.name} closed (${why})`);

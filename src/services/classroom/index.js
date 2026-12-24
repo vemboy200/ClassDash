@@ -7,7 +7,7 @@
  *   bridge.browserFailed    the error the browser failed to start with, or null:
  *                           then every class fails with it, and keeps what it had
  *   bridge.turn             optional: turn(fn) runs fn when a tab may be opened
- *                           (light checks, 75-light-checks.js); without it
+ *                           (light checks, 80-light-checks.js); without it
  *                           everything is read at once
  *   bridge.log              a line for the check's log (in read)
  *   bridge.previous         last check's items, for the turned-in checks and

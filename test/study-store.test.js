@@ -1,15 +1,15 @@
-// The file the workspace's study tools keep (75-study-store.js): processes
+// The file the workspace's study tools keep (81-study-store.js): processes
 // changing it at once lose nothing, and a broken file is never replaced.
 const T = require('./helpers');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); if (!c) process.exitCode = 1; };
 const proj = T.makeProject({});
 process.chdir(proj);
-const store = require(path.join(proj, '75-study-store.js'));
+const store = require(path.join(proj, '81-study-store.js'));
 const file = path.join(proj, 'counter.json');
 (async () => {
   await Promise.all(Array.from({ length: 5 }, () => new Promise(done => cp.spawn(process.execPath, ['-e',
-    `const s=require('./75-study-store.js');for(let i=0;i<20;i++)s.withLock('counter.json',()=>s.write('counter.json',{n:s.read('counter.json',{n:0}).n+1}))`], { stdio: 'inherit' }).on('close', done))));
+    `const s=require('./81-study-store.js');for(let i=0;i<20;i++)s.withLock('counter.json',()=>s.write('counter.json',{n:s.read('counter.json',{n:0}).n+1}))`], { stdio: 'inherit' }).on('close', done))));
   ok('five processes at once: no change lost, no lock left', store.read(file).n === 100 && !fs.existsSync(file + '.lock'), JSON.stringify(store.read(file)));
   fs.writeFileSync(file + '.lock', '');
   const old = new Date(Date.now() - 60000);
