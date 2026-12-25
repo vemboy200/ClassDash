@@ -189,7 +189,28 @@ function forgetOpenTabs(profileDir) {
   return forgot;
 }
 
-module.exports = { isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, APP, BINARY };
+/** What the project's browser is started with, whoever starts it: a check, the
+ *  sign-in window, or the push listener (services/classroom/17-classroom-push.js). */
+function launchOptions(settings) {
+  return {
+    ...(settings.browserPath
+      ? { executablePath: path.resolve(PROJECT_ROOT, settings.browserPath) }
+      : isInstalled()
+      ? { executablePath: BINARY }
+      : { channel: 'chrome' }),
+    // The sign-ins encrypted with the real keychain, like a normal browser's.
+    // Playwright starts browsers with --use-mock-keychain, which on a Mac
+    // encrypts the profile's cookies with a stand-in key that isn't the
+    // person's own, so a copy of browser-profile was the school sign-ins.
+    // Without it the browser uses its "… Safe Storage" keychain item, with no
+    // prompt (tested: the item trusts the browser that made it). The flag
+    // only exists on a Mac; --password-store=basic, Linux's, stays: a server
+    // with no keyring would hang on it.
+    ignoreDefaultArgs: ['--use-mock-keychain'],
+  };
+}
+
+module.exports = { isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, lockHeld, launchOptions, APP, BINARY };
 
 if (require.main === module) {
   install();

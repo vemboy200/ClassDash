@@ -254,6 +254,11 @@ const DEFAULTS = {
   // computer's own time zone. They can cross midnight. Off by default. Check
   // now always works during them. "HH:MM"; the same time twice is no hours.
   quietHours: false,
+  // Listens for Google Classroom saying something changed, and checks then
+  // (services/classroom/17-classroom-push.js). Works with the two intervals
+  // above off too. Off by default: it opens a hidden browser for a few
+  // seconds about every 15 minutes.
+  classroomPush: false,
   quietHoursStart: '23:00',
   quietHoursEnd: '06:00',
 
@@ -432,7 +437,7 @@ const TYPES = {
   passLimitMs: 'timeLimit', apiPort: 'number',
   lightChecks: 'lightChecks', edpuzzleOwnWindow: 'boolean', showCheckBrowser: 'boolean',
   freshCheckAwakeMinutes: 'freshCheckInterval', freshCheckAsleepMinutes: 'freshCheckInterval',
-  freshCheckOnlyWhenCharging: 'boolean', quietHours: 'boolean', quietHoursStart: 'clock', quietHoursEnd: 'clock', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
+  freshCheckOnlyWhenCharging: 'boolean', quietHours: 'boolean', classroomPush: 'boolean', quietHoursStart: 'clock', quietHoursEnd: 'clock', edpuzzleEnabled: 'boolean', classroomEnabled: 'boolean',
   canvasApiEnabled: 'boolean', canvasSsoEnabled: 'boolean', canvasTokenRenew: 'boolean', showKeyHints: 'boolean', showClientCount: 'boolean', openAtLogin: 'boolean', bootSound: 'boolean', betaUpdates: 'boolean',
   summaryHours: 'numbers', exclusions: 'strings', browserPath: 'string',
   diagnosticsForwardUrl: 'string', diagnosticsForwardToken: 'string',

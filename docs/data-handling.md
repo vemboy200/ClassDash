@@ -34,7 +34,7 @@ Everything lives in the ClassDash folder you picked on first run, plus the macOS
 
 ClassDash only connects to:
 
-- **Your school services**, the ones you turned on, to read your schoolwork.
+- **Your school services**, the ones you turned on, to read your schoolwork. With **Check as soon as Classroom has something new** on (off by default), that includes Google's push service, the one the Classroom website uses: ClassDash keeps a copy of your Google sign-in cookies in memory to stay connected, and never saves that copy or sends it to anyone but Google.
 - **GitHub**, to check for and download ClassDash updates. This sends no personal data, only a normal request for the latest release.
 - **An AI provider, only if you pick one.** See below.
 - **Calendar feeds**, only addresses you add yourself.

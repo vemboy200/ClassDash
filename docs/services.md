@@ -27,9 +27,9 @@ For contributors: the same details are in each service's `manifest.json` (`src/s
 
 Home Assistant calls these IoT classes. ClassDash isn't talking to devices, so here they're communication classes:
 
-- **Cloud Polling**: the service is on the internet, and ClassDash asks it for what's new on a schedule. Every service is this one for now.
+- **Cloud Polling**: the service is on the internet, and ClassDash asks it for what's new on a schedule. Every service except Google Classroom is this one for now.
 - **Cloud Push**: the service is on the internet and tells ClassDash itself when something changes, so there's nothing to wait for. None yet.
-- **Cloud Mixed**: some of it comes by push and the rest by polling. None yet.
+- **Cloud Mixed**: some of it comes by push and the rest by polling. That's Google Classroom: with **Check as soon as Classroom has something new** on (Settings → Services → Google Classroom), it says when something changed, and ClassDash then asks for it. With it off, Classroom is only asked on a schedule.
 
 There are no local classes: every school service is on the internet, not on your own network.
 
@@ -55,7 +55,7 @@ A service can have more than one: Canvas is read with its access token (own fiel
 
 ## Adding and turning off services
 
-- Settings → **Services** has a card for each service that's on: its name, how its last check went, and badges. The cloud with ↑ means ClassDash asks it on a schedule (polling). The browser badge says what it takes: a hidden browser in the background, a browser with a face for a visible browser window (Edpuzzle), or a browser with a ? when it depends on how it's set up (Canvas).
+- Settings → **Services** has a card for each service that's on: its name, how its last check went, and badges. The cloud with ↑ means ClassDash asks it on a schedule (polling), the one with ↓ that it tells ClassDash when something changes (push), and the one with both that it does both (mixed). The browser badge says what it takes: a hidden browser in the background, a browser with a face for a visible browser window (Edpuzzle), or a browser with a ? when it depends on how it's set up (Canvas).
 - Click a card for that service's settings. **+ Add service** turns one on, and **Turn off** on a service's page turns it off again. A service read through ClassDash's browser asks you to sign in first (Google for Google Classroom, Edpuzzle's own for Edpuzzle), and shows the rest of its setup after that. Already signed in? **Already signed in** skips the window.
 - **Found services**: after you sign in (Settings → **Sign-ins**), ClassDash tries the services that are off and use that sign-in, by opening them in the background and looking. The ones that work show at the top of Settings → **Services** as **Found**, with **Set up** and **Ignore**. Nothing is turned on by itself. Google Classroom is found when its class list opens, and Canvas when its saved address opens signed in. **Look again** in Settings → Sign-ins tries again. Turning one off keeps what you typed for it, in case you turn it back on.
 - **A service ClassDash doesn't have?** You can add your own as a [custom service](custom-services.md): a folder of code in your project, like a Home Assistant custom integration.

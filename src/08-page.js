@@ -75,6 +75,8 @@ const ICON_CLOUD_BAD_B64 = readIcon('cloud-bad-icon.png');
 const ICON_CLOUD_B64 = readIcon('cloud-icon.png');
 const ICON_BACK_B64 = readIcon('back-icon.png');
 const ICON_CLOUD_POLLING_B64 = readIcon('cloud-polling-icon.png');
+const ICON_CLOUD_PUSH_B64 = readIcon('cloud-push-icon.png');
+const ICON_CLOUD_MIXED_B64 = readIcon('cloud-mixed-icon.png');
 const ICON_BROWSER_B64 = readIcon('browser-icon.png');
 const ICON_BROWSER_HEAD_B64 = readIcon('browser-head-icon.png');
 const ICON_BROWSER_QUESTION_B64 = readIcon('browser-question-icon.png');
@@ -715,7 +717,7 @@ function checksPausedLine(now = new Date()) {
 }
 function checksByItself(s) {
   const { clampMinutes } = require('./52-check-schedule.js');
-  return clampMinutes(s.freshCheckAwakeMinutes) > 0 || clampMinutes(s.freshCheckAsleepMinutes) > 0;
+  return (s.classroomPush === true && s.classroomEnabled !== false) || clampMinutes(s.freshCheckAwakeMinutes) > 0 || clampMinutes(s.freshCheckAsleepMinutes) > 0;
 }
 /** The line above, or the buttons that start a pause: in the status panel and
  *  in Settings → Checking. Nothing when there are no automatic checks. */
@@ -726,6 +728,16 @@ function checksPauseControls(now) {
     ` <button type="button" class="mini-btn" onclick="pauseChecks(this, ${h * 60})">${escapeHtml(t('checksPauseHours', h))}</button>`).join('')}<span class="result checks-paused-result"></span></div>`;
 }
 
+/** Settings → Services → Google Classroom, under the push switch: how it's going
+ *  (17-classroom-push.js). Empty while it's off. */
+function classroomPushLine(now) {
+  const s = require('./services/classroom/17-classroom-push.js').readState(readSettings());
+  if (!s) return '';
+  const at = ms => new Date(ms).toLocaleString(locale(), { ...(now.getTime() - ms >= 20 * 3600e3 ? { weekday: 'short' } : {}), hour: 'numeric', minute: '2-digit' });
+  const text = s.state === 'waiting' ? t('classroomPushWaiting_' + s.why) : t('classroomPush_' + s.state);
+  return `<strong style="display:block">${escapeHtml(text)}${s.lastChange ? ` · ${escapeHtml(t('classroomPushLast', at(s.lastChange)))}` : ''}</strong>`;
+}
+
 function dashPieces(updatedAt, now) {
   const time = updatedAt.toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return {
@@ -734,6 +746,7 @@ function dashPieces(updatedAt, now) {
     statusPanel: checkStatusPanel(now),
     updated: `<div class="nav-updated">${escapeHtml(t('updated'))} ${escapeHtml(time)}${checksPausedLine(now)}</div>`,
     checksPause: checksPauseControls(now),
+    classroomPush: classroomPushLine(now),
     bannersTop: setupAndSignInBanners(),
     bannersBelow: pendingScheduleAndUpdateBanners(now),
     notices: settingsNotices(),
@@ -1970,13 +1983,15 @@ function settingsPanel() {
     maybe: ['icon-browser-question', 'svcBrowserMaybe'],
   };
   // Which services there are comes from their manifests (61-services.js);
-  // the badge follows each one's browser class. The calendar feed's settings
+  // the badges follow each one's communication class and browser class. The calendar feed's settings
   // live in Settings → Calendar, so its card opens that.
   const bridge = require('./61-services.js');
+  const REACHED_BADGE = { cloud_polling: ['icon-cloud-polling', 'svcPolling'], cloud_push: ['icon-cloud-push', 'svcPush'], cloud_mixed: ['icon-cloud-mixed', 'svcMixed'] };
   const BROWSER_BADGE = { background: 'browser', visible: 'head', optional: 'maybe', none: null };
   const SERVICES = bridge.list().map(m => ({
     id: m.domain,
     name: bridge.nameOf(m, currentLanguage()),
+    reached: REACHED_BADGE[m.communication_class],
     browser: BROWSER_BADGE[m.browser_class],
     opens: m.domain === 'calendar' ? 'calendar' : undefined,
     custom: !!m.custom,
@@ -1986,7 +2001,7 @@ function settingsPanel() {
   const card = v => `        <button type="button" class="svc-card" data-svc-card="${v.id}" onclick="showSettingsSection('${v.opens || 'svc-' + v.id}')"${v.id === 'calendar' && !ics ? ' hidden' : ''}>
           <span class="svc-head">${brandIcon(v.icon, v.id)}<span class="svc-name">${escapeHtml(v.name)}</span></span>
           ${liveSpan(`svc-${v.id}`, statusLines[v.id])}
-          <span class="svc-badges">${badge(['icon-cloud-polling', 'svcPolling'])}${v.browser ? badge(BADGE[v.browser]) : ''}</span>
+          <span class="svc-badges">${badge(v.reached)}${v.browser ? badge(BADGE[v.browser]) : ''}</span>
         </button>`;
   // Found after a sign-in (65-discovery.js): offered, never turned on by itself.
   const found = require('./65-discovery.js').offers(s);
@@ -2045,6 +2060,11 @@ ${SERVICES.filter(v => !v.custom).map(v => `          <button type="button" clas
 ${signInStep('classroom')}
       <div class="svc-after-sign-in">
 ${field('email', t('settingsEmail'), s.email, t('settingsEmailHint'), true)}
+      <label class="setting-row">
+        <span class="field-name">${escapeHtml(t('settingsClassroomPush'))}</span>
+        <input type="checkbox" class="toggle" data-bool-key="classroomPush"${s.classroomPush ? ' checked' : ''}>
+        <span class="field-hint">${escapeHtml(t('settingsClassroomPushHint'))} ${livePiece('classroomPush', classroomPushLine(new Date()))}</span>
+      </label>
       </div>
 ${offButton('classroom')}` },
     { id: 'svc-canvas', parent: 'services', label: 'Canvas', body: `
@@ -3615,6 +3635,8 @@ ${cardHtml[id]}
     --icon-cloud: url("data:image/png;base64,${ICON_CLOUD_B64}");
     --icon-back: url("data:image/png;base64,${ICON_BACK_B64}");
     --icon-cloud-polling: url("data:image/png;base64,${ICON_CLOUD_POLLING_B64}");
+    --icon-cloud-push: url("data:image/png;base64,${ICON_CLOUD_PUSH_B64}");
+    --icon-cloud-mixed: url("data:image/png;base64,${ICON_CLOUD_MIXED_B64}");
     --icon-browser: url("data:image/png;base64,${ICON_BROWSER_B64}");
     --icon-browser-head: url("data:image/png;base64,${ICON_BROWSER_HEAD_B64}");
     --icon-browser-question: url("data:image/png;base64,${ICON_BROWSER_QUESTION_B64}");
@@ -4084,6 +4106,8 @@ ${cardHtml[id]}
   /* At their drawn size, like the sidebar's icons. */
   .svc-badge { width: 32px; height: 32px; -webkit-mask-size: 32px 32px; mask-size: 32px 32px; }
   .icon-cloud-polling { -webkit-mask-image: var(--icon-cloud-polling); mask-image: var(--icon-cloud-polling); }
+  .icon-cloud-push { -webkit-mask-image: var(--icon-cloud-push); mask-image: var(--icon-cloud-push); }
+  .icon-cloud-mixed { -webkit-mask-image: var(--icon-cloud-mixed); mask-image: var(--icon-cloud-mixed); }
   .icon-browser { -webkit-mask-image: var(--icon-browser); mask-image: var(--icon-browser); }
   .icon-browser-head { -webkit-mask-image: var(--icon-browser-head); mask-image: var(--icon-browser-head); }
   .icon-browser-question { -webkit-mask-image: var(--icon-browser-question); mask-image: var(--icon-browser-question); }

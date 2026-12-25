@@ -269,6 +269,7 @@ const SETTING_WORDS = {
   email: 'settingsEmail', account: 'settingsAccount', canvas: 'settingsCanvas', gradesAddress: 'gradesAddress',
   freshCheckAwakeMinutes: 'settingsFreshCheckAwake', freshCheckAsleepMinutes: 'settingsFreshCheckAsleep', freshCheckOnlyWhenCharging: 'settingsFreshCheckCharging',
   quietHours: 'settingsQuietHours', quietHoursStart: 'settingsQuietHoursStart', quietHoursEnd: 'settingsQuietHoursEnd',
+  classroomPush: 'settingsClassroomPush',
 };
 
 module.exports = { REFUSED_FILE, WHOLE, begin, finish, settle, readRefused, noteRefused, clearRefused, describeRefused };

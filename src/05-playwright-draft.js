@@ -211,29 +211,16 @@ require('./27-diagnostics-forward.js').install();
 //      (npm run setup-browser) — the safe default, used for nothing else;
 //   3. channel: 'chrome' — if neither of those exist.
 // Details, and why this matters at all, are in 20-browser.js.
-const { isInstalled: ownBrowserInstalled, BINARY: OWN_BROWSER, forgetOpenTabs, waitUntilClosed } = require('./20-browser.js');
+const { launchOptions: browserOptions, forgetOpenTabs, waitUntilClosed } = require('./20-browser.js');
+// Ends a sign-in copy for Classroom push that has the profile open: a check never waits for it.
+const { askForProfile } = require('./services/classroom/17-classroom-push.js');
 const lightChecks = require('./80-light-checks.js');
 const { recordActivity, recordPosts, isNews, woken } = require('./22-class-activity.js');
 const { record: recordCheckStatus } = require('./25-check-status.js');
 const live = require('./28-live-state.js');
 const schoolCalendar = require('./33-school-calendar.js');
 const { placeholderDue } = schoolCalendar;
-const BROWSER = {
-  ...(SETTINGS.browserPath
-    ? { executablePath: path.resolve(PROJECT_ROOT, SETTINGS.browserPath) }
-    : ownBrowserInstalled()
-    ? { executablePath: OWN_BROWSER }
-    : { channel: 'chrome' }),
-  // The sign-ins encrypted with the real keychain, like a normal browser's.
-  // Playwright starts browsers with --use-mock-keychain, which on a Mac
-  // encrypts the profile's cookies with a stand-in key that isn't the
-  // person's own, so a copy of browser-profile was the school sign-ins.
-  // Without it the browser uses its "… Safe Storage" keychain item, with no
-  // prompt (tested: the item trusts the browser that made it). The flag
-  // only exists on a Mac; --password-store=basic, Linux's, stays: a server
-  // with no keyring would hang on it.
-  ignoreDefaultArgs: ['--use-mock-keychain'],
-};
+const BROWSER = browserOptions(SETTINGS);
 
 // Announcement memory is separate from assignment memory: they have a
 // different nature — no due dates, never "due soon", but freshness matters.
@@ -421,6 +408,7 @@ async function login(which = '') {
     return;
   }
   const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
+  await askForProfile();
   forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
   const ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
     ...BROWSER,               // a real browser, not a stripped-down chromium:
@@ -506,6 +494,7 @@ async function discover(which) {
   let ctx = null;
   try {
     const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
+    await askForProfile();
     forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
     ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
       ...BROWSER, headless: true, viewport: { width: 1280, height: 900 },
@@ -609,6 +598,7 @@ async function launchForCollection(withEdpuzzle, options, { windowOnly = false }
   const health = require('./63-browser-health.js');
   try {
     const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
+    await askForProfile();
     forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
     const ctx = await chromium.launchPersistentContext(PROFILE_DIR, options);
     health.worked();

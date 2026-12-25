@@ -54,6 +54,8 @@ login-finish-request.txt
 deleted-assignments.txt
 уведомление.txt
 .collection-lock
+classroom-push.lock
+classroom-push.stop
 ClassDash.app
 Проверить сейчас.app
 window-log.txt

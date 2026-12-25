@@ -479,6 +479,14 @@ const HANDLERS = {
     // state() in 71-check-pause.js. So data growing old overnight isn't
     // taken for a fault.
     automaticChecks: require('./71-check-pause.js').publicState(),
+    // Listening for Classroom saying something changed (settings.classroomPush):
+    // {state, why, since, lastChange}, null when it's off. See readState() in
+    // services/classroom/17-classroom-push.js.
+    classroomPush: (() => {
+      const s = require('./services/classroom/17-classroom-push.js').readState();
+      const iso = ms => (ms ? new Date(ms).toISOString() : null);
+      return s && { state: s.state, why: s.why || null, since: iso(s.since), lastChange: iso(s.lastChange) };
+    })(),
     // Whether a Full check reads anything a Quick check doesn't: Edpuzzle is
     // all it adds, so with Edpuzzle off the page hides its Full check button
     // (08-page.js, data-quick-only) and a client can too.
@@ -2115,6 +2123,12 @@ function start() {
       headless,
       start: kind => notifierActions.main(kind === 'full' ? 'check' : 'quickCheck', ''),
       changed: () => { notifierActions.redrawCards(); pushDash(); broadcastIfChanged(); },
+      log: line => console.log(line),
+    });
+    // And one whenever Google Classroom says something changed, when it's on.
+    require('./services/classroom/17-classroom-push.js').startListening({
+      headless,
+      start: () => notifierActions.main('quickCheck', ''),
       log: line => console.log(line),
     });
   });

@@ -64,7 +64,7 @@ const SHARED_SETTINGS = [
   // page, how many photos they keep) and what they notify about, and which
   // dashboard cards are hidden, which are the person's, not the screen's.
   'announcementPhotos', 'freshCheckAwakeMinutes', 'freshCheckAsleepMinutes', 'freshCheckOnlyWhenCharging',
-  'quietHours', 'quietHoursStart', 'quietHoursEnd',
+  'quietHours', 'quietHoursStart', 'quietHoursEnd', 'classroomPush',
   'classTimeoutMs', 'emptyTimeoutMs', 'passLimitMs', 'lightChecks', 'edpuzzleOwnWindow', 'showCheckBrowser', 'summaryHours', 'gradeAlerts', 'dashHidden',
 ];
 

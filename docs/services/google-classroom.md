@@ -33,6 +33,8 @@ Which classes get read is in Settings → **Classes**.
 
 Every 10 minutes, in the background, plus every Fresh check. Grades are read at most once an hour per class.
 
+**Check as soon as Classroom has something new** (on its page in Settings → Services, off by default) has Classroom tell ClassDash when something changes in a class, and a quick check runs a few seconds later. It works with the regular checks turned off too. While it's on, a hidden browser opens for a few seconds about every 15 minutes, to keep the connection signed in. How it works: [Push](../classroom-data-calls.md#push-hearing-about-new-work-right-away).
+
 ## How it's read
 
 ClassDash reads Classroom in a browser signed in to your school Google account, in two ways:
@@ -101,7 +103,7 @@ For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTR
 |---|---|
 | **Categories** | Assignments, Instructions, Announcements, Grades |
 | **Introduced** | v1.0.0 |
-| **Communication class** | [Cloud Polling](../services.md#communication-classes) |
+| **Communication class** | [Cloud Mixed](../services.md#communication-classes) |
 | **Code owners** | [@vemboy200](https://github.com/vemboy200) |
 | **Browser class** | [Background browser](../services.md#browser-classes) |
 | **Sign-in** | [Google sign-in](../services.md#sign-in-classes) |

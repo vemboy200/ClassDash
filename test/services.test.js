@@ -35,9 +35,9 @@ const needs = (d, n) => { const e = d.querySelector(`[data-needs="${n}"]`); retu
   ok(offered(d) === 'q,calendar', '+ Add service offers the rest: ' + offered(d));
   ok(d.getElementById('svc-add-menu').hidden, 'the add menu starts closed');
   const badges = id => [...d.querySelectorAll(`[data-svc-card="${id}"] .svc-badge`)].map(b => [...b.classList].find(c => c.startsWith('icon-'))).join();
-  ok(badges('classroom') === 'icon-cloud-polling,icon-browser' && badges('canvas') === 'icon-cloud-polling,icon-browser-question' &&
+  ok(badges('classroom') === 'icon-cloud-mixed,icon-browser' && badges('canvas') === 'icon-cloud-polling,icon-browser-question' &&
     badges('edpuzzle') === 'icon-cloud-polling,icon-browser-head' && badges('q') === 'icon-cloud-polling,icon-browser' && badges('calendar') === 'icon-cloud-polling',
-    'badges: polling on every card; hidden browser, ? for Canvas, a visible window for Edpuzzle, none for the feed');
+    'badges: both ways for Classroom, polling for the rest; hidden browser, ? for Canvas, a visible window for Edpuzzle, none for the feed');
   ok([...d.querySelectorAll('.svc-badge')].every(b => b.title), 'every badge says what it means');
   ok(/Not checked yet/.test(d.querySelector('[data-svc-card="classroom"] .svc-status').textContent), 'never checked: says so');
   ok(d.querySelector('[data-key="canvasToken"]').type === 'password' && d.querySelector('[data-key="canvas"]').type === 'password', 'address and token are masked');

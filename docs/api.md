@@ -125,6 +125,17 @@ automation:
 
 If the second half never runs, checking still comes back 10 hours later.
 
+## Listening to Google Classroom
+
+With **Check as soon as Classroom has something new** on (Settings → Services → Google Classroom, or `classroomPush` through `POST /api/settings`), ClassDash hears from Classroom when something changes and runs a quick check. `GET /api/status` and `/api/stream` say how it's going in `classroomPush`, which is `null` when it's off:
+
+| Field | What it is |
+|---|---|
+| `state` | `"listening"`, `"connecting"`, `"waiting"` (not listening on purpose), `"signedOut"` (Google wants a sign-in) or `"trouble"` (it didn't work, and is tried again) |
+| `why` | For `"waiting"`: `"paused"` (quiet hours or a pause), `"battery"`, `"app"` (the ClassDash app isn't open) or `"classes"` (no first check yet). Otherwise `null`. |
+| `since` | Since when, as an ISO time |
+| `lastChange` | When Classroom last said something changed, or `null`. It can be a draft, so there isn't always something new to find. |
+
 ## Sync between two computers
 
 **Settings → Sync** pairs two ClassDash computers. One is the master, which does the checking; the other follows it, keeps its own copy, and still works when it can't reach the master. A computer can follow one master, a master can have several followers, and a follower can't be followed.
