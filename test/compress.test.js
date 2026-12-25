@@ -16,7 +16,6 @@ for (const here of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) ok(!asked(here, 'gz
 const lan = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal);
 
 (async () => {
-  T.redraw(proj);
   const port = 20100 + Math.floor(Math.random() * 300);
   const srv = cp.spawn('node', ['17-api.js', '--network', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
@@ -30,6 +29,8 @@ const lan = Object.values(os.networkInterfaces()).flat().find(a => a.family === 
   let up = false;
   for (let i = 0; i < 80 && !up; i++) { up = !(await get('127.0.0.1', '/login', {})).error; if (!up) await sleep(100); }
   ok(up, 'server is listening');
+  // Before asking for the page twice: the server draws it when it starts.
+  await T.afterStartRedraw(proj, { dropShell: false });
 
   const local = await get('127.0.0.1', '/', cookie);
   ok(local.status === 200 && !local.headers['content-encoding'] && /<\/html>\s*$/.test(local.body.toString()), 'the page is sent plain to this computer');
