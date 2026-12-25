@@ -1,4 +1,4 @@
-// The Announcements tab: each class's Classroom posts, newest first, like the
+// The Announcements tab: each class's posts on Classroom and Canvas, newest first, like the
 // right column of the computer's page. A post the last check brought says
 // New; its attachments open (photos show, and open whole); with the
 // computer's AI on, a button has it read the post for homework.
@@ -21,7 +21,7 @@ struct AnnouncementsView: View {
                 if !store.hasAnnouncements {
                     if store.snapshot != nil { EmptyCard(text: "Update ClassDash on your computer to see announcements here.") }
                 } else if all.isEmpty {
-                    EmptyCard(text: "No announcements. They come from your classes' Google Classroom streams.")
+                    EmptyCard(text: "No announcements. They come from your classes on Google Classroom and Canvas.")
                 } else {
                     if fresh > 0 {
                         Toggle(isOn: $newOnly) {
@@ -43,7 +43,7 @@ struct AnnouncementsView: View {
     }
 }
 
-/// Swipe right for Open (in Classroom), left for Scan with the computer's
+/// Swipe right for Open (on its platform), left for Scan with the computer's
 /// AI; a full swipe runs either, like an assignment's swipes on Today. That's
 /// the normal layout: Settings → Swipes can change it.
 struct AnnouncementCard: View {
@@ -57,6 +57,7 @@ struct AnnouncementCard: View {
     @State private var photo: PhotoShown?
     @AppStorage(SwipeChoice.key) private var swipes = ""
 
+    private var service: Service { post.platform == "Canvas" ? .canvas : .classroom }
     private var fresh: Bool { post.fresh == true }
     /// Being read by the computer's AI, started here, on another device or by
     /// itself after a check. Only while the computer is there to say it's over:
@@ -76,7 +77,7 @@ struct AnnouncementCard: View {
         var out: [SwipeVerb: SwipeAction] = [:]
         // Sample data has no real posts: its Open is there to see, and does nothing.
         if let url = post.link.flatMap(URL.init(string:)) {
-            out[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if !store.isDemo { openURL(url) } }
+            out[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) { if !store.isDemo { openURL.platform(url, service: service) } }
         } else if store.isDemo {
             out[.open] = SwipeAction(title: "Open", glyph: .open, color: Theme.new, ink: Theme.onnew) {}
         }
@@ -138,7 +139,7 @@ struct AnnouncementCard: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            BrandIcon(service: .classroom, size: 24)
+            BrandIcon(service: service, size: 24)
             VStack(alignment: .leading, spacing: 1) {
                 Text(post.class).font(.system(size: 14, weight: .bold)).lineLimit(1)
                 let byline = [post.author, post.date].compactMap { $0 }.joined(separator: " · ")

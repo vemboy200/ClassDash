@@ -344,7 +344,7 @@ ${body}
 ${attachmentsBlock(p, photoBase)}
         <div class="actions">
           <button class="expand-btn" onclick="expandPost(this)" hidden>${escapeHtml(t('expand'))}</button>
-          <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener">${escapeHtml(t('openInClassroom'))}</a>
+          <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener">${escapeHtml(t(p.platform === 'Canvas' ? 'openInCanvas' : 'openInClassroom'))}</a>
         </div>
 ${aiOn ? `        <div class="ai-post-status" hidden></div>
 ${aiResultBlock(p, p.scan)}` : ''}

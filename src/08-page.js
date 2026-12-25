@@ -281,7 +281,7 @@ function dashboardView(data) {
     const photos = list.filter(a => a && a.photo && PHOTO_PATH.test(a.photo));
     const chips = list.filter(a => a && !photos.includes(a) && web(a.link));
     return {
-      id: p.id, class: p.class, author: p.author || null, date: p.date || null,
+      id: p.id, class: p.class, platform: p.platform === 'Canvas' ? 'Canvas' : 'Classroom', author: p.author || null, date: p.date || null,
       title: p.title || null, text: p.text || null, link: p.link || '',
       fresh: freshPosts.has(p.id), hadAttachments: list.length > 0,
       photos: photos.map(a => ({ photo: a.photo, title: a.title || null, link: web(a.link) ? a.link : null })),

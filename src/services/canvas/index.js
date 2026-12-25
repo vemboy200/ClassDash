@@ -57,7 +57,7 @@ function addresses(bridge) {
 async function read(bridge) {
   const r = await require('./10-canvas.js').collectCanvasPlanned(plan(bridge.settings), bridge.openPage);
   const log = bridge.log || (() => {});
-  log(`  Canvas: courses ${r.courses.length}, items ${r.items.length}` +
+  log(`  Canvas: courses ${r.courses.length}, items ${r.items.length}, announcements ${r.announcements.length}` +
     (r.pending.length ? `, waiting to publish: ${r.pending.join(', ')}` : ''));
   // Only after the token just worked: a token that failed can't make another.
   // A failed renewal doesn't fail the read, which went fine; it's said in the
@@ -69,7 +69,7 @@ async function read(bridge) {
     if (renewal && renewal.renewed) detail += ` · token renewed, good until ${renewal.expiresAt || 'unknown'}`;
     else if (renewal) detail += ` · couldn't renew the token: ${renewal.why}`;
   }
-  return { items: r.items, status: { ok: true, detail, fallback: !!r.fallback } };
+  return { items: r.items, announcements: r.announcements, status: { ok: true, detail, fallback: !!r.fallback } };
 }
 
 /**

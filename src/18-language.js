@@ -93,7 +93,7 @@ const DICTIONARIES = {
     reminderAdding: 'добавляю…',
     announcementsCaption: 'Сообщения учителей. Автоматические «добавлено задание» отсеяны.',
     transcriptsCaption: 'Место под разбор видео — сделаем позже.',
-    noAnnouncements: 'Пока ничего. Здесь появятся сообщения учителей из лент классов.',
+    noAnnouncements: 'Пока ничего. Здесь появятся сообщения учителей из Classroom и Canvas.',
 
     // Buttons and badges
     newLabel: 'новое',
@@ -107,6 +107,7 @@ const DICTIONARIES = {
     expand: 'раскрыть',
     collapse: 'свернуть',
     openInClassroom: 'открыть в Classroom',
+    openInCanvas: 'открыть в Canvas',
     attachment_image: 'Фото', attachment_pdf: 'PDF', attachment_doc: 'Документ', attachment_slides: 'Презентация',
     attachment_sheet: 'Таблица', attachment_form: 'Форма', attachment_video: 'Видео', attachment_link: 'Ссылка', attachment_file: 'Файл',
     photoOpenInDrive: 'открыть в Drive',
@@ -1403,7 +1404,7 @@ const DICTIONARIES = {
     reminderAdding: 'adding…',
     announcementsCaption: 'Posts from teachers. Automatic "new assignment" notices are filtered out.',
     transcriptsCaption: 'Room for video breakdowns — coming later.',
-    noAnnouncements: 'Nothing yet. Teacher posts from class streams will show up here.',
+    noAnnouncements: 'Nothing yet. Teacher posts from Classroom and Canvas will show up here.',
 
     newLabel: 'new',
     notUrgent: 'not urgent',
@@ -1416,6 +1417,7 @@ const DICTIONARIES = {
     expand: 'expand',
     collapse: 'collapse',
     openInClassroom: 'open in Classroom',
+    openInCanvas: 'open in Canvas',
     attachment_image: 'Photo', attachment_pdf: 'PDF', attachment_doc: 'Doc', attachment_slides: 'Slides',
     attachment_sheet: 'Sheet', attachment_form: 'Form', attachment_video: 'Video', attachment_link: 'Link', attachment_file: 'File',
     photoOpenInDrive: 'open in Drive',

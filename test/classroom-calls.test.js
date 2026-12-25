@@ -127,9 +127,11 @@ const fresh = newAnnouncementsOf([
   { id: 'post-3', class: 'Bio', sortTime: TODAY },               // really new
   { id: 'post-4', class: 'Bio', sortTime: TODAY - 30 * day },    // old, never shown by the page
   { id: 'post-5', class: 'Bio', sortTime: TODAY - 2 * day },     // within the margin of a dateless page post
-  { id: 'post-6', class: 'History', sortTime: TODAY - 30 * day }, // a class with nothing remembered
-], memoryPosts).map(x => x.id).join();
-ok('new: unseen and not older than the class\'s newest remembered post (two days\' margin)', fresh === 'post-3,post-5,post-6', fresh);
+  { id: 'post-6', class: 'History', sortTime: TODAY - 30 * day }, // a new class: old
+  { id: 'post-7', class: 'History', sortTime: TODAY - 6 * day },  // ...and this week's
+  { id: 'post-8', class: 'Bio', platform: 'Canvas', sortTime: TODAY - 6 * day }, // the same name on Canvas is a new class
+], memoryPosts, TODAY).map(x => x.id).join();
+ok('new: unseen and not older than the class\'s newest remembered post (two days\' margin); in a new class, only the last week\'s', fresh === 'post-3,post-5,post-7,post-8', fresh);
 
 // ---- the requests themselves: fetchInPage against a fake batchexecute ----
 const sent = [];

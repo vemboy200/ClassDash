@@ -4,6 +4,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Canvas announcements:** teachers' announcements on Canvas now show up with Classroom's, on the dashboard and in the iPhone app's Posts tab, with their title, files and links, a New badge, a notification and the AI scan. This works with only Canvas too.
+- **A new class doesn't flood you with old posts:** when a class is read for the first time, only its last week of announcements counts as new.
 - **One Canvas assignment could stop every check:** work that was locked and had no due date made each check end before it saved anything or told you what was new, on every platform. Checks now carry on.
 - **Canvas classes with more than 100 assignments:** ClassDash only read the first 100, oldest first, so new work never showed up in a long class. It now reads them all.
 - **A quiet Canvas class comes back:** like Classroom's, a Canvas class skipped for having nothing new was never looked at again. Every check now takes a quick look, and new work or a new grade brings it back.

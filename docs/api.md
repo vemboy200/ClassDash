@@ -19,7 +19,7 @@ It's always `null` for reminders, for hidden, turned-in, removed or already link
 
 ## AI scans of announcements
 
-Each announcement in `/api/announcements` has `scanning`: `true` while the AI is reading it for homework, whoever started that (the page, the iPhone app, or ClassDash itself after a check), and `false` otherwise, including when a scan failed or died partway. `/api/stream` sends an `update` when it starts and ends. Older versions of ClassDash don't send the field.
+Each announcement in `/api/announcements` has `platform` (`Classroom` or `Canvas`) and `scanning`: `true` while the AI is reading it for homework, whoever started that (the page, the iPhone app, or ClassDash itself after a check), and `false` otherwise, including when a scan failed or died partway. `/api/stream` sends an `update` when it starts and ends. Older versions of ClassDash don't send the field.
 
 `POST /api/action` with `{"action": "aiScan", "arg": "<base64url of a JSON list of ids>"}` starts one, and answers when it's done. Asking for one that's already being read doesn't read it twice: you get that scan's answer, or `{"ok": false, "busy": true, "why": "..."}` when it's running outside the server (the scan after a check).
 

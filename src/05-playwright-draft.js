@@ -213,7 +213,7 @@ require('./27-diagnostics-forward.js').install();
 // Details, and why this matters at all, are in 20-browser.js.
 const { isInstalled: ownBrowserInstalled, BINARY: OWN_BROWSER, forgetOpenTabs, waitUntilClosed } = require('./20-browser.js');
 const lightChecks = require('./80-light-checks.js');
-const { recordActivity, isNews, woken } = require('./22-class-activity.js');
+const { recordActivity, recordPosts, isNews, woken } = require('./22-class-activity.js');
 const { record: recordCheckStatus } = require('./25-check-status.js');
 const live = require('./28-live-state.js');
 const schoolCalendar = require('./33-school-calendar.js');
@@ -805,9 +805,9 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     // access token there's no tab at all: the API is asked directly.
     let result;
     try {
-      const { items, status } = SERVICES.result(await CANVAS.read(
+      const { items, announcements, status } = SERVICES.result(await CANVAS.read(
         { ...CANVAS_BRIDGE, openPage: async () => (await canvasBrowser()).newPage(), log: console.log }));
-      result = { cls: { id: 'canvas', name: 'Canvas' }, items, ok: status.ok, detail: status.detail, fallback: status.fallback };
+      result = { cls: { id: 'canvas', name: 'Canvas' }, items, announcements: announcements.filter(p => !EXCLUSIONS.includes(p.class)), ok: status.ok, detail: status.detail, fallback: status.fallback };
     } catch (e) {
       console.error(`  error on Canvas: ${e.message}`);
       result = { cls: { id: 'canvas', name: 'Canvas' }, items: [], ok: false, error: e.message };
@@ -1636,8 +1636,7 @@ function redrawPage() {
   };
 
   const items = readJsonOrDefault(STATE_FILE, []);
-  // Announcements come from Classroom only.
-  const announcements = CLASSROOM_ENABLED ? readJsonOrDefault(STREAM_FILE, []) : [];
+  const announcements = shownPosts(readJsonOrDefault(STREAM_FILE, []));
   const freshMarks = readJsonOrDefault(FRESH_FILE, { assignments: [], announcements: [] });
 
   const { burning, later, undated, deferred, overdue, gone } =
@@ -1702,6 +1701,14 @@ function newWorkWording(items) {
 }
 
 /**
+ * The saved announcements there still are: turning Classroom off drops its
+ * posts, as it does its assignments. Canvas's stay, again like its assignments.
+ * Posts saved before Canvas had any don't all say where they're from.
+ */
+const shownPosts = (posts, classroomOn = CLASSROOM_ENABLED) =>
+  (Array.isArray(posts) ? posts : []).filter(p => classroomOn || p.platform === 'Canvas');
+
+/**
  * The announcements just read that are news: not seen before AND not older
  * than what memory already has from that class. Classroom's data calls
  * (16-classroom-calls.js) return a class's newest 100 announcements, where
@@ -1709,16 +1716,21 @@ function newWorkWording(items) {
  * history, not news, so they mustn't badge, pop up or go to the AI scan.
  * Two days of margin, because posts the page read have a date with no time
  * ("Dec 9") and so an approximate sortTime; a really new post is always
- * newer than every one remembered.
+ * newer than every one remembered. In a class with none remembered (a new
+ * one, or Canvas's the first time they're read) only the last week's are news.
+ * The same class name on Classroom and on Canvas is two classes here.
  */
 const NEWS_MARGIN_MS = 2 * 24 * 3600 * 1000;
-function newAnnouncementsOf(read, memory) {
+const NEW_CLASS_NEWS_MS = 7 * 24 * 3600 * 1000;
+function newAnnouncementsOf(read, memory, now = new Date()) {
+  const from = x => `${x.platform === 'Canvas' ? 'Canvas' : 'Classroom'} ${x.class}`;
   const seen = new Set(memory.map(x => x.id));
   const newest = new Map();
   for (const x of memory) {
-    if (typeof x.sortTime === 'number') newest.set(x.class, Math.max(newest.get(x.class) || 0, x.sortTime));
+    if (typeof x.sortTime === 'number') newest.set(from(x), Math.max(newest.get(from(x)) || 0, x.sortTime));
   }
-  const isHistory = x => typeof x.sortTime === 'number' && newest.has(x.class) && x.sortTime < newest.get(x.class) - NEWS_MARGIN_MS;
+  const isHistory = x => typeof x.sortTime === 'number' &&
+    x.sortTime < (newest.has(from(x)) ? newest.get(from(x)) - NEWS_MARGIN_MS : now - NEW_CLASS_NEWS_MS);
   return read.filter(x => !seen.has(x.id) && !isHistory(x) && isNews(x));
 }
 
@@ -1778,7 +1790,7 @@ function assignmentsForProgress(memory, readItems, reported, broken) {
 // word in this whole thing.
 module.exports = {
   parseDue, deadline, detectErrorPage, notify, diffWithPrevious, rememberCollection,
-  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress, newAnnouncementsOf, newWorkWording,
+  sortIntoBuckets, readMutedIds, readHiddenIds, readDeletedIds, lockState, DELETED_FILE, announcementsForProgress, assignmentsForProgress, newAnnouncementsOf, shownPosts, newWorkWording,
   LOCK_FILE, PROFILE_DIR, killLeftoverBrowser,
   teacherNamesFromPeoplePage, classesNeedingTeacher, withKnownTeachers, saveClassroomTeachers, resolveClasses,
   flippedFromTurnedIn, looksMisread, keepTurnedIn, scrapeClassChecked, TURNED_IN_THRESHOLD, TURNED_IN_LOG,
@@ -1903,8 +1915,8 @@ if (require.main !== module) return;
   // The same for announcements: the in-progress pages show last run's posts
   // for classes not yet read, on top of the ones that have been.
   let announcementMemory = [];
-  if (CLASSROOM_ENABLED && fs.existsSync(STREAM_FILE)) {
-    try { announcementMemory = JSON.parse(fs.readFileSync(STREAM_FILE, 'utf8')); } catch {}
+  if (fs.existsSync(STREAM_FILE)) {
+    try { announcementMemory = shownPosts(JSON.parse(fs.readFileSync(STREAM_FILE, 'utf8'))); } catch {}
   }
 
   // The list is re-read on every run: the user might have clicked "not
@@ -2014,8 +2026,9 @@ if (require.main !== module) return;
   // signup forms Classroom still renders, was never going stale.
   recordActivity([...new Set([
     ...collected.filter(x => !/^completed\b/i.test(x.type || '')).map(x => x.class),
-    ...announcements.map(p => p.class),
+    ...announcements.filter(p => p.platform !== 'Canvas').map(p => p.class),
   ])]);
+  recordPosts(announcements.filter(p => p.platform === 'Canvas').map(p => ({ class: p.class, at: p.sortTime })));
 
   // PER-PLATFORM STATUS — "did the last check actually work?"
   //
@@ -2092,8 +2105,9 @@ if (require.main !== module) return;
   // Live separately from assignments: they have no due dates, they're
   // never "due soon", but freshness matters. So they get their own memory.
   let messageMemory = [];
-  if (CLASSROOM_ENABLED && fs.existsSync(STREAM_FILE)) {
-    try { messageMemory = JSON.parse(fs.readFileSync(STREAM_FILE, 'utf8')); } catch {}
+  const readBefore = fs.existsSync(STREAM_FILE);
+  if (readBefore) {
+    try { messageMemory = shownPosts(JSON.parse(fs.readFileSync(STREAM_FILE, 'utf8'))); } catch {}
   }
   const newAnnouncements = newAnnouncementsOf(announcements, messageMemory);
 
@@ -2120,7 +2134,7 @@ if (require.main !== module) return;
   for (const post of announcements) merged.set(post.id, post);
   const allAnnouncements = [...merged.values()];
   // Saved before the feed stopped at class comments: their comments go now.
-  for (const post of allAnnouncements) post.text = withoutComments(post.text);
+  for (const post of allAnnouncements) if (post.platform !== 'Canvas') post.text = withoutComments(post.text);
 
   // SORTED BY DATE, freshest on top.
   //
@@ -2296,8 +2310,9 @@ if (require.main !== module) return;
   // A new announcement is just as much a reason to say something as a new
   // assignment. "The quiz is moved" matters more than half the assignment
   // list, and it only lives in the feed. The first run doesn't count —
-  // everything looks new there.
-  const freshAnnouncements = messageMemory.length ? newAnnouncements : [];
+  // everything looks new there. A check that found none still counts as one,
+  // or a school's first announcement would go by without a word.
+  const freshAnnouncements = readBefore ? newAnnouncements : [];
 
   // EXPIRED COOKIES ARE REPORTED SEPARATELY, AHEAD OF EVERYTHING ELSE.
   //

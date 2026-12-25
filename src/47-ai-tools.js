@@ -212,7 +212,6 @@ const TOOLS = [
       const all = api().HANDLERS['/api/announcements'](api().gather());
       const limit = Math.max(1, Math.min(30, Math.floor(Number(args.limit) || 10)));
       const list = all.filter(p => !args.class || sameClass(p.class, args.class))
-        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
         .slice(0, limit)
         .map(p => ({ class: p.class, date: p.date, title: p.title, text: p.text, link: p.link }));
       return { count: list.length, announcements: list };

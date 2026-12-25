@@ -31,6 +31,7 @@ On its page in Settings → Services:
 
 - **Assignments**, with their due dates.
 - **Instructions**, with every check, under each card's **Instructions** drop-down.
+- **Announcements**, with their files, links and pictures as chips that open them in Canvas. They're in the same list as Classroom's, with the same New badge, notification and AI scan. The first time a class's announcements are read, only the last week's count as new.
 - **Locked work** (not open yet, or waiting on earlier work in a module) waits under **Ahead** with a note saying when it opens, and never counts as due soon. **Closed** work (its "available until" date passed) shows under Overdue.
 - **Grades**: each course's current score and letter grade, plus the teacher's categories (Tests, Homework…) with their weights and ClassDash's own estimate from them. Where a teacher hides the overall percent, the Grades list shows that estimate with a ~. See [Grades](../grades.md).
 
@@ -50,6 +51,7 @@ Both ways ask Canvas's official API for the same information, but sign in differ
 - A token expires. Your school sets how long a token can last: 90 or 120 days at some schools, only 30 at others. Make a new one when it runs out, or turn on **Renew the token by itself**.
 - Google sign-in only works for schools whose Canvas opens with "Sign in with Google", and Canvas's sign-in redirects sometimes need a retry.
 - Unpublished courses don't show, because Canvas hides them.
+- Announcements: replies aren't read, pictures show as a chip instead of the picture, and messages your school sends to everyone (the banner on Canvas's own dashboard) aren't included.
 
 ## Troubleshooting
 
@@ -72,13 +74,14 @@ For contributors; how ClassDash works inside is in [CONTRIBUTING.md](../../CONTR
 - **Google sign-in**: `askViaPage` calls it from inside the already-open, signed-in browser page, so the request rides its session cookies. Works fine headless. The API is official, but this isn't the documented way to authenticate: no OAuth app registration and no access token.
 - **API (access token)**: `askWithToken` sends the same paths from Node with `Authorization: Bearer`, with no browser and no sign-in. The documented way. Tokens expire and some schools don't let students create them, which is why the sign-in way stays as the fallback.
 - **Renewing the token**: [`20-token-renew.js`](../../src/services/canvas/20-token-renew.js), after a check that read Canvas with the token, when `canvasTokenRenew` is on. It posts to `/api/v1/users/self/tokens` with the token itself, which Canvas allows; the school's expiry limit still applies, and its refusal names the limit, which is then asked for. A token can't list tokens (404) but can delete one by id, so the ids of tokens ClassDash makes are kept in `canvas-token.json`.
+- **Announcements** come from `/api/v1/announcements`, one request per course, back about a school year. `postsFrom()` turns them into the same post shape as Classroom's, with the title as the text's first line. A course that refuses the request just has none.
 - **Materials** come from Canvas's Pages endpoint (`/api/v1/courses/:id/pages`), in the same shared item shape as Classroom's. Canvas Files aren't collected: every upload, the syllabus PDF included, is too broad and noisy to map onto "new material worth mentioning" the way a Page is.
 
 ## Details
 
 | | |
 |---|---|
-| **Categories** | Assignments, Instructions, Grades |
+| **Categories** | Assignments, Instructions, Announcements, Grades |
 | **Introduced** | v1.0.0 |
 | **Communication class** | [Cloud Polling](../services.md#communication-classes) |
 | **Code owners** | [@vemboy200](https://github.com/vemboy200) |

@@ -115,6 +115,92 @@ function cleanDescription(html) {
     : text;
 }
 
+// How far back announcements are read: about a school year.
+const ANNOUNCEMENTS_SINCE_MS = 300 * 24 * 3600 * 1000;
+const MAX_ATTACHMENTS = 20;
+
+/** What kind of file it is, in the words announcement attachments use, from its type or its name. */
+function fileKind(type, name) {
+  const s = String(type || '').toLowerCase(), ext = (/\.([a-z0-9]+)$/i.exec(String(name || '')) || [])[1] || '';
+  const is = (inType, exts) => inType.test(s) || exts.test(ext);
+  return is(/^image\//, /^(png|jpe?g|gif|webp|heic)$/i) ? 'image'
+    : is(/pdf/, /^pdf$/i) ? 'pdf'
+    : is(/presentation|powerpoint/, /^pptx?$/i) ? 'slides'
+    : is(/spreadsheet|excel/, /^(xlsx?|csv)$/i) ? 'sheet'
+    : is(/msword|wordprocessing/, /^docx?$/i) ? 'doc'
+    : is(/^video\//, /^(mp4|mov|webm)$/i) ? 'video' : 'file';
+}
+
+/**
+ * An announcement's attachments: the file added to it, then the links, files
+ * and pictures inside its text, which would be lost when the text is made
+ * plain. Pictures are links too: Canvas only shows them signed in.
+ */
+function announcementAttachments(a) {
+  const out = [];
+  const add = (kind, title, address) => {
+    let link;
+    try { link = new URL(String(address || '').replace(/&amp;/g, '&'), SITE + '/'); } catch { return; }
+    if (!/^https?:$/.test(link.protocol) || out.length >= MAX_ATTACHMENTS || out.some(x => x.link === link.href)) return;
+    out.push({ kind, title: String(title || link.hostname + link.pathname).slice(0, 200), link: link.href });
+  };
+  for (const f of Array.isArray(a.attachments) ? a.attachments : []) {
+    if (f && f.url) add(fileKind(f['content-type'], f.filename || f.display_name), f.display_name || f.filename, f.url);
+  }
+  const attribute = (tag, name) => (new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag) || []).slice(1).find(x => x !== undefined);
+  const html = String(a.message || '');
+  for (const [, tag, inside] of html.matchAll(/<a(\s[^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const href = attribute(tag, 'href');
+    if (!href || href.startsWith('#')) continue;
+    const words = (cleanDescription(inside) || '').replace(/\s+/g, ' ');
+    const isFile = /\binstructure_file_link\b/.test(attribute(tag, 'class') || '') || /\/files\/\d+/.test(href);
+    const title = words || attribute(tag, 'title');
+    add(isFile ? fileKind('', attribute(tag, 'title') || words) : 'link', title, href);
+  }
+  for (const [, tag] of html.matchAll(/<img(\s[^>]*)>/gi)) {
+    const src = attribute(tag, 'src');
+    // A formula is a picture too: Canvas draws them, and they're not photos.
+    if (!src || /\/equation_images\//.test(src) || /\bequation_image\b/.test(attribute(tag, 'class') || '')) continue;
+    add('image', attribute(tag, 'alt') || 'Image', src);
+  }
+  return out;
+}
+
+/**
+ * A course's announcements as the shared post shape (Classroom's is in
+ * 16-classroom-calls.js). A Classroom post has no title, so its first line
+ * stands in for one, and everything that shows a post shows its text: here the
+ * real title is put in front of the text, for the same result.
+ */
+function postsFrom(announcements, course, now = new Date()) {
+  const posts = [];
+  for (const a of announcements) {
+    const at = Date.parse(a.posted_at || a.created_at);
+    // One set to go up later isn't posted yet.
+    if (!a.id || !(at <= now.getTime())) continue;
+    const day = new Date(at);
+    const sameDay = day.toDateString() === now.toDateString();
+    const date = sameDay ? day.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+      : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+    const title = String(a.title || '').trim(), body = cleanDescription(a.message) || '';
+    posts.push({
+      platform: 'Canvas',
+      type: 'announcement',
+      class: course.name,
+      // Its own prefix, for the reason assignments and pages have theirs.
+      id: `canvas-post-${a.id}`,
+      author: (a.author && a.author.display_name) || a.user_name || null,
+      date,
+      title: title || body.split('\n')[0] || 'Announcement',
+      text: title && !body.startsWith(title) ? [title, body].filter(Boolean).join('\n') : body,
+      attachments: announcementAttachments(a),
+      link: a.html_url || `${SITE}/courses/${course.id}/announcements`,
+      sortTime: at,
+    });
+  }
+  return posts.sort((x, y) => y.sortTime - x.sortTime);
+}
+
 const REQUEST_TIMEOUT_MS = 30000;
 // Settings waits on the test before saving, so it gets less.
 const TEST_TIMEOUT_MS = 15000;
@@ -484,15 +570,30 @@ async function readCanvas(ask) {
     `/api/v1/courses/${course.id}/assignments` +
     '?include[]=submission&include[]=score_statistics&per_page=100&order_by=due_at');
 
+  // Canvas gives the last two weeks unless it's told otherwise. active_only:
+  // never one the teacher hasn't posted yet (Pages, below, does send drafts).
+  // A course that refuses is a course without announcements, not a failed check.
+  const day = ms => new Date(ms).toISOString().slice(0, 10);
+  const askPosts = async course => {
+    try {
+      return postsFrom(await ask(`/api/v1/announcements?context_codes[]=course_${course.id}` +
+        `&start_date=${day(now - ANNOUNCEMENTS_SINCE_MS)}&end_date=${day(now + 864e5)}&active_only=true&per_page=50`), course);
+    } catch (e) {
+      console.warn(`  Canvas: no announcements for ${course.name} (${e.message})`);
+      return [];
+    }
+  };
+
   // A skipped course is never read, so nothing could end its being skipped:
-  // its assignments alone are still looked at, and one with something new is
-  // read again in this same check. A look that fails leaves it skipped.
+  // its assignments and announcements are still looked at, and one with
+  // something new is read again in this same check. A look that fails leaves
+  // it skipped.
   const lookedAt = new Map();
   for (const course of availableNow.filter(c => isClassStale(c.name))) {
     try {
-      const assignments = await askAssignments(course);
-      if (!wakeIfActive(course.name, publishedIn(assignments, now))) continue;
-      lookedAt.set(course.id, assignments);
+      const assignments = await askAssignments(course), posts = await askPosts(course);
+      if (!wakeIfActive(course.name, [...publishedIn(assignments, now), ...posts.map(p => ({ id: p.id, at: p.sortTime }))])) continue;
+      lookedAt.set(course.id, { assignments, posts });
       console.log(`  Canvas: something new in a skipped course: ${course.name}`);
     } catch (e) {
       console.warn(`  Canvas: couldn't look at the skipped course ${course.name} (${e.message})`);
@@ -518,14 +619,16 @@ async function readCanvas(ask) {
     console.log(`  Canvas: skipping last year's courses: ${lastYear.join(', ')}`);
   }
 
-  const items = [];
+  const items = [], announcements = [];
   // Every assignment with its score, turned in or not, for the Grades
   // center (40-grades.js) — from the same call, before the turned-in ones
   // are dropped below.
   const gradebook = {};
   const weights = {};
   for (const course of active) {
-    const assignments = lookedAt.get(course.id) || await askAssignments(course);
+    const looked = lookedAt.get(course.id);
+    const assignments = looked ? looked.assignments : await askAssignments(course);
+    announcements.push(...(looked ? looked.posts : await askPosts(course)));
     try { gradebook[course.name] = assignments.map(a => require('../q/40-grades.js').canvasAssignment(a)); } catch { /* the grades center just won't have this course's work */ }
     // The course's assignment groups (Tests, Homework…) with their weights
     // and drop rules, so ClassDash can estimate a grade the teacher hides.
@@ -650,7 +753,7 @@ async function readCanvas(ask) {
     require('../q/40-grades.js').saveCanvasGrades(availableNow.filter(c => !isClassStale(c.name) || require('../q/40-grades.js').canvasGrade(c)), gradebook, new Date(), weights);
   } catch (e) { console.log(`  Canvas: grades not saved: ${e.message}`); }
 
-  return { items, courses, pending };
+  return { items, announcements, courses, pending };
 }
 
-module.exports = { nextPage, publishedIn, collectCanvas, collectCanvasPlanned, testSettings, lockOf, normalizeCanvasSite, SITE };
+module.exports = { nextPage, publishedIn, postsFrom, collectCanvas, collectCanvasPlanned, testSettings, lockOf, normalizeCanvasSite, SITE };

@@ -68,7 +68,7 @@ const os = require('os');
 const { PROJECT_ROOT } = require('./00-project-root.js');
 
 const {
-  sortIntoBuckets, readMutedIds, readHiddenIds,
+  sortIntoBuckets, readMutedIds, readHiddenIds, shownPosts,
 } = require('./05-playwright-draft.js');
 const { t, currentLanguage } = require('./18-language.js');
 // The calendar-day counter lives in 08-page: no circular dependency,
@@ -558,6 +558,7 @@ const HANDLERS = {
       id: p.id,
       class: p.class,
       sourceClass: p.sourceClass || p.class,
+      platform: p.platform === 'Canvas' ? 'Canvas' : 'Classroom',
       author: p.author || null,
       date: p.date || null,
       title: p.title || null,
@@ -997,8 +998,7 @@ function currentDash() {
   const settings = require('./19-settings.js').read();
   const view = JSON.parse(JSON.stringify(dashboardView({
     ...d,
-    // Announcements come from Classroom only, as on the page.
-    announcements: settings.classroomEnabled !== false ? d.announcements : [],
+    announcements: shownPosts(d.announcements, settings.classroomEnabled !== false),
     freshIds: new Set(marks.assignments || []),
     freshAnnouncements: new Set(marks.announcements || []),
     updatedAt: d.collectedAt || d.now,

@@ -50,7 +50,7 @@ struct APIStatus: Codable {
     var aiScan: Bool?
 }
 
-/// /api/announcements: a post in a class's Classroom stream, with its
+/// /api/announcements: a teacher's post on Classroom or Canvas, with its
 /// attachments and what the last AI scan of it did.
 struct APIAnnouncement: Codable, Identifiable {
     struct Attachment: Codable {
@@ -77,6 +77,8 @@ struct APIAnnouncement: Codable, Identifiable {
     }
     var id: String
     var `class`: String
+    /// Classroom or Canvas; nil from an older computer, which only had Classroom's.
+    var platform: String?
     var author: String?
     var date: String?
     var title: String?
@@ -235,7 +237,7 @@ struct Snapshot: Codable {
     var reminders: [APIAssignment]? = nil
     /// Marked Not urgent (/api/not-urgent); nil from a computer without it.
     var notUrgent: [APIAssignment]? = nil
-    /// Classroom announcements, newest first; nil when the computer didn't send them.
+    /// Teachers' announcements, newest first; nil when the computer didn't send them.
     var announcements: [APIAnnouncement]? = nil
 
     /// What the actions change (OfflineQueue.swift).

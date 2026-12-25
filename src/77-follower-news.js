@@ -164,8 +164,8 @@ function news(seen, now, at = new Date()) {
     .filter(c => !seen.classes.includes(c) && now.items.every(x => x.class !== c || !seenItems.has(idOf(x))) &&
       now.items.some(x => x.class === c && freshIds.has(idOf(x))));
   const notableNew = [...burning, ...later, ...undated].filter(x => freshIds.has(idOf(x)) && !newlyOpenedClasses.includes(x.class));
-  const posts = s.classroomEnabled === false ? [] : now.posts;
-  const freshAnnouncements = !seen.posts.length ? [] : core.newAnnouncementsOf(posts, posts.filter(x => seenPosts.has(x.id))).filter(x => !seenPosts.has(x.id) && marked(marks.announcements, x.id));
+  const posts = core.shownPosts(now.posts, s.classroomEnabled !== false);
+  const freshAnnouncements = !seen.posts.length && !seen.assignments.length ? [] : core.newAnnouncementsOf(posts, posts.filter(x => seenPosts.has(x.id)), at).filter(x => !seenPosts.has(x.id) && marked(marks.announcements, x.id));
 
   // The summary, once per summary hour, in the same log as this computer's own
   // checks keep, so the two can't both show it.

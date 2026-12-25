@@ -82,6 +82,21 @@ function recordActivity(classNames, when = Date.now()) {
 }
 
 /**
+ * A class posted at these times ([{ class, at }]). Unlike being read, an old
+ * post says nothing about now, so this only ever moves a class's activity
+ * forward, and only to when the post was made. A class with nothing recorded
+ * is left that way: an old post copied into a new class isn't it going quiet.
+ */
+function recordPosts(posts) {
+  const newest = new Map();
+  for (const p of posts) if (p.at > (newest.get(p.class) || 0)) newest.set(p.class, p.at);
+  for (const [name, at] of newest) {
+    const last = classLastActivity(name);
+    if (last !== null && at > last) recordActivity([name], at);
+  }
+}
+
+/**
  * The most recent moment this project has ever recorded a class as
  * active. Returns null when there's no entry at all: a class that's
  * brand new, or one this file has simply never been told about yet.
@@ -143,4 +158,4 @@ function isNews(item) {
   return !woken.has(item.class) || woken.get(item.class).has(item.id);
 }
 
-module.exports = { classLastActivity, isClassStale, recordActivity, wakeIfActive, isNews, woken };
+module.exports = { classLastActivity, isClassStale, recordActivity, recordPosts, wakeIfActive, isNews, woken };
