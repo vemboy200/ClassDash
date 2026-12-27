@@ -346,7 +346,7 @@ const stateFile = () => path.join(PROJECT_ROOT, 'live', STATE_NAME);
  *   connecting  it's being opened
  *   waiting     not listening on purpose, `why`: 'paused' (quiet hours or a
  *               pause), 'battery', 'app' (the app isn't open), 'classes' (no
- *               class list yet)
+ *               class list yet), 'internet' (there's none)
  *   signedOut   Google wants a sign-in
  *   trouble     it didn't work, and is tried again
  */
@@ -406,21 +406,25 @@ function watchesFor(watches, classes) {
  */
 function checkStarter({ start, busy, log, times = TIMES }) {
   let timer = null, last = -Infinity;
+  let changed = false; // or only catching up on what may have been missed
   const go = () => {
     timer = null;
     // One is running: it may have read that class already, so another follows.
     if (busy()) { timer = setTimeout(go, times.settle); timer.unref(); return; }
     last = Date.now();
-    log('Classroom says something changed: running a quick check');
+    log(changed ? 'Classroom says something changed: running a quick check'
+      : 'Classroom push: listening again after a gap, running a quick check for anything missed');
+    changed = false;
     start('quick');
   };
   return {
-    heard() {
+    heard() { changed = true; this.soon(); },
+    soon() {
       if (timer) return;
       timer = setTimeout(go, Math.max(times.settle, last + times.between - Date.now()));
       timer.unref();
     },
-    cancel() { clearTimeout(timer); timer = null; },
+    cancel() { clearTimeout(timer); timer = null; changed = false; },
   };
 }
 
@@ -429,9 +433,10 @@ function checkStarter({ start, busy, log, times = TIMES }) {
  *
  *   start(kind)   runs a check
  *   log           a line for the server's log (never a class's name)
- *   copySign, open  the capture and the channel; the tests put in their own
+ *   copySign, open, reach  the capture, the channel, and whether there's any
+ *                 internet; the tests put in their own
  */
-function startListening({ headless = false, start, log, copySign = captureApart, open = listen, times = TIMES }) {
+function startListening({ headless = false, start, log, copySign = captureApart, open = listen, reach = () => require('../../60-network-check.js').online([`${ORIGIN}/`], { tries: 1 }), times = TIMES }) {
   const schedule = require('../../52-check-schedule.js');
   const { readCollection } = require('../../28-live-state.js');
   const { lockHeld } = require('../../20-browser.js');
@@ -468,12 +473,23 @@ function startListening({ headless = false, start, log, copySign = captureApart,
     const away = deafSince === null ? Infinity : Date.now() - deafSince;
     deafSince = null;
     const minutes = schedule.minutesSinceLastCollection();
-    if (away > times.gap && minutes !== null && minutes >= 10) checks.heard();
+    if (away > times.gap && minutes !== null && minutes >= 10) checks.soon();
   }
 
   async function keepListening(signal) {
     let next = null, failures = 0;
-    const wait = async () => { await sleep(times.retry[Math.min(failures++, times.retry.length - 1)], signal); };
+    // The waits between tries get longer because a browser is opened for each.
+    // With no internet it's only asked whether there is some again, every few
+    // seconds, and then tried right away.
+    const wait = async () => {
+      if (!await reach()) {
+        log('Classroom push: no internet, listening again when it\'s back');
+        do { say('waiting', 'internet'); await sleep(times.look, signal); } while (!signal.aborted && !await reach());
+        failures = 0;
+        return;
+      }
+      await sleep(times.retry[Math.min(failures++, times.retry.length - 1)], signal);
+    };
     const copy = async () => {
       // Somebody has the browser: looked at here, so no process is started for it.
       if (checking() || lockHeld(PROFILE_DIR)) return { busy: true };
@@ -524,6 +540,7 @@ function startListening({ headless = false, start, log, copySign = captureApart,
         // Refused halfway, the one copied meanwhile may still be good. Refused
         // at the door, it isn't.
         if (!openedAt) next = null;
+        else if (!await reach()) { await wait(); continue; }
       }
       // One that listened for a while ended the way they all do: on to the
       // next. One that didn't would have a browser opened over and over.

@@ -155,6 +155,7 @@ Two groups, in one class on 12-21, matched nothing that's published. They could 
 - **Drafts send a lot of messages,** so checks started this way are at least a minute apart, and one more always follows the last message.
 - **When it listens:** while the app is open, outside quiet hours and pauses, and not on battery if you've chosen **Only while charging**. It listens with the regular checks turned off too.
 - **Catching up:** if it wasn't listening for more than 5 minutes (the computer was asleep, or quiet hours just ended), one check runs once it's listening again, unless there was one in the last 10 minutes.
+- **When the internet goes away,** it asks every 15 seconds whether it's back, without opening a browser, and then connects again right away.
 - **The regular checks stay,** as you've set them, for everything else.
 
 Classroom's page in Settings → Services shows how it's going under the switch, and programs get the same from [`/api/status`](api.md) as `classroomPush`.

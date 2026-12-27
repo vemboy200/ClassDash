@@ -92,8 +92,8 @@ eq([want({}), want({ settings: {} }), want({ settings: { classroomPush: true, cl
 
   // ---- from messages to checks ----
   const times = { ...P.TIMES, settle: 30, between: 300 };
-  let started = [], isBusy = false;
-  const c = P.checkStarter({ start: k => started.push([k, Date.now()]), busy: () => isBusy, log: () => {}, times });
+  let started = [], isBusy = false; const said = [];
+  const c = P.checkStarter({ start: k => started.push([k, Date.now()]), busy: () => isBusy, log: l => said.push(l), times });
   t0 = Date.now();
   const draft = setInterval(() => c.heard(), 10); // a teacher writing a draft
   await sleep(450); clearInterval(draft); c.heard(); const lastMessage = Date.now();
@@ -105,13 +105,20 @@ eq([want({}), want({ settings: {} }), want({ settings: { classroomPush: true, cl
   eq(started.length, 0, 'waits for a check that\'s running');
   isBusy = false; await until(() => started.length);
   eq(started.length, 1, 'and then runs its own');
+  ok(said.every(l => /something changed/.test(l)), 'the log says why');
+  said.length = started.length = 0; await sleep(310); c.soon(); await until(() => started.length);
+  ok(said.length === 1 && !/something changed/.test(said[0]) && /missed/.test(said[0]), 'and doesn\'t say Classroom did when it\'s only catching up');
+  said.length = started.length = 0; await sleep(310); c.soon(); c.heard(); await until(() => started.length);
+  ok(/something changed/.test(said[0]) && started.length === 1, 'unless it did meanwhile');
 
   // ---- all of it together ----
   const hostState = extra => fs.writeFileSync('host-state.json', JSON.stringify({ at: Date.now(), asleep: false, onBattery: false, ...extra }));
   hostState(); fs.writeFileSync('last-collection.json', '[]');
   const lines = [], opens = []; let copies = 0, copyAnswer = () => ({ sign: { ...sign(), n: ++copies } }); started = [];
   const fast = { ...P.TIMES, look: 40, refresh: 60, reopen: 10, settle: 20, between: 50, gap: 100, retry: [40, 80, 5000] };
+  let internet = true, asked = 0;
   const stop = P.startListening({
+    reach: async () => { asked++; return internet; },
     start: k => started.push(k), log: l => lines.push(l), times: fast, copySign: async () => copyAnswer(),
     open: (s, o) => new Promise(resolve => { opens.push({ s, o, end: resolve }); o.signal.addEventListener('abort', () => resolve('stopped')); setTimeout(() => { o.opened(); o.alive(); }, 5); }),
   });
@@ -135,6 +142,17 @@ eq([want({}), want({ settings: {} }), want({ settings: { classroomPush: true, cl
   await sleep(200); eq(started.length, 0, 'nothing runs in them');
   S.write('quietHours', false); await until(() => started.length);
   eq(started, ['quick'], 'one check for what was missed');
+  // The internet goes away, for longer than any wait between tries.
+  await until(() => P.readState().state === 'listening');
+  internet = false; const openings = opens.length; asked = 0;
+  opens[opens.length - 1].end('failed: terminated');
+  await until(() => P.readState().state === 'waiting');
+  eq(P.readState().why, 'internet', 'says when there\'s no internet');
+  const then = copies; await sleep(500);
+  ok(asked > 5 && copies === then && opens.length === openings, 'asks for it again and again, without opening a browser');
+  internet = true; t0 = Date.now();
+  await until(() => P.readState().state === 'listening');
+  ok(Date.now() - t0 < 300, `and listens again right after it's back (${Date.now() - t0} ms)`);
   // A sign-in Google refuses.
   copyAnswer = () => { copies++; return { signedOut: true }; }; copies = 0;
   const open = opens[opens.length - 1]; await until(() => copies > 0); open.end('auth');

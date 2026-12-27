@@ -631,7 +631,7 @@ async function launchForCollection(withEdpuzzle, options, { windowOnly = false }
   }
 }
 
-async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = false, fullCheck = withEdpuzzle) {
+async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = false, fullCheck = withEdpuzzle, places = []) {
   // No browser at all when nothing here needs one (see browserNeeded).
   const useBrowser = browserNeeded(withEdpuzzle, fullCheck);
   const customs = customInCheck(fullCheck);
@@ -698,7 +698,20 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
   if (useBrowser) {
     try { ctx = await launchForCollection(withEdpuzzle && !split, launchOptions); } catch (e) { launchFailed = e; }
   }
-  const newPage = async () => { if (!ctx) throw launchFailed; return ctx.newPage(); };
+  // The internet going away partway through ends the check soon after, with
+  // what was read until then. Closing the browsers ends whatever is waiting on
+  // a page, and what isn't in one stops waiting (orLost).
+  const connection = require('./60-network-check.js').watchConnection(places);
+  const browsers = new Set([ctx].filter(Boolean));
+  connection.lost.catch(e => {
+    console.error(`Check cut short: ${e.message}`);
+    for (const open of browsers) open.close().catch(() => {});
+  });
+  const orLost = reading => Promise.race([reading, connection.lost]);
+  // Whatever finishes after that wasn't read, whatever it says: a page that
+  // was cut off can look like a class with nothing in it.
+  const ifRead = result => (connection.gone() ? Object.assign(result, { ok: false, error: require('./60-network-check.js').NO_INTERNET, noBrowser: false }) : result);
+  const newPage = async () => { if (connection.gone()) await connection.lost; if (!ctx) throw launchFailed; return ctx.newPage(); };
   // Light checks: whatever opens tabs waits for its turn. Without them, this
   // runs what it's given straight away.
   const turn = lightChecks.turns(READERS_AT_ONCE);
@@ -711,7 +724,10 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
   let lateCtx = null;
   const canvasBrowser = async () => {
     if (launchFailed) throw launchFailed;
-    return ctx || (lateCtx = lateCtx || await launchForCollection(false, launchOptions));
+    if (ctx || lateCtx) return ctx || lateCtx;
+    lateCtx = await launchForCollection(false, launchOptions);
+    browsers.add(lateCtx);
+    return lateCtx;
   };
 
   // Every source is read AT THE SAME TIME: Classroom (each class in its own
@@ -795,14 +811,14 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     // access token there's no tab at all: the API is asked directly.
     let result;
     try {
-      const { items, announcements, status } = SERVICES.result(await CANVAS.read(
-        { ...CANVAS_BRIDGE, openPage: async () => (await canvasBrowser()).newPage(), log: console.log }));
+      const { items, announcements, status } = SERVICES.result(await orLost(CANVAS.read(
+        { ...CANVAS_BRIDGE, openPage: async () => (await canvasBrowser()).newPage(), log: console.log })));
       result = { cls: { id: 'canvas', name: 'Canvas' }, items, announcements: announcements.filter(p => !EXCLUSIONS.includes(p.class)), ok: status.ok, detail: status.detail, fallback: status.fallback };
     } catch (e) {
       console.error(`  error on Canvas: ${e.message}`);
       result = { cls: { id: 'canvas', name: 'Canvas' }, items: [], ok: false, error: e.message };
     }
-    reportProgress(result);
+    reportProgress(ifRead(result));
     return result;
   });
 
@@ -813,7 +829,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     let result, timer;
     try {
       const reading = EDPUZZLE.read({ ...EDPUZZLE_BRIDGE, openPage, log: console.log });
-      const { items, status } = SERVICES.result(await (!limitMs ? reading : Promise.race([reading, new Promise((_, reject) => {
+      const { items, status } = SERVICES.result(await orLost(!limitMs ? reading : Promise.race([reading, new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`took longer than ${limitMs / 1000} s`)), limitMs);
       })])));
       result = { cls: { id: 'edpuzzle', name: 'Edpuzzle' }, items, ok: status.ok };
@@ -823,7 +839,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     } finally {
       clearTimeout(timer);
     }
-    reportProgress(result);
+    reportProgress(ifRead(result));
     return result;
   };
   const edpuzzleTask = !withEdpuzzle || split ? null : turn(() => readEdpuzzle(newPage));
@@ -846,7 +862,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
         ...CLASSROOM_BRIDGE, openPage: newPage, browserFailed: launchFailed, log: console.log, turn,
         previous: previousItems, nonEmptyClasses,
         started: classes => { sources.unshift(...classes); allListed = true; showProgress(); },
-        done: part => reportProgress(asPart(part)),
+        done: part => reportProgress(asPart(ifRead(part))),
       }));
       parts = r.sources;
     } catch (e) {
@@ -874,7 +890,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       const limit = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`took longer than ${CUSTOM_READ_LIMIT_MS / 1000} s`)), CUSTOM_READ_LIMIT_MS);
       });
-      const r = SERVICES.result(await Promise.race([c.service.read({ ...c.bridge, openPage: tabs.openPage, log: console.log }), limit]));
+      const r = SERVICES.result(await orLost(Promise.race([c.service.read({ ...c.bridge, openPage: tabs.openPage, log: console.log }), limit])));
       const items = r.items.filter(x => x && typeof x === 'object' && x.title).map(x => ({
         ...x,
         class: x.class || c.name,
@@ -890,7 +906,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
       clearTimeout(timer);
       await tabs.closeAll();
     }
-    reportProgress(result);
+    reportProgress(ifRead(result));
     return result;
   };
   // One that needs no browser has no tabs to wait for.
@@ -906,9 +922,11 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     let windowCtx = null, failed = launchFailed; // one that just failed isn't tried twice
     if (!failed) {
       try {
+        if (connection.gone()) await connection.lost;
         await waitUntilClosed(PROFILE_DIR);
         console.log('The hidden browser is closed: opening a window for Edpuzzle');
         windowCtx = await launchForCollection(withEdpuzzle, { ...optionsFor(true), timeout: WINDOW_LAUNCH_LIMIT_MS }, { windowOnly: true });
+        browsers.add(windowCtx);
       } catch (e) {
         console.error(`  no window for Edpuzzle: ${e.message}`);
         failed = e;
@@ -960,6 +978,19 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     }
   }
   if (split) results.push(...await readInWindow());
+  connection.stop();
+  // Connections that drop, instead of hanging, fail everything at once, before
+  // the watch above has looked: asked here, when something wasn't read.
+  let lostInternet = connection.gone();
+  const unread = results.filter(r => !r.ok && !r.noBrowser && !/cookies expired/.test(r.error || ''));
+  if (!lostInternet && unread.length && places.length) {
+    const net = require('./60-network-check.js');
+    lostInternet = !await net.online(places, { tries: 1 });
+    if (lostInternet) {
+      console.error(`Check cut short: ${net.NO_INTERNET}`);
+      for (const r of unread) r.error = net.NO_INTERNET;
+    }
+  }
   console.log(`Read in ${Math.round((Date.now() - startTime) / 1000)}s`);
 
   return {
@@ -975,6 +1006,7 @@ async function collect(onProgress, nonEmptyClasses = new Set(), withEdpuzzle = f
     // one array of names) and wants the actual error message, which
     // broken never carried at all.
     results,
+    lostInternet,
   };
 }
 
@@ -1969,7 +2001,7 @@ if (require.main !== module) return;
 
   setFeedEmail(AUTHUSER);
 
-  const { all: collected, announcements, broken, results: taskResults } = await collect(({ items, reading, broken, stillReading, progress, announcements: readSoFar }) => {
+  const { all: collected, announcements, broken, results: taskResults, lostInternet } = await collect(({ items, reading, broken, stillReading, progress, announcements: readSoFar }) => {
     // Something just finished, so it isn't hung (see IN_TURNS).
     if (IN_TURNS) watchdog.refresh();
     // Add in from memory whatever hasn't been reached yet (or failed), on
@@ -1991,7 +2023,7 @@ if (require.main !== module) return;
         announcements: announcementsForProgress(announcementMemory, readSoFar || [], now) },
       PAGE_FILE,
     );
-  }, nonEmptyClasses, withEdpuzzle, manual || isDigestTime);
+  }, nonEmptyClasses, withEdpuzzle, manual || isDigestTime, places);
 
   // EVERY CLASS THAT ACTUALLY TURNED UP HERE WAS JUST SEEN ACTIVE.
   //
@@ -2362,7 +2394,8 @@ if (require.main !== module) return;
   //
   // Once a digest hour has passed, it's passed. Anything new that shows
   // up later still gets its own popup the normal way.
-  if (isDigestTime) {
+  // (One the internet went away in hasn't had its turn yet.)
+  if (isDigestTime && !lostInternet) {
     notifyLog.digests[hour] = todayStr;
     try {
       fs.writeFileSync(NOTIFY_LOG, JSON.stringify(notifyLog, null, 2));
@@ -2376,9 +2409,15 @@ if (require.main !== module) return;
   // Only now, once the popup has been shown and everything's been logged,
   // can it be said "this has been seen". Everything that could crash has
   // already run. Details are in the comment on rememberCollection.
+  const lastWhole = lostInternet && fs.existsSync(STATE_FILE) ? fs.statSync(STATE_FILE).mtime : null;
   rememberCollection(all);
+  // The file's date is when everything was last read (52-check-schedule.js and
+  // the page's banner go by it): cut short, this check isn't that, and another
+  // is due as soon as there's internet.
+  if (lastWhole) fs.utimesSync(STATE_FILE, lastWhole, lastWhole);
   fs.writeFileSync(STREAM_FILE, JSON.stringify(allAnnouncements, null, 2));
   startAnnouncementScan();
+  if (lostInternet) process.exit(1); // not waiting for requests nobody will answer
   startBackgroundServices();
 })();
 

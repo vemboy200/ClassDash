@@ -132,7 +132,7 @@ With **Check as soon as Classroom has something new** on (Settings → Services 
 | Field | What it is |
 |---|---|
 | `state` | `"listening"`, `"connecting"`, `"waiting"` (not listening on purpose), `"signedOut"` (Google wants a sign-in) or `"trouble"` (it didn't work, and is tried again) |
-| `why` | For `"waiting"`: `"paused"` (quiet hours or a pause), `"battery"`, `"app"` (the ClassDash app isn't open) or `"classes"` (no first check yet). Otherwise `null`. |
+| `why` | For `"waiting"`: `"paused"` (quiet hours or a pause), `"battery"`, `"app"` (the ClassDash app isn't open) `"classes"` (no first check yet) or `"internet"` (there's none right now). Otherwise `null`. |
 | `since` | Since when, as an ISO time |
 | `lastChange` | When Classroom last said something changed, or `null`. It can be a draft, so there isn't always something new to find. |
 

@@ -4,7 +4,7 @@ const T = require('./helpers');
 const path = require('path'), fs = require('fs'), https = require('https'), http = require('http'), cp = require('child_process');
 module.paths.push(path.resolve(__dirname, '..', 'node_modules'));
 const ok = (c, m, x = '') => { console.log(c ? 'PASS' : 'FAIL', m, c ? '' : x); if (!c) process.exitCode = 1; };
-const original = [{ id: 'kept-1', title: 'Made-up kept assignment', class: 'Made-up History', platform: 'canvas', due: new Date(Date.now() + 2 * 864e5).toISOString() }];
+const original = [{ id: 'kept-1', title: 'Made-up kept assignment', class: 'Made-up History', platform: 'Canvas', due: new Date(Date.now() + 2 * 864e5).toISOString() }];
 const proj = T.makeProject({
   'settings.json': { language: 'en', email: '', canvas: 'http://127.0.0.1:1', canvasToken: 'made-up', classroomEnabled: false, edpuzzleEnabled: false },
   'last-collection.json': original,
@@ -30,6 +30,25 @@ const net = require(path.join(proj, '60-network-check.js'));
   await new Promise(r => silent.listen(0, '127.0.0.1', r));
   const started = Date.now();
   ok(!await net.online([`http://127.0.0.1:${silent.address().port}/`], { timeoutMs: 300, tries: 2 }) && Date.now() - started < 2000, "a place that never answers doesn't hold it up");
+  // A router that's up with nothing behind it: not even a connection (an address
+  // set aside for examples, that never answers). This once took 75 seconds.
+  const blackHole = Date.now();
+  ok(!await net.online(['http://192.0.2.1/'], { timeoutMs: 300, tries: 2 }) && Date.now() - blackHole < 2000, 'nor one that never even connects', `${Date.now() - blackHole} ms`);
+
+  // ---- while a check runs ----
+  let up = true;
+  const flaky = http.createServer((req, res) => { if (up) res.end(); });
+  await new Promise(r => flaky.listen(0, '127.0.0.1', r));
+  const quick = { everyMs: 20, timeoutMs: 100, tries: 2 }, at = `http://127.0.0.1:${flaky.address().port}/`;
+  const watch = net.watchConnection([at], quick);
+  await new Promise(r => setTimeout(r, 300));
+  ok(!watch.gone(), 'nothing is lost while it answers');
+  up = false;
+  ok(await watch.lost.catch(e => e.message) === net.NO_INTERNET && watch.gone(), 'and it notices when it stops');
+  const ended = net.watchConnection([at], quick); ended.stop();
+  await new Promise(r => setTimeout(r, 400));
+  ok(!ended.gone(), 'not after the check is over');
+  flaky.closeAllConnections(); flaky.close();
   silent.close();
   for (const detail of ['Math: page.goto: net::ERR_INTERNET_DISCONNECTED at https://x', 'getaddrinfo ENOTFOUND x', net.NO_INTERNET]) ok(net.isNetworkProblem(detail), `"${detail.slice(0, 30)}" is the network`);
   for (const detail of ['cookies expired', 'Timeout 8000ms exceeded', null]) ok(!net.isNetworkProblem(detail), `"${detail}" is not`);
@@ -48,6 +67,34 @@ const net = require(path.join(proj, '60-network-check.js'));
   ok(JSON.parse(fs.readFileSync(path.join('live', 'check-run.json'), 'utf8')).running === false, 'and the progress bar has ended');
   const page = fs.readFileSync('summary.html', 'utf8');
   ok(/no-internet-banner[^]*?No internet connection\. Showing the last copy, from /.test(page), 'the page says so, and from when');
+
+  // ---- the internet going away partway through ----
+  let asked = 0;
+  const canvas = http.createServer((req, res) => { if (!asked++) res.end(); }); // answers "is there internet?", then nothing
+  await new Promise(r => canvas.listen(0, '127.0.0.1', r));
+  fs.writeFileSync('settings.json', JSON.stringify({ language: 'en', email: '', canvas: `http://127.0.0.1:${canvas.address().port}`, canvasToken: 'made-up', classroomEnabled: false, edpuzzleEnabled: false }));
+  fs.rmSync('check-status.json');
+  const lastRead = new Date(Date.now() - 3600e3); fs.utimesSync('last-collection.json', lastRead, lastRead);
+  const started3 = Date.now();
+  const cut = await new Promise(r => { let out = ''; const p = cp.spawn('node', ['05-playwright-draft.js'], { cwd: proj }); for (const s of [p.stdout, p.stderr]) s.on('data', d => out += d); p.on('exit', status => r({ status, out })); });
+  ok(cut.status === 1 && /Check cut short: no internet connection/.test(cut.out), 'a check it goes away in ends, and says why', cut.out.slice(-300));
+  ok(Date.now() - started3 < 50000, `in about half a minute (${Date.now() - started3} ms)`);
+  ok(JSON.parse(fs.readFileSync('check-status.json', 'utf8')).canvas.detail === net.NO_INTERNET, 'the service says so too');
+  const kept = JSON.parse(fs.readFileSync('last-collection.json', 'utf8'));
+  ok(kept.length === 1 && kept[0].id === 'kept-1' && !kept[0].missCount, 'nothing is lost, or counted as missing');
+  ok(Math.abs(fs.statSync('last-collection.json').mtimeMs - lastRead) < 2000, "and it isn't counted as a whole check");
+  ok(/class="warn no-internet-banner"/.test(fs.readFileSync('summary.html', 'utf8')) && !fs.existsSync('.collection-lock'), 'the page has the banner, and the next check can run');
+  canvas.closeAllConnections(); canvas.close();
+
+  // ---- or dropping, so everything fails at once ----
+  asked = 0; fs.rmSync('check-status.json');
+  const drops = http.createServer((req, res) => { if (!asked++) res.end(); else req.socket.destroy(); });
+  await new Promise(r => drops.listen(0, '127.0.0.1', r));
+  fs.writeFileSync('settings.json', JSON.stringify({ language: 'en', email: '', canvas: `http://127.0.0.1:${drops.address().port}`, canvasToken: 'made-up', classroomEnabled: false, edpuzzleEnabled: false }));
+  const dropped = await new Promise(r => cp.spawn('node', ['05-playwright-draft.js'], { cwd: proj, stdio: 'ignore' }).on('exit', r));
+  ok(dropped === 1 && JSON.parse(fs.readFileSync('check-status.json', 'utf8')).canvas.detail === net.NO_INTERNET, 'the same when connections drop');
+  ok(Math.abs(fs.statSync('last-collection.json').mtimeMs - lastRead) < 2000, "which isn't a whole check either");
+  drops.close();
 
   // ---- it goes when a check works ----
   fs.writeFileSync('check-status.json', JSON.stringify({ canvas: { status: 'ok', at: new Date().toISOString(), detail: null } }));
