@@ -14,7 +14,7 @@ struct AnnouncementsView: View {
 
     var body: some View {
         NavigationStack {
-            Page {
+            Page(columns: true) {
                 SyncLine()
                 let all = store.announcements
                 let fresh = all.filter { $0.fresh == true }.count
@@ -33,12 +33,29 @@ struct AnnouncementsView: View {
                         .tint(Theme.new)
                         .pixelCard()
                     }
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(newOnly && fresh > 0 ? all.filter { $0.fresh == true } : all) { AnnouncementCard(post: $0, openRow: $openRow) }
-                    }
+                    PostColumns(posts: newOnly && fresh > 0 ? all.filter { $0.fresh == true } : all, openRow: $openRow)
                 }
             }
             .navigationTitle(announcementsName(longName))
+        }
+    }
+}
+
+/// The posts in one column or two, newest first across. Lazy, unlike
+/// CardColumns: a post's photos are only fetched once it's on screen.
+private struct PostColumns: View {
+    let posts: [APIAnnouncement]
+    @Binding var openRow: String?
+    @Environment(\.twoColumns) private var two
+
+    var body: some View {
+        let count = two ? 2 : 1
+        HStack(alignment: .top, spacing: Columns.gap) {
+            ForEach(0..<count, id: \.self) { c in
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(posts.enumerated().filter { $0.offset % count == c }.map(\.element)) { AnnouncementCard(post: $0, openRow: $openRow) }
+                }
+            }
         }
     }
 }

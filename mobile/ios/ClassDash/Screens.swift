@@ -6,13 +6,20 @@
 import SwiftUI
 
 /// A scrolling page of cards, kept to a readable width on an iPad or an
-/// unfolded iPhone Duo. Pulling down syncs.
+/// unfolded iPhone Duo, or in two columns there when the page has them
+/// (Halves and CardColumns, Wide.swift). Pulling down syncs.
 struct Page<Content: View>: View {
     @Environment(Store.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The page can use two columns.
+    var columns = false
+    @State private var width: CGFloat = 0
     @ViewBuilder var content: Content
     @State private var pull = PullToSync()
 
     var body: some View {
+        // An iPad mini held upright (744) still fits two; each is about a phone wide.
+        let two = columns && sizeClass == .regular && width >= 700
         ScrollView {
             VStack(spacing: 0) {
                 // Zero high until a sync holds it open; the ring hangs above it in the pulled-down gap.
@@ -22,12 +29,14 @@ struct Page<Content: View>: View {
                         PullToSyncMark(state: pull).frame(height: PullToSync.room)
                     }
                 VStack(alignment: .leading, spacing: 8) { content }
-                    .frame(maxWidth: 640)
+                    .environment(\.twoColumns, two)
+                    .frame(maxWidth: two ? 1100 : 640)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
                     .frame(maxWidth: .infinity)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.bg)
         .pullToSync(pull) {
             // Sample data has nothing to fetch; take long enough to watch the spinner.
@@ -128,6 +137,8 @@ struct TodayView: View {
     /// sync or the stream.
     @State private var checking = false
     @State private var hasFullCheck = true
+    @Environment(\.tabBarPlacement) private var tabBar
+    private var quick: QuickActions { .shared }
 
     /// The reminder sheet: a new reminder, or one to edit.
     struct Editing: Identifiable { let id = UUID(); let reminder: APIAssignment? }
@@ -135,45 +146,54 @@ struct TodayView: View {
     var body: some View {
         @Bindable var store = store
         NavigationStack {
-            Page {
+            Page(columns: true) {
                 SyncLine()
                 if store.isDemo { demo } else { live }
             }
             .navigationTitle("Today")
             .subtitle(subtitle)
             .toolbar {
+                // The names are for the "…" menu an upright iPad mini puts what
+                // doesn't fit in: without them it's empty and doesn't open.
                 // Quick check and Full check, as on the computer's page: while one
                 // runs, the wheel in Quick check's place and Full check is Stop.
                 // Both stay buttons throughout, so an unfolded Duo keeps them
                 // together in its side rail. The turning wheel is in the sync line
                 // instead: a view that redraws all the time breaks the rail's glass.
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { Task { await store.startCheck(full: false) } } label: { PixelIcon("refresh", size: 20) }
-                        .disabled(checking)
-                        .accessibilityLabel("Quick check")
-                        .accessibilityHint("Classroom and Canvas")
-                    // With Edpuzzle off a Full check is a Quick one, so it's only
-                    // there as Stop while a check runs, like the page's.
-                    if hasFullCheck || checking {
-                        Button { Task { checking ? await store.stopCheck() : await store.startCheck(full: true) } } label: {
-                            if checking { PixelIcon("stop", size: 20).foregroundStyle(Theme.hot) } else { PixelIcon("freshcheck", size: 20) }
+                // With an iPad's sidebar open they're at its bottom (SidebarButtons).
+                if tabBar != .sidebar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button { Task { await store.startCheck(full: false) } } label: { BarLabel(name: "Quick check", icon: .asset("refresh")) }
+                            .disabled(checking)
+                            .accessibilityLabel("Quick check")
+                            .accessibilityHint("Classroom and Canvas")
+                        // With Edpuzzle off a Full check is a Quick one, so it's only
+                        // there as Stop while a check runs, like the page's.
+                        if hasFullCheck || checking {
+                            Button { Task { checking ? await store.stopCheck() : await store.startCheck(full: true) } } label: {
+                                BarLabel(name: checking ? "Stop checking" : "Full check", icon: .asset(checking ? "stop" : "freshcheck"))
+                            }
+                            .tint(checking ? Theme.hot : Theme.new)
+                            .accessibilityLabel(checking ? "Stop checking" : "Full check")
+                            .accessibilityHint(checking ? "" : "Edpuzzle too")
                         }
-                        .accessibilityLabel(checking ? "Stop checking" : "Full check")
-                        .accessibilityHint(checking ? "" : "Edpuzzle too")
                     }
-                }
-                if #available(iOS 26, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { editing = Editing(reminder: nil) } label: { PixelGlyph(kind: .plus, size: 20) }
-                        .accessibilityLabel("New reminder")
+                    if #available(iOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { editing = Editing(reminder: nil) } label: { BarLabel(name: "New reminder", icon: .plus) }
+                            .accessibilityLabel("New reminder")
+                    }
                 }
             }
         }
         .onAppear { checking = store.checking; hasFullCheck = store.hasFullCheck }
         .onChange(of: store.checking) { _, now in withAnimation(.snappy) { checking = now } }
         .onChange(of: store.hasFullCheck) { _, now in withAnimation(.snappy) { hasFullCheck = now } }
+        .onChange(of: quick.newReminder, initial: true) {
+            if quick.newReminder { quick.newReminder = false; editing = Editing(reminder: nil) }
+        }
         .sheet(item: $editing) { e in ReminderSheet(existing: e.reminder, classes: knownClasses).environment(store) }
         .sheet(item: $linking) { a in LinkSheet(item: a, candidates: linkable(a)).environment(store) }
         .sheet(item: $opened) { o in InstructionsSheet(opened: o).environment(store) }
@@ -334,17 +354,20 @@ struct TodayView: View {
 
     @ViewBuilder private var live: some View {
         if let s = store.snapshot {
-            todayClasses(s.schedule)
-            SectionTitle(text: "Due soon", count: s.dueSoon.count)
-            if s.dueSoon.isEmpty { EmptyCard(text: "Nothing due soon.") }
-            ForEach(s.dueSoon) { assignmentRow($0) }
-            missingSection
-            remindersSection
-            if !s.ahead.isEmpty {
-                SectionTitle(text: "Coming up", count: s.ahead.count)
-                ForEach(s.ahead.prefix(10)) { assignmentRow($0) }
+            Halves {
+                todayClasses(s.schedule)
+                SectionTitle(text: "Due soon", count: s.dueSoon.count)
+                if s.dueSoon.isEmpty { EmptyCard(text: "Nothing due soon.") }
+                ForEach(s.dueSoon) { assignmentRow($0) }
+                missingSection
+            } right: {
+                remindersSection
+                if !s.ahead.isEmpty {
+                    SectionTitle(text: "Coming up", count: s.ahead.count)
+                    ForEach(s.ahead.prefix(10)) { assignmentRow($0) }
+                }
+                notUrgentSection
             }
-            notUrgentSection
         }
     }
 
@@ -364,7 +387,16 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private var demo: some View {
+    private var demo: some View {
+        Halves { demoLeft } right: {
+            remindersSection
+            SectionTitle(text: "Coming up", count: Demo.ahead.count)
+            ForEach(Demo.ahead) { assignmentRow($0) }
+            notUrgentSection
+        }
+    }
+
+    @ViewBuilder private var demoLeft: some View {
         if let c = Demo.nextClass {
             VStack(alignment: .leading, spacing: 4) {
                 Text("NEXT CLASS · IN 12 MIN").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.dim)
@@ -384,10 +416,6 @@ struct TodayView: View {
         SectionTitle(text: "Due soon", count: store.dueSoon.count)
         ForEach(store.dueSoon) { assignmentRow($0) }
         missingSection
-        remindersSection
-        SectionTitle(text: "Coming up", count: Demo.ahead.count)
-        ForEach(Demo.ahead) { assignmentRow($0) }
-        notUrgentSection
     }
 }
 
@@ -399,17 +427,19 @@ struct GradesView: View {
 
     var body: some View {
         NavigationStack {
-            Page {
+            Page(columns: true) {
                 SyncLine()
                 let cards = store.isDemo ? Demo.grades.map(GradeCardData.demo)
                     : store.snapshot.map { GradeCardData.live($0.grades, $0.gradeDetail) } ?? []
                 if !store.isDemo && store.snapshot != nil && cards.isEmpty {
                     EmptyCard(text: "No grades yet. Turn on a grade source in ClassDash on your computer.")
                 }
-                ForEach(cards) { c in
-                    GradeCard(data: c, open: Binding(
-                        get: { open.contains(c.name) },
-                        set: { if $0 { open.insert(c.name) } else { open.remove(c.name) } }))
+                CardColumns {
+                    ForEach(cards) { c in
+                        GradeCard(data: c, open: Binding(
+                            get: { open.contains(c.name) },
+                            set: { if $0 { open.insert(c.name) } else { open.remove(c.name) } }))
+                    }
                 }
             }
             .navigationTitle("Grades")
@@ -425,7 +455,7 @@ struct ScheduleView: View {
 
     var body: some View {
         NavigationStack {
-            Page {
+            Page(columns: true) {
                 SyncLine()
                 // The sample goes through the same drawing as a real schedule, so
                 // it can't show more than the tab does.
@@ -436,18 +466,23 @@ struct ScheduleView: View {
     }
 
     @ViewBuilder private func days(_ schedule: APISchedule, _ calendar: APICalendar) -> some View {
-        if let today = schedule.today { dayCard("Today", today) }
-        if let next = schedule.nextSchoolDay, next.date != schedule.today?.date { dayCard("Next school day", next) }
+        Halves {
+            if let today = schedule.today { dayCard("Today", today) }
+        } right: {
+            if let next = schedule.nextSchoolDay, next.date != schedule.today?.date { dayCard("Next school day", next) }
+        }
         let spans = calendar.upcoming ?? []
         if !spans.isEmpty {
             SectionTitle(text: "Coming up")
-            ForEach(spans.indices, id: \.self) { i in
-                let sp = spans[i]
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(sp.label ?? sp.kind ?? "").font(.system(size: 15, weight: .semibold))
-                    Text(sp.from == sp.to ? sp.from ?? "" : "\(sp.from ?? "") – \(sp.to ?? "")").font(.system(size: 12)).foregroundStyle(Theme.dim)
+            CardColumns {
+                ForEach(spans.indices, id: \.self) { i in
+                    let sp = spans[i]
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(sp.label ?? sp.kind ?? "").font(.system(size: 15, weight: .semibold))
+                        Text(sp.from == sp.to ? sp.from ?? "" : "\(sp.from ?? "") – \(sp.to ?? "")").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    }
+                    .pixelCard()
                 }
-                .pixelCard()
             }
         }
     }

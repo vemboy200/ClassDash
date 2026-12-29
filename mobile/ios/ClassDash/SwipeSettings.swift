@@ -26,7 +26,7 @@ struct SwipesPage: View {
                 .buttonStyle(PixelButtonStyle())
                 .disabled(layout == kind.normal)
                 .padding(.top, 14)
-            note("For \(kind.plural) only. Your choices are saved on this phone.")
+            note("For \(kind.plural) only. Your choices are saved on this \(deviceWord).")
         }
         .navigationTitle("Swipes")
         .navigationBarTitleDisplayMode(.inline)

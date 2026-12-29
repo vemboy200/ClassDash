@@ -4,7 +4,7 @@ The iPhone and iPad app, **ClassDash Companion** on the App Store (just ClassDas
 
 It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 26 or newer.
 
-For now it's an iPhone app: on an iPad it runs in iPhone mode, in a phone-sized window you can enlarge. A real iPad layout comes once it's been tested on one.
+From version 3.2 it's a real iPad app too: the tabs sit along the top or in a sidebar, and pages go two columns wide when there's room. Earlier versions run on an iPad in iPhone mode, in a phone-sized window you can enlarge. Where this page says phone, an iPad works the same way.
 
 ## Getting it
 
@@ -49,7 +49,7 @@ The phone then picks whichever works: home first, the away address when home doe
 - **Settings → Live Activity:** see below.
 - **Settings → Reminders and Calendar:** see below.
 - **Settings → Swipes:** see below.
-- **Settings → Display:** **Call it Announcements** renames the Posts tab (off by default: the longer name makes every tab narrower), **Tab names** turns the words under the tab icons on or off (on by default), and the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
+- **Settings → Display:** **Call it Announcements** renames the Posts tab (off by default: the longer name makes every tab narrower), **Tab names** turns the words under the tab icons on or off (on by default; on an iPad it's off, and swaps the icons in the bar at the top for words), and the Clottie sound when the app opens, off unless you turn it on. It stays quiet with the phone on silent.
 
 What you do on the phone (a reminder done, an assignment hidden) happens on your computer, the same as doing it there.
 

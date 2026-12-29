@@ -130,7 +130,7 @@ final class LiveDay {
     func start(store: Store) async {
         problem = nil
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            problem = "Live Activities are off for ClassDash in the phone's Settings."
+            problem = "Live Activities are off for ClassDash in the \(deviceWord)'s Settings."
             return
         }
         let plan: DayPlan
@@ -265,7 +265,7 @@ struct LiveActivityPage: View {
                 }
                 Text(store.isDemo
                      ? "With sample data it shows a made-up day."
-                     : "Bell times come from your computer: Settings → Schedule → Bell times. Your computer has to be on (or wake up) to start it and move it on. The pushes go through ClassDash's push relay and Apple with only period numbers and times; class names stay on this phone.")
+                     : "Bell times come from your computer: Settings → Schedule → Bell times. Your computer has to be on (or wake up) to start it and move it on. The pushes go through ClassDash's push relay and Apple with only period numbers and times; class names stay on this \(deviceWord).")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
         }

@@ -1040,7 +1040,7 @@ final class Store {
             try await read(p, key)
             unreachable = false
         } catch LinkError.http(401, _) {
-            lastError = "This phone was removed on the computer. Pair it again."
+            lastError = "This \(deviceWord) was removed on the computer. Pair it again."
         } catch where Self.noAnswer(error) {
             // Didn't answer at all: the phone may have left home or come back,
             // or the computer got a new address on the Wi-Fi. Look for both at
@@ -1053,7 +1053,7 @@ final class Store {
                 try await read(pairing ?? p, key)
                 unreachable = false
             } catch LinkError.http(401, _) {
-                lastError = "This phone was removed on the computer. Pair it again."
+                lastError = "This \(deviceWord) was removed on the computer. Pair it again."
             } catch {
                 // With no address that works, something else may have answered.
                 unreachable = Self.noAnswer(error) || route == nil
@@ -1097,7 +1097,7 @@ final class Store {
         }
     }
 
-    private func deviceName() -> String { "ClassDash on iPhone" }
+    private func deviceName() -> String { deviceWord == "iPad" ? "ClassDash on iPad" : "ClassDash on iPhone" }
 
     /// One client for as long as the pairing lasts, so its connection to the
     /// computer stays open between syncs instead of shaking hands every time.

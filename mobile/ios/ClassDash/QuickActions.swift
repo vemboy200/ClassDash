@@ -10,6 +10,8 @@ import UIKit
     static let shared = QuickActions()
     /// A tab asked for from the Home Screen, which RootView switches to.
     var tab: Int?
+    /// The iPad sidebar's New reminder was tapped: Today opens the sheet.
+    var newReminder = false
 
     /// The tabs by name, for these and for a widget tap (classdash://grades).
     static let tabs = ["today": 0, "announcements": 1, "grades": 2, "schedule": 3]

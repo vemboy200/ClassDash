@@ -54,7 +54,10 @@ struct ClassDashApp: App {
 struct RootView: View {
     @Environment(Store.self) private var store
     @AppStorage(announcementsNameKey) private var longName = false
-    @AppStorage(tabLabelsKey) private var labels = true
+    @AppStorage(tabLabelsKey) private var labels = tabLabelsNormally
+    /// An iPad's sidebar is showing, which has room for icons and names.
+    @State private var sidebar = false
+    @Environment(\.colorScheme) private var scheme
     @State private var tab = 0
     @State private var quick = QuickActions.shared
     /// Waited changes the computer didn't take, told once (they stay listed in
@@ -64,7 +67,8 @@ struct RootView: View {
     /// A tab's icon, with its name under it unless Settings → Display turned
     /// the names off. Its name stays its accessibility label either way.
     @ViewBuilder private func tabLabel(_ name: String, _ icon: String) -> some View {
-        Label { Text(name) } icon: { Image(icon) }.labelStyle(TabLabelStyle(names: labels, name: name))
+        let names = labels || sidebar
+        Label { Text(name) } icon: { if names { Image(icon) } else { TabIcon(name: icon) } }.labelStyle(TabLabelStyle(names: names, name: name))
     }
 
     var body: some View {
@@ -89,13 +93,15 @@ struct RootView: View {
             ConnectView()
         } else {
             TabView(selection: $tab) {
-                Tab(value: 0) { TodayView() } label: { tabLabel("Today", "tab-dashboard") }
-                Tab(value: 1) { AnnouncementsView() } label: { tabLabel(announcementsName(longName), "tab-announcements") }
-                Tab(value: 2) { GradesView() } label: { tabLabel("Grades", "tab-grades") }
-                Tab(value: 3) { ScheduleView() } label: { tabLabel("Schedule", "tab-schedule") }
-                Tab(value: 4) { SettingsView() } label: { tabLabel("Settings", "tab-settings") }
+                Tab(value: 0) { TodayView().sidebarShown($sidebar) } label: { tabLabel("Today", "tab-dashboard") }
+                Tab(value: 1) { AnnouncementsView().sidebarShown($sidebar) } label: { tabLabel(announcementsName(longName), "tab-announcements") }
+                Tab(value: 2) { GradesView().sidebarShown($sidebar) } label: { tabLabel("Grades", "tab-grades") }
+                Tab(value: 3) { ScheduleView().sidebarShown($sidebar) } label: { tabLabel("Schedule", "tab-schedule") }
+                Tab(value: 4) { SettingsView().sidebarShown($sidebar) } label: { tabLabel("Settings", "tab-settings") }
             }
             .tabViewStyle(.sidebarAdaptable)
+            // It doesn't follow a change between light and dark by itself.
+            .tabViewSidebarBottomBar { SidebarButtons().environment(\.colorScheme, scheme) }
             // A tap on a widget: classdash://grades and so on (ClassLive/Widgets.swift).
             .onOpenURL { url in
                 guard url.scheme == "classdash" else { return }
@@ -126,7 +132,7 @@ struct ConnectView: View {
             VStack(spacing: 14) {
                 Image("app-icon-pixel").interpolation(.none).resizable().frame(width: 96, height: 96).padding(.top, 48)
                 Text("Connect to ClassDash").font(.system(size: 24, weight: .bold))
-                Text("The app on your computer does the checking. Your phone keeps a copy, so it still opens with no signal.")
+                Text("The app on your computer does the checking. Your \(deviceWord) keeps a copy, so it still opens with no signal.")
                     .font(.system(size: 14)).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
 
                 PixelHeading("On this Wi-Fi").frame(maxWidth: .infinity, alignment: .leading)
@@ -241,6 +247,9 @@ struct TabLabelStyle: LabelStyle {
     /// For VoiceOver, which would otherwise read the icon's file name.
     let name: String
     func makeBody(configuration: Configuration) -> some View {
-        if names { Label(configuration) } else { configuration.icon.accessibilityLabel(name) }
+        if names { Label(configuration) }
+        // An empty name, not none: an iPad's bar keeps the old one otherwise when its sidebar folds.
+        else if deviceWord == "iPad" { Label { Text(verbatim: "") } icon: { configuration.icon }.accessibilityLabel(name) }
+        else { configuration.icon.accessibilityLabel(name) }
     }
 }

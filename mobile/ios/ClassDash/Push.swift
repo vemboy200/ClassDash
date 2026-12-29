@@ -87,7 +87,7 @@ final class Push {
                 let center = UNUserNotificationCenter.current()
                 let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
                 denied = !granted
-                guard granted else { problem = "Notifications are off for ClassDash in the phone's Settings."; return }
+                guard granted else { problem = "Notifications are off for ClassDash in the \(deviceWord)'s Settings."; return }
                 try await register(store)
                 on = true
             } else {
@@ -280,12 +280,12 @@ struct NotificationsPage: View {
                     Text(problem).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.hot)
                 }
                 if push.denied {
-                    Button("Open the phone's Settings") {
+                    Button("Open the \(deviceWord)'s Settings") {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
                     .buttonStyle(PixelButtonStyle())
                 }
-                Text("They come from your computer when a check finds something, so it has to be on. They go through ClassDash's push relay and Apple, sealed with a key only your computer and this phone have: neither can read them.")
+                Text("They come from your computer when a check finds something, so it has to be on. They go through ClassDash's push relay and Apple, sealed with a key only your computer and this \(deviceWord) have: neither can read them.")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
         }

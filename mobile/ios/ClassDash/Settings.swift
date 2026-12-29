@@ -12,39 +12,41 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Page {
-                SectionTitle(text: "This phone")
-                NavigationLink { ConnectionPage().pixelBack() } label: { row("server", "Connection", connectionLine) }
-                if store.mode == .live {
-                    NavigationLink { WaitingPage().pixelBack() } label: { waitingRow }
-                }
-                NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
-                NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
-                NavigationLink { AppleAppsPage().pixelBack() } label: { row("calendar", "Reminders and Calendar", AppleAppsPage.line) }
-                NavigationLink { GradesSettingsPage().pixelBack() } label: { row("grades", "Grades", "Graphs and letters") }
-                NavigationLink {
-                    Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()
-                } label: { row("display", "Display", "Follows the phone") }
-                NavigationLink { SwipesPage().pixelBack() } label: { swipesRow }
-
-                SectionTitle(text: "Your computer")
-                Text("Changing these from the phone isn't built yet. Use ClassDash on your computer for now.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
-                row("cloud-ok", "Services", "Canvas, Classroom, Edpuzzle, Q", chevron: false)
-                row("schedule", "Schedule", "Classes and A/B days", chevron: false)
-                row("calendar", "Calendar", "School calendar feed", chevron: false)
-                HStack(spacing: 12) {
-                    PixelIcon("api", size: 32).foregroundStyle(Theme.dim)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sign-ins and keys").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.dim)
-                        Text("Only on your computer, never sent to the phone").font(.system(size: 12)).foregroundStyle(Theme.dim)
+            Page(columns: true) {
+                Halves {
+                    SectionTitle(text: "This \(deviceWord)")
+                    NavigationLink { ConnectionPage().pixelBack() } label: { row("server", "Connection", connectionLine) }
+                    if store.mode == .live {
+                        NavigationLink { WaitingPage().pixelBack() } label: { waitingRow }
                     }
-                    Spacer()
-                }
-                .pixelCard()
+                    NavigationLink { NotificationsPage().pixelBack() } label: { row("bell", "Notifications", notificationsLine) }
+                    NavigationLink { LiveActivityPage().pixelBack() } label: { row("schedule", "Live Activity", LiveDay.shared.running ? "On" : "Today's classes on the Lock Screen") }
+                    NavigationLink { AppleAppsPage().pixelBack() } label: { row("calendar", "Reminders and Calendar", AppleAppsPage.line) }
+                    NavigationLink { GradesSettingsPage().pixelBack() } label: { row("grades", "Grades", "Graphs and letters") }
+                    NavigationLink {
+                        Page { TabToggles(); BootSoundToggle() }.navigationTitle("Display").navigationBarTitleDisplayMode(.inline).pixelBack()
+                    } label: { row("display", "Display", "Follows the \(deviceWord)") }
+                    NavigationLink { SwipesPage().pixelBack() } label: { swipesRow }
+                } right: {
+                    SectionTitle(text: "Your computer")
+                    Text("Changing these from the \(deviceWord) isn't built yet. Use ClassDash on your computer for now.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    row("cloud-ok", "Services", "Canvas, Classroom, Edpuzzle, Q", chevron: false)
+                    row("schedule", "Schedule", "Classes and A/B days", chevron: false)
+                    row("calendar", "Calendar", "School calendar feed", chevron: false)
+                    HStack(spacing: 12) {
+                        PixelIcon("api", size: 32).foregroundStyle(Theme.dim)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sign-ins and keys").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.dim)
+                            Text("Only on your computer, never sent to the \(deviceWord)").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                        }
+                        Spacer()
+                    }
+                    .pixelCard()
 
-                SectionTitle(text: "About")
-                row("app-icon-pixel", "ClassDash", version, tinted: false, chevron: false)
+                    SectionTitle(text: "About")
+                    row("app-icon-pixel", "ClassDash", version, tinted: false, chevron: false)
+                }
             }
             .navigationTitle("Settings")
         }
@@ -164,11 +166,11 @@ struct ConnectionPage: View {
                                hint: "The computer's address on your Wi-Fi, like 192.168.1.20. Change it here if the computer gets a new one, instead of pairing again.",
                                placeholder: "192.168.1.20") { try await store.setHome($0!) }
                 AddressSection(title: "Away from home", current: p.remote,
-                               hint: "Your tunnel's address, like classdash.example.com. The phone uses it when the home address doesn't answer.",
+                               hint: "Your tunnel's address, like classdash.example.com. The \(deviceWord) uses it when the home address doesn't answer.",
                                placeholder: "classdash.example.com", removable: true) { try await store.setRemote($0) }
 
                 Button("Forget this computer") { store.forget() }.buttonStyle(PixelButtonStyle())
-                Text("Forgetting removes the key from this phone. To cut it off on the computer too, remove it under Settings → API → Devices there.")
+                Text("Forgetting removes the key from this \(deviceWord). To cut it off on the computer too, remove it under Settings → API → Devices there.")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
         }
@@ -250,17 +252,20 @@ struct AddressSection: View {
 /// iOS squeezes every tab to fit it, so it's "Posts" unless chosen.
 let announcementsNameKey = "announcementsName"
 let tabLabelsKey = "tabLabels"
+/// An iPad's top bar shows either names or icons, never both, and an upright
+/// iPad mini only fits all five as icons.
+@MainActor let tabLabelsNormally = deviceWord != "iPad"
 
 /// The Announcements tab's name, from Settings → Display.
 func announcementsName(_ long: Bool) -> String { long ? "Announcements" : "Posts" }
 
 struct TabToggles: View {
     @AppStorage(announcementsNameKey) private var longName = false
-    @AppStorage(tabLabelsKey) private var labels = true
+    @AppStorage(tabLabelsKey) private var labels = tabLabelsNormally
 
     var body: some View {
         toggle($longName, "Call it Announcements", "The Posts tab's name. Announcements is longer, so the tabs get narrower.")
-        toggle($labels, "Tab names", "Words under the icons in the tab bar.")
+        toggle($labels, "Tab names", deviceWord == "iPad" ? "Words instead of icons in the bar at the top. The sidebar always has both." : "Words under the icons in the tab bar.")
     }
 
     private func toggle(_ on: Binding<Bool>, _ title: String, _ hint: String) -> some View {

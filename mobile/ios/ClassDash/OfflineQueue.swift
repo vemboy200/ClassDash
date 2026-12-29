@@ -363,7 +363,7 @@ final class OfflineQueue {
             changes = saved.changes.map { var c = $0; c.waited = true; return c } + changes
             dropped = saved.dropped + dropped
         } catch {
-            dropped.append(DroppedChange(title: "Changes waiting on this phone", what: "saved list", why: "it couldn't be read, so they weren't sent."))
+            dropped.append(DroppedChange(title: "Changes waiting on this device", what: "saved list", why: "it couldn't be read, so they weren't sent."))
         }
     }
 
@@ -382,7 +382,7 @@ final class OfflineQueue {
             }
             saveError = nil
         } catch {
-            saveError = "Waiting changes couldn't be saved on this phone: \(error.localizedDescription)"
+            saveError = "Waiting changes couldn't be saved on this device: \(error.localizedDescription)"
         }
     }
 

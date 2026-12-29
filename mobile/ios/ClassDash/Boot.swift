@@ -83,7 +83,7 @@ struct BootSoundToggle: View {
         Toggle(isOn: $bootSound) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Play the Clottie sound when it opens").font(.system(size: 15, weight: .semibold))
-                Text("Stays quiet when the phone is on silent.").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                Text("Stays quiet when the \(deviceWord) is on silent.").font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
         }
         .tint(Theme.new)

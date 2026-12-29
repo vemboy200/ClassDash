@@ -142,8 +142,8 @@ final class AppleApps {
         if EKEventStore.authorizationStatus(for: kind.entity) == .fullAccess { denied.remove(kind); return true }
         denied.insert(kind)
         problems[kind] = kind == .reminders
-            ? "ClassDash isn't allowed to use Reminders. In the phone's Settings, turn on Reminders for ClassDash."
-            : "ClassDash isn't allowed to use Calendar. In the phone's Settings, set Calendars for ClassDash to Full Access: with less it can't update the classes it added."
+            ? "ClassDash isn't allowed to use Reminders. In the \(deviceWord)'s Settings, turn on Reminders for ClassDash."
+            : "ClassDash isn't allowed to use Calendar. In the \(deviceWord)'s Settings, set Calendars for ClassDash to Full Access: with less it can't update the classes it added."
         return false
     }
 
@@ -192,7 +192,7 @@ final class AppleApps {
         guard let found = try await look(kind, stored: state.container, owner: owner, everywhere: false) else {
             // Deleted by the user, here or on another device: they don't want it.
             state = AppleState()
-            state.offBecause = "The ClassDash \(kind.thing) isn't on this phone any more, so this was switched off. Turn it on again to make a new one."
+            state.offBecause = "The ClassDash \(kind.thing) isn't on this \(deviceWord) any more, so this was switched off. Turn it on again to make a new one."
             save(kind, state)
             return
         }
@@ -374,7 +374,7 @@ final class AppleApps {
 
     private struct NoAccount: LocalizedError {
         let kind: Kind
-        var errorDescription: String? { "The phone has nowhere to keep a \(kind.thing) for ClassDash. Turn on \(kind == .reminders ? "Reminders" : "Calendars") for iCloud in the phone's Settings, then try again." }
+        var errorDescription: String? { "There's nowhere to keep a \(kind.thing) for ClassDash. Turn on \(kind == .reminders ? "Reminders" : "Calendars") for iCloud in the Settings app, then try again." }
     }
 
     /// A new list or calendar, in iCloud, or on the phone without iCloud. Not
@@ -452,7 +452,7 @@ struct AppleAppsPage: View {
                 }
             }
             if !apps.denied.isEmpty {
-                Button("Open the phone's Settings") {
+                Button("Open the \(deviceWord)'s Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
                 .buttonStyle(PixelButtonStyle())

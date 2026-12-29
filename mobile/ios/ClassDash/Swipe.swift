@@ -85,6 +85,7 @@ private struct SwipeCard<Content: View>: View {
     @State private var width: CGFloat = 0
     /// Past the full-swipe point: that side's full-swipe button has taken the whole side.
     @State private var full = false
+    @Environment(\.twoColumns) private var twoColumns
 
     private static var button: CGFloat { 66 }
     private static var gap: CGFloat { 6 }
@@ -110,6 +111,9 @@ private struct SwipeCard<Content: View>: View {
             .background(alignment: .trailing) {
                 if offset < 0 && !trailing.isEmpty { buttons(trailing, left: false).padding(.leading, Self.gap).frame(width: -offset, alignment: .trailing).clipped() }
             }
+            // In two columns the card stops at its own column's edge, as it does at
+            // a phone's, instead of sliding under the cards beside it.
+            .clipShape(Rectangle().inset(by: twoColumns ? 0 : -2000))
             .gesture(SidewaysPan(changed: dragged, ended: let_go))
             .onChange(of: open) { if open != id && offset != 0 { close() } }
             .onChange(of: peek) {
