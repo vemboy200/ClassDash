@@ -796,6 +796,16 @@ function act(action, arg) {
       else logAction(`  not linked: ${result.why}`);
       return { ...result, action };
     }
+    // The answer to "is this the next part of that class?" (86-past-grades.js),
+    // arg base64url JSON { to, yes }.
+    case 'moveClassLink': {
+      let said;
+      try { said = JSON.parse(Buffer.from(String(arg).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); }
+      catch (e) { return { ok: false, action, why: 'could not parse: ' + e.message }; }
+      const result = require('./86-past-grades.js').answer(said || {});
+      if (result.ok) redrawCards();
+      return { ok: result.ok, why: result.why, action };
+    }
     // "Not the same" on a link suggestion, arg "a,b" as above.
     case 'dismissLinkSuggestion': {
       const [a, b] = String(arg || '').split(',').map(safeDecode);

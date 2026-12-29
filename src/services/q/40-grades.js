@@ -492,6 +492,7 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
   const next = { ...saved, triedAt: now.toISOString() };
   delete next.rejected;
   delete next.newPassword;
+  const past = require('../../86-past-grades.js');
   try {
     let classes;
     try {
@@ -503,6 +504,8 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
       classes = await reader({ base, username, password, s, now });
     }
     if (!classes.length) throw new Error('signed in, but found no classes under Assignments');
+    // Before a new semester's classes replace the last one's.
+    try { past.keep(saved.classes, classes, now); } catch (e) { throw new Error(`couldn't keep the last semester's grades (${e.message}), so the new ones weren't saved`); }
     Object.assign(next, { ok: true, why: null, checkedAt: now.toISOString(), classes });
   } catch (e) {
     next.ok = false;
@@ -513,6 +516,7 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
     if (e instanceof NewPasswordNeeded) next.newPassword = true;
   }
   writeGrades(next);
+  if (next.ok) { try { past.startGraphs(next.classes, now); } catch { /* the graph just goes on */ } }
   return { ok: next.ok, why: next.why, classes: next.ok ? next.classes : [] };
 }
 

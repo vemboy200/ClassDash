@@ -80,6 +80,14 @@ function record(view, now = new Date()) {
   return changes;
 }
 
+/** Forgets these series: the class is in a new term, and its old points are
+ *  kept with the old one (86-past-grades.js). */
+function startOver(keys) {
+  const data = readHistory();
+  for (const key of keys) delete data.series[key];
+  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
+}
+
 /** The points of the grade each shown class goes by, by class name. */
 function historyByClass(view) {
   const data = readHistory();
@@ -116,4 +124,4 @@ function changeText(ch, locale) {
   return `${ch.class}: ${letters || `${a || '—'} → ${b || '—'}`}`;
 }
 
-module.exports = { FILE, keyOf, same, readHistory, record, historyByClass, alertsFor, isDrop, changeText };
+module.exports = { FILE, keyOf, same, readHistory, startOver, record, historyByClass, alertsFor, isDrop, changeText };

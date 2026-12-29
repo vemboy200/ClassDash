@@ -91,27 +91,30 @@ function upcomingByClass() {
 function centerData(s = settings()) {
   const view = require('./services/q/40-grades.js').gradesView(s, { assignments: true });
   const coming = upcomingByClass();
-  return view.classes.map(c => {
-    const work = [...(c.assignments || [])].sort((a, b) => String(b.due || '').localeCompare(String(a.due || '')));
-    // A score with nothing possible (extra points) still adds; dropped and
-    // not-graded work doesn't. Q's own points where a report gives them.
-    const graded = work.filter(a => a.score !== null && a.score !== undefined && !a.omitted && !a.excused);
-    const earned = graded.reduce((n, a) => n + (typeof a.points === 'number' ? a.points : a.score), 0);
-    const possible = graded.reduce((n, a) => n + (a.extraCredit ? 0 : a.possible || 0), 0);
-    return {
-      ...c,
-      assignments: work,
-      typedWeights: (s.gradesWeights || {})[qName(c)] || null,
-      upcoming: coming.get(c.class) || [],
-      totals: {
-        graded: graded.length,
-        earned: Math.round(earned * 100) / 100,
-        possible: Math.round(possible * 100) / 100,
-        percent: possible ? Math.round(earned / possible * 10000) / 100 : null,
-        missing: work.filter(a => a.missing).length,
-      },
-    };
-  });
+  return view.classes.map(c => ({ ...withTotals(c), typedWeights: (s.gradesWeights || {})[qName(c)] || null, upcoming: coming.get(c.class) || [] }));
+}
+
+/** The classes of past semesters, by term (86-past-grades.js). */
+const pastTerms = (s = settings()) => require('./86-past-grades.js').terms(s).map(g => ({ ...g, classes: g.classes.map(withTotals) }));
+
+function withTotals(c) {
+  const work = [...(c.assignments || [])].sort((a, b) => String(b.due || '').localeCompare(String(a.due || '')));
+  // A score with nothing possible (extra points) still adds; dropped and
+  // not-graded work doesn't. Q's own points where a report gives them.
+  const graded = work.filter(a => a.score !== null && a.score !== undefined && !a.omitted && !a.excused);
+  const earned = graded.reduce((n, a) => n + (typeof a.points === 'number' ? a.points : a.score), 0);
+  const possible = graded.reduce((n, a) => n + (a.extraCredit ? 0 : a.possible || 0), 0);
+  return {
+    ...c,
+    assignments: work,
+    totals: {
+      graded: graded.length,
+      earned: Math.round(earned * 100) / 100,
+      possible: Math.round(possible * 100) / 100,
+      percent: possible ? Math.round(earned / possible * 10000) / 100 : null,
+      missing: work.filter(a => a.missing).length,
+    },
+  };
 }
 
 // One line per assignment: what the model reads.
@@ -274,4 +277,4 @@ async function ask(question, { s = settings(), complete, write, live, now = new 
   return { ok: true, answer: text, messages: messages.slice(-MAX_SAVED), ...(saved ? { savedWeights: saved } : {}) };
 }
 
-module.exports = { centerData, gradesText, canAsk, promptFor, ask, takeWeights, readChat, clearChat, liveWriter, SYSTEM, CHAT_FILE, LIVE_FILE };
+module.exports = { pastTerms, centerData, gradesText, canAsk, promptFor, ask, takeWeights, readChat, clearChat, liveWriter, SYSTEM, CHAT_FILE, LIVE_FILE };

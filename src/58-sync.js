@@ -40,7 +40,7 @@ const COPIED_FILES = [
   'check-pause.json',
   'school-calendar.json', 'school-schedule.json',
   'ai-scan.json',
-  'grades.json', 'canvas-grades.json', 'classroom-grades.json', 'grade-history.json',
+  'grades.json', 'canvas-grades.json', 'classroom-grades.json', 'grade-history.json', 'past-grades.json',
   'virtual-assignments.json', 'assignment-links.json', 'not-same-work.json',
   'не-срочно.txt', 'скрытые.txt', 'deleted-assignments.txt',
   // A check running on the master, so its progress shows here too.
@@ -570,6 +570,7 @@ const RUNS_ON_MASTER = new Set(['check', 'quickCheck', 'reload', 'stopCheck', 'a
 const LOCAL_TOO = new Set(['quiet', 'unquiet', 'hide', 'unhide', 'deleteAssignment', 'linkAssignments', 'unlinkAssignment', 'dismissLinkSuggestion']);
 const FORWARDED = new Set([
   'virtualCreate', 'virtualEdit', 'virtualDone', 'virtualUndone', 'virtualHide', 'virtualUnhide', 'virtualDelete',
+  'moveClassLink',
   'saveCalendar', 'clearCalendar', 'saveSchedule', 'dismissHeadsUp', 'setCalendarIcs', 'refreshCalendarIcs',
 ]);
 

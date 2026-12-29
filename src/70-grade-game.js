@@ -207,8 +207,27 @@ function apply(classes, s) {
   if (!state) return classes;
   const hiddenNames = new Set();
   for (const c of classes) for (const [a, key] of keysOf(c)) if (graded(a) && state.pending[key]) hiddenNames.add(c.class);
-  const missing = new Set(Object.values(state.pending).filter(p => p.missing && Date.now() - Date.parse(p.missing) < MISSING_DAYS * 864e5).map(p => p.class));
+  // One from a semester that's over (86-past-grades.js) doesn't hide the same
+  // class's new one.
+  const past = new Set();
+  if (Object.values(state.pending).some(p => p.missing)) for (const c of pastClasses(s)) for (const key of keysOf(c).values()) past.add(key);
+  const missing = new Set(Object.entries(state.pending).filter(([key]) => !past.has(key)).map(([, p]) => p).filter(p => p.missing && Date.now() - Date.parse(p.missing) < MISSING_DAYS * 864e5).map(p => p.class));
   for (const c of classes) if (missing.has(classId(c))) hiddenNames.add(c.class);
+  return dressed(classes, state, hiddenNames);
+}
+
+/** Classes of past semesters, the same way, but only read: nothing in them
+ *  is new. One not guessed before its semester ended still can be. */
+function cover(classes, s) {
+  const state = s.gradeGame ? read() : null;
+  if (!state) return classes;
+  const hiddenNames = new Set();
+  for (const c of classes) for (const [a, key] of keysOf(c)) if (graded(a) && state.pending[key]) hiddenNames.add(c.class);
+  return dressed(classes, state, hiddenNames);
+}
+const pastClasses = s => require('./86-past-grades.js').classes(s, { raw: true });
+
+function dressed(classes, state, hiddenNames) {
   return classes.map(c => {
     const keys = keysOf(c);
     const assignments = (c.assignments || []).map(a => {
@@ -236,7 +255,7 @@ const offBy = (guess, percent) => Math.round(Math.abs(guess - percent) * 100) / 
 /** The real assignment behind a key, from the unhidden grades. */
 function find(key) {
   const view = require('./services/q/40-grades.js').gradesView(undefined, { assignments: true, raw: true });
-  for (const c of view.classes) for (const [a, its] of keysOf(c)) if (graded(a) && its === key) return { c, a };
+  for (const c of [...view.classes, ...pastClasses()]) for (const [a, its] of keysOf(c)) if (graded(a) && its === key) return { c, a };
   return null;
 }
 
@@ -410,4 +429,4 @@ function revealText(r, t, num) {
   return { text, ownerText: r.owner ? t('ggFriendOwner', num(r.owner.guess), num(r.owner.off), t('ggQuestions', r.owner.questions), nailed(r.owner.off)) : t('ggFriendOwnerSkipped') };
 }
 
-module.exports = { nailed, pastText, revealText, phoneInfo, AGES, TEMPS, questionText, apply, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };
+module.exports = { nailed, pastText, revealText, phoneInfo, AGES, TEMPS, questionText, apply, cover, sync, play, answer, matches, wordsOf, keyOf, read, PRESETS, DEFAULT_WORDS, FILE, AI_SYSTEM };

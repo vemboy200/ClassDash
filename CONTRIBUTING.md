@@ -332,6 +332,10 @@ With AI on, announcements are read for homework that was posted as an announceme
 
 **While it runs,** `live/ai-scan` holds `{running, ids, at, pid}` (`setScan()` in `28-live-state.js`), so the card says "Scanning…" on every open page, not only where it was started. A served page gets it as `scanning` in the dashboard's data, a page on disk through the app's push or the polled script, and API clients as `scanning` on each announcement. It has the same 4-second heartbeat and 30-second limit as a check, so a scan that died with its process comes off by itself, and a server starting up ends one its last run was doing (`clearDeadScan()`).
 
+### Past semesters (`86-past-grades.js`)
+
+`past-grades.json` holds `{classes, notMoved}`: Q's classes from terms that are over, each as it was in `grades.json` plus `shown` (its name in ClassDash then), `weights`, `points` (its history), `savedAt` and `closed`. `readAndSave()` in `40-grades.js` calls `keep()` before it replaces `grades.json`, and doesn't replace it when that throws; `startGraphs()` right after empties the history series of a class that's in a new term under the same name. Terms are told apart by the progress report's dates, or by Q's own label when there's no report. `suggestions()` offers to move a link to a class's next part, and the `moveClassLink` action answers it.
+
 ### Grade history and alerts (`45-grade-history.js`)
 
 `grade-history.json` keeps a point (`{at, percent, grade, est?}`) per class only when its grade changes, so it's a list of changes, not one per check; points older than 400 days, or beyond 500 per class, are dropped. A series belongs to one place's class (`"canvas:<Canvas's own name>"`, `sourceClass` when linked), so linking or renaming a link never mixes two places' numbers. The number is what the page shows: the percent, or the estimate when the teacher hides it (`est: true`).

@@ -177,11 +177,14 @@ function news(seen, now, at = new Date()) {
   // From the last grade seen here to the one there is now, whatever was between.
   const history = require('./45-grade-history.js');
   const grades = require('./services/q/40-grades.js');
+  const series = history.readHistory().series;
+  const points = key => ((series[key] || {}).points || []).length;
   const changes = [];
   for (const c of grades.gradesView(s, { raw: true }).classes) {
     if (c.superseded) continue;
     const key = history.keyOf(c), from = seen.grades[key], to = now.grades[key];
-    if (from && to && !history.same(from, to)) changes.push({ class: c.class, source: c.source, from, to });
+    // One point is where a graph starts: a new semester's (86-past-grades.js).
+    if (from && to && points(key) > 1 && !history.same(from, to)) changes.push({ class: c.class, source: c.source, from, to });
   }
   // Hidden on the master, or in a game of this computer's own.
   const hidden = guessing && new Set([...guessing, ...grades.gradesView(s).classes.filter(c => c.guessing).map(c => c.class)]);

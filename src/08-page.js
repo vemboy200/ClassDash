@@ -1470,12 +1470,12 @@ function gradeTrend(points, now = Date.now()) {
  * line under it saying where it started and where it is. One point is just
  * where the history starts.
  */
-function gradeHistoryChart(points, now = new Date()) {
+function gradeHistoryChart(points, now = new Date(), past = false) {
   const pts = (points || []).filter(p => p.percent !== null);
   const day = iso => new Date(iso).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
   const num = n => n.toLocaleString(locale(), { maximumFractionDigits: 2 });
   if (!pts.length) return '';
-  if (pts.length < 2) return `          <p class="hint gc-history-note">${escapeHtml(t('gcHistoryStart', day(pts[0].at)))}</p>\n`;
+  if (pts.length < 2) return past ? '' : `          <p class="hint gc-history-note">${escapeHtml(t('gcHistoryStart', day(pts[0].at)))}</p>\n`;
   const W = 260, H = 56, PAD = 4;
   // To the end of today, not this moment: the chart is part of the page itself,
   // and one that moved every minute would make every open page reload.
@@ -1542,6 +1542,8 @@ function gradesSection() {
           <button type="button" class="mini-btn grades-toggle" aria-pressed="${hidden}" onclick="toggleGradesHidden(this)">${escapeHtml(t(hidden ? 'gradesShow' : 'gradesHide'))}</button>
         </span></h2>
 ${note ? `      <p class="hint">${escapeHtml(note)}</p>` : ''}
+${require('./86-past-grades.js').suggestions(s).map(x => `      <div class="tip link-move" data-to="${escapeHtml(x.to)}"><span class="link-move-text">${escapeHtml(t('linkMoveAsk', x.to, x.from, x.link))}</span>
+        <button type="button" class="mini-btn" onclick="moveClassLink(this, true)">${escapeHtml(t('linkMoveYes'))}</button> <button type="button" class="mini-btn" onclick="moveClassLink(this, false)">${escapeHtml(t('linkMoveNo'))}</button></div>`).join('\n')}
 ${rows ? `      <ul class="grades-list">\n${rows}\n      </ul>` : ''}
     </section>`;
 }
@@ -1628,6 +1630,8 @@ function gradesCenterPanel() {
   const classes = center.centerData(s);
   if (s.gradesProvider !== 'q' && !classes.length) return '';
   const history = require('./45-grade-history.js').historyByClass({ classes });
+  const pastTerms = center.pastTerms(s);
+  const fullDay = d => new Date(d + 'T12:00:00').toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
   const can = center.canAsk(s);
   const num = n => n.toLocaleString(locale(), { maximumFractionDigits: 2 });
   const day = d => { if (!d) return ''; const x = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return isNaN(x) ? String(d) : x.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }); };
@@ -1730,19 +1734,22 @@ ${list.map(a => `              <tr class="${a.missing ? 'gc-missing' : ''}">
   //
   // Folded by default, so the center opens as a short list of classes; the
   // grade graph sits in the summary, the part a fold-out always shows.
-  const classBlock = (c, also = []) => `        <details class="gc-class">
+  // One from a past semester (`past`) has its own graph, up to when the
+  // semester ended, and no weights to type in: it's done.
+  const pastEnd = c => new Date(`${(c.report && c.report.to) || String(c.savedAt).slice(0, 10)}T12:00:00`);
+  const classBlock = (c, also = [], past = false) => `        <details class="gc-class">
           <summary>
             <span class="grade-period">${c.period ? escapeHtml(c.period) : ''}</span>
             <span class="gc-class-name">${escapeHtml(c.class)} <span class="grade-source">${SOURCE_LABEL[c.source]}</span></span>
             <span class="grade-mark">${mark(c)}</span>
-${c.guessing ? '' : gradeHistoryChart(history[c.class])}          </summary>
+${c.guessing ? '' : past ? gradeHistoryChart(c.points, pastEnd(c), true) : gradeHistoryChart(history[c.class])}          </summary>
 ${c.guessing ? '' : `          <p class="hint gc-totals">${escapeHtml(t('gcTotals', num(c.totals.earned), num(c.totals.possible), c.totals.percent === null ? null : num(c.totals.percent), c.totals.graded, c.totals.missing))}</p>
 `}${c.report ? `          <p class="hint gc-report">${escapeHtml(t('gcReport', c.report.term, day(c.report.from), day(c.report.to)))}</p>
 ` : ''}${c.estimate ? `          <p class="hint gc-estimate${c.estimate.matches === false ? ' gc-off' : ''}">${escapeHtml(c.estimate.typed
     ? t('gcEstimateTyped', num(c.estimate.percent), c.estimate.matches, c.report && c.report.percent !== null ? num(c.report.percent) : c.percent !== null ? num(c.percent) : null)
     : t('gcEstimate', num(c.estimate.percent), c.estimate.weighted))}</p>
           <ul class="gc-categories">${c.estimate.groups.map(g => `<li>${escapeHtml(t('gcCategory', g.name || '?', num(g.weight), c.estimate.weighted, g.percent === null ? null : num(g.percent)))}</li>`).join('')}</ul>
-` : ''}${c.source === 'q' && c.categories && c.categories.length ? weightsForm(c) : ''}${c.assignments.length ? workTable(c.assignments) : `          <p class="hint">${escapeHtml(t('gcNoAssignments'))}</p>`}
+` : ''}${!past && c.source === 'q' && c.categories && c.categories.length ? weightsForm(c) : ''}${c.assignments.length ? workTable(c.assignments) : `          <p class="hint">${escapeHtml(t('gcNoAssignments'))}</p>`}
 ${also.map(x => `          <details class="gc-also">
             <summary>${escapeHtml(t('gcAlsoFrom', SOURCE_LABEL[x.source], x.assignments.length, x.percent === null ? null : num(x.percent)))}</summary>
 ${x.assignments.length ? workTable(x.assignments) : ''}
@@ -1766,7 +1773,14 @@ ${x.assignments.length ? workTable(x.assignments) : ''}
     <div class="gc-body">
       <div class="gc-classes">
 ${require('./72-final-calculator.js').panel(classes, { hidden: !!s.gradesHidden, labels: SOURCE_LABEL, t, escapeHtml, jsonForScript })}${classes.length ? classes.filter(c => !c.superseded).map(c => classBlock(c, classes.filter(x => x.superseded && x.class === c.class))).join('\n') : `        <p class="hint">${escapeHtml(t('gradesNotYet'))}</p>`}
-${inventorDesk(classes.filter(c => !c.superseded))}      </div>
+${pastTerms.length ? `        <section class="gc-past">
+          <h3>${escapeHtml(t('gcPastTitle'))}</h3>
+${pastTerms.map(g => `          <details class="gc-past-term">
+            <summary>${escapeHtml(g.term || t('gcPastNoName'))}${g.from && g.to ? ` <span class="gc-dim">${escapeHtml(`${fullDay(g.from)} – ${fullDay(g.to)}`)}</span>` : ''}</summary>
+${g.classes.map(c => classBlock(c, [], true)).join('\n')}
+          </details>`).join('\n')}
+        </section>
+` : ''}${inventorDesk(classes.filter(c => !c.superseded))}      </div>
       <aside class="gc-ai">
         <h2>${escapeHtml(t('gcAiTitle'))}</h2>
         ${notice}
@@ -4495,6 +4509,10 @@ ${cardHtml[id]}
   .gc-report { margin: -4px 0 4px; }
   .gc-weights { margin: 0 0 10px; font-size: 13px; }
   .gc-weights > summary { cursor: pointer; color: var(--dim); }
+  .gc-past { margin-top: 22px; }
+  .gc-past-term > summary { margin-bottom: 10px; font-weight: 600; }
+  .link-move { margin: 0 0 12px; }
+  .link-move-text { display: block; margin-bottom: 8px; }
   .gc-also { margin: 10px 0 0; font-size: 13px; }
   .gc-also > summary { cursor: pointer; color: var(--dim); margin-bottom: 6px; }
   .gc-weight-rows { display: grid; gap: 4px; margin: 6px 0; max-width: 420px; }
@@ -4762,14 +4780,14 @@ ${require('./72-final-calculator.js').CSS}${require('./51-model-picker.js').CSS}
      staircase of 2px cells that turns into a down-pointing one when the
      list is open. Drawn with clip-path (no border or shadow on it to
      lose) in the text colour, so it dims and brightens with the label. */
-  .class-picker summary, .gc-weights > summary, .gc-thought > summary, .gc-also > summary { list-style: none; display: flex; align-items: center; gap: 8px; }
-  .class-picker summary::-webkit-details-marker, .gc-weights > summary::-webkit-details-marker, .gc-thought > summary::-webkit-details-marker, .gc-also > summary::-webkit-details-marker { display: none; }
-  .class-picker summary::before, .gc-weights > summary::before, .gc-thought > summary::before, .gc-also > summary::before {
+  .class-picker summary, .gc-weights > summary, .gc-thought > summary, .gc-past-term > summary, .gc-also > summary { list-style: none; display: flex; align-items: center; gap: 8px; }
+  .class-picker summary::-webkit-details-marker, .gc-weights > summary::-webkit-details-marker, .gc-thought > summary::-webkit-details-marker, .gc-past-term > summary::-webkit-details-marker, .gc-also > summary::-webkit-details-marker { display: none; }
+  .class-picker summary::before, .gc-weights > summary::before, .gc-thought > summary::before, .gc-past-term > summary::before, .gc-also > summary::before {
     content: ''; flex: none; width: 6px; height: 10px; background: currentColor;
     clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px,
       4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px);
   }
-  .class-picker[open] summary::before, .gc-weights[open] > summary::before, .gc-thought[open] > summary::before, .gc-also[open] > summary::before {
+  .class-picker[open] summary::before, .gc-weights[open] > summary::before, .gc-thought[open] > summary::before, .gc-past-term[open] > summary::before, .gc-also[open] > summary::before {
     width: 10px; height: 6px;
     clip-path: polygon(0 0, 10px 0, 10px 2px, 8px 2px, 8px 4px, 6px 4px, 6px 6px,
       4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px);
@@ -9557,6 +9575,22 @@ function unlinkItem(e, button) {
 
 // Link or Not the same on a suggestion. What went wrong is said in the line
 // itself: the link bar, where picking by hand says it, isn't open.
+// Whether a new semester's Q class takes over the old one's link.
+function moveClassLink(button, yes) {
+  var box = button.closest('.link-move');
+  var buttons = box.querySelectorAll('button');
+  for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+  dispatchAction('moveClassLink', toBase64Url(JSON.stringify({ to: box.getAttribute('data-to'), yes: yes })), function (res) {
+    if (res && res.ok === false) {
+      for (var i = 0; i < buttons.length; i++) buttons[i].disabled = false;
+      box.querySelector('.link-move-text').textContent = WORDS.linkSuggestionFailed + (res.why ? ': ' + res.why : '');
+      return;
+    }
+    box.hidden = true;
+    reloadOrWaitForData();
+  });
+}
+
 function answerSuggestion(button, action) {
   var line = button.closest('.link-suggestion');
   var buttons = line.querySelectorAll('button');

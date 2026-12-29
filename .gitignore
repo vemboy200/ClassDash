@@ -81,6 +81,7 @@ api-tls-key.json
 api-tls-key.dat
 grades-chat.json
 grade-history.json
+past-grades.json
 grade-game.json
 announcement-photos/
 workspace/

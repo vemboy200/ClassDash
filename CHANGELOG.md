@@ -4,6 +4,8 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Past semesters:** when Aequitas Q moves on to a new semester, your old classes used to be replaced, assignments and final grades included. ClassDash now keeps them, with their graphs, under **Past semesters** at the bottom of the Grades center. Each semester gets its own graph, and a final grade turning into your first new one no longer counts as a change.
+- **A new semester keeps your links:** when a linked Q class comes back under its next name ("English 1", then "English 2"), ClassDash asks whether to link the new one the same way.
 - **The server comes back by itself:** if ClassDash's server stopped while the app was open, phones couldn't sync and automatic checks didn't run until you reopened the app. It's now started again within about a minute.
 - **Checks don't hang when the internet goes away:** with Wi-Fi connected but no internet behind it, a check could sit on "starting" for minutes. It now says there's no internet within about 10 seconds, and one the internet goes away in ends in about half a minute, keeping what it had read.
 - **New Google Classroom work within seconds:** Settings → Services → Google Classroom has a new switch, **Check as soon as Classroom has something new**. Classroom tells ClassDash when something changes in one of your classes, and a quick check runs a few seconds later, so a new post or assignment doesn't wait for the next check. It also works with the regular checks turned off. It's off until you turn it on.
