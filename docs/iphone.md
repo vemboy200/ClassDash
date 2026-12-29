@@ -4,7 +4,7 @@ The iPhone and iPad app, **ClassDash Companion** on the App Store (just ClassDas
 
 It needs ClassDash v3 or newer on a Mac or Windows computer, and iOS or iPadOS 26 or newer.
 
-From version 3.2 it's a real iPad app too: the tabs sit along the top or in a sidebar, and pages go two columns wide when there's room. Earlier versions run on an iPad in iPhone mode, in a phone-sized window you can enlarge. Where this page says phone, an iPad works the same way.
+From version 3.5 it's a real iPad app too: the tabs sit along the top or in a sidebar, and pages go two columns wide when there's room. Earlier versions run on an iPad in iPhone mode, in a phone-sized window you can enlarge. Where this page says phone, an iPad works the same way.
 
 ## Getting it
 
