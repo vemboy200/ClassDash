@@ -2559,11 +2559,26 @@ class Delegate:NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDele
         reportHostState()
         autoFreshCheckTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             self?.reportHostState()
+            self?.keepServerRunning()
         }
     }
 
     @objc private func displayDidSleep() { isDisplayAsleep = true; reportHostState() }
     @objc private func displayDidWake() { isDisplayAsleep = false; reportHostState() }
+
+    // The server is a process of its own, and the automatic checks run in it,
+    // so when it's killed nothing in it can bring it back: the window stayed
+    // open while the phone couldn't sync and no checks ran. Looked at once a
+    // minute, and again 5 seconds later, since a change of its settings stops
+    // and starts it. ensureApi does nothing when it's running after all.
+    private func keepServerRunning() {
+        guard !isServerRunning() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, !self.isServerRunning() else { return }
+            logWindow("the server had stopped, starting it again")
+            self.runAction("ensureApi", "") { _ in }
+        }
+    }
 
     // Written directly rather than through node: it's a tiny file, written
     // every minute, and an atomic write means the server never reads half

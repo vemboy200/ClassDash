@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **The server comes back by itself:** if ClassDash's server stopped while the app was open, phones couldn't sync and automatic checks didn't run until you reopened the app. It's now started again within about a minute.
 - **Checks don't hang when the internet goes away:** with Wi-Fi connected but no internet behind it, a check could sit on "starting" for minutes. It now says there's no internet within about 10 seconds, and one the internet goes away in ends in about half a minute, keeping what it had read.
 - **New Google Classroom work within seconds:** Settings → Services → Google Classroom has a new switch, **Check as soon as Classroom has something new**. Classroom tells ClassDash when something changes in one of your classes, and a quick check runs a few seconds later, so a new post or assignment doesn't wait for the next check. It also works with the regular checks turned off. It's off until you turn it on.
 - **Canvas announcements:** teachers' announcements on Canvas now show up with Classroom's, on the dashboard and in the iPhone app's Posts tab, with their title, files and links, a New badge, a notification and the AI scan. This works with only Canvas too.

@@ -1997,11 +1997,20 @@ function reportHostState() {
   } catch { /* the next minute tries again */ }
 }
 
+// The server is a process of its own, and the automatic checks run in it, so
+// when it's killed nothing in it can bring it back. Looked at once a minute,
+// and again 5 seconds later, since a change of its settings stops and starts
+// it. ensureApi does nothing when it's running after all.
+function keepServerRunning() {
+  if (quitting || isServerRunning()) return;
+  setTimeout(() => { if (!quitting && !isServerRunning()) runAction('ensureApi', ''); }, 5000);
+}
+
 function setupAutoFreshCheck() {
   powerMonitor.on('lock-screen', () => { isLocked = true; reportHostState(); });
   powerMonitor.on('unlock-screen', () => { isLocked = false; reportHostState(); });
   reportHostState();
-  freshCheckTimer = setInterval(reportHostState, 60 * 1000);
+  freshCheckTimer = setInterval(() => { reportHostState(); keepServerRunning(); }, 60 * 1000);
 }
 
 // ── Update check / install — Windows-shaped port of
