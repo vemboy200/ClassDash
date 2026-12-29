@@ -23,7 +23,7 @@ const due = (bridge, now = new Date()) => grades().due(now.getTime(), { force: !
 async function read(bridge) {
   const r = await grades().readAndSave({ s: bridge.settings });
   if (!r.ok) throw new Error(r.why);
-  return { grades: r.classes, status: { ok: true, detail: `${r.classes.length} classes` } };
+  return { grades: r.classes, status: { ok: true, detail: grades().readDetail(r) } };
 }
 
 module.exports = { enabled, due, read };

@@ -474,9 +474,12 @@ async function check({ force = false, now = new Date(), reader = read, retryWait
   if (!d.due) return { ok: false, skipped: d.why };
   const r = await readAndSave({ s, now, reader, retryWaitMs });
   // Q's dot beside the other platforms' (25-check-status.js).
-  require('../../25-check-status.js').record('q', r.ok, r.ok ? `${r.classes.length} classes` : r.why);
+  require('../../25-check-status.js').record('q', r.ok, r.ok ? readDetail(r) : r.why);
   return { ok: r.ok, why: r.why, classes: r.ok ? r.classes.length : 0 };
 }
+
+/** What the status panel says after a good read. */
+const readDetail = r => r.noClasses ? 'no classes in Q right now, showing your last grades' : `${r.classes.length} classes`;
 
 /**
  * The reading half of check(), without asking whether one's due: signs in,
@@ -492,6 +495,7 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
   const next = { ...saved, triedAt: now.toISOString() };
   delete next.rejected;
   delete next.newPassword;
+  delete next.noClasses;
   const past = require('../../86-past-grades.js');
   try {
     let classes;
@@ -503,10 +507,16 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
       await new Promise(r => setTimeout(r, retryWaitMs));
       classes = await reader({ base, username, password, s, now });
     }
-    if (!classes.length) throw new Error('signed in, but found no classes under Assignments');
-    // Before a new semester's classes replace the last one's.
-    try { past.keep(saved.classes, classes, now); } catch (e) { throw new Error(`couldn't keep the last semester's grades (${e.message}), so the new ones weren't saved`); }
-    Object.assign(next, { ok: true, why: null, checkedAt: now.toISOString(), classes });
+    if (!classes.length && past.betweenTerms(saved.classes, now)) {
+      // The semester's over and Q hasn't listed the next one's classes yet:
+      // nothing's wrong, and the last grades stay, as old as they are.
+      Object.assign(next, { ok: true, why: null, noClasses: true });
+    } else {
+      if (!classes.length) throw new Error('signed in, but found no classes under Assignments');
+      // Before a new semester's classes replace the last one's.
+      try { past.keep(saved.classes, classes, now); } catch (e) { throw new Error(`couldn't keep the last semester's grades (${e.message}), so the new ones weren't saved`); }
+      Object.assign(next, { ok: true, why: null, checkedAt: now.toISOString(), classes });
+    }
   } catch (e) {
     next.ok = false;
     next.why = e.name === 'TimeoutError' && !(e instanceof Slow)
@@ -516,8 +526,8 @@ async function readAndSave({ s = settings(), now = new Date(), reader = read, re
     if (e instanceof NewPasswordNeeded) next.newPassword = true;
   }
   writeGrades(next);
-  if (next.ok) { try { past.startGraphs(next.classes, now); } catch { /* the graph just goes on */ } }
-  return { ok: next.ok, why: next.why, classes: next.ok ? next.classes : [] };
+  if (next.ok && !next.noClasses) { try { past.startGraphs(next.classes, now); } catch { /* the graph just goes on */ } }
+  return { ok: next.ok, why: next.why, classes: next.ok ? next.classes : [], noClasses: !!next.noClasses };
 }
 
 // ── Canvas ──
@@ -763,6 +773,8 @@ function gradesViewAll(s) {
     triedAt: on ? saved.triedAt || null : null,
     ok: on && saved.triedAt ? saved.ok !== false : null,
     why: on && saved.ok === false ? saved.why || null : null,
+    // Between semesters: Q lists no classes, these are the last one's.
+    noClasses: on && !!saved.noClasses,
     rejected: on && !!saved.rejected,
     // Q wants a new password (`why` is what it said): set on Q's site.
     newPassword: on && !!saved.rejected && !!saved.newPassword,
@@ -804,7 +816,7 @@ function ranked(list) {
 let startCheckNow = () => require('../../62-service-run.js').startInBackground('q', '--now');
 
 module.exports = {
-  portalBase, parseAssignments, canvasGrade, canvasAssignment, canvasWeighting, estimateGrade, typedEstimate, qName, canvasHiddenTest, saveCanvasGrades, readCanvasGrades, savePassword, hasPassword, readiness, due, check, readAndSave, read, gradesView, readGrades,
+  portalBase, parseAssignments, canvasGrade, canvasAssignment, canvasWeighting, estimateGrade, typedEstimate, qName, canvasHiddenTest, saveCanvasGrades, readCanvasGrades, savePassword, hasPassword, readiness, due, check, readAndSave, readDetail, read, gradesView, readGrades,
   keychainStore, fileStore, sealedStore, quoted, Rejected, NewPasswordNeeded, Slow, newPasswordMessage, CHECK_EVERY_MS, FILE, SERVICE,
   _setStore: s => { storeOverride = s; },
   startCheckNow: () => startCheckNow(),

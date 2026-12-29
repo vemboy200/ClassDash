@@ -1,5 +1,6 @@
 // Past semesters (86-past-grades.js): a finished semester's Q classes are kept
-// before the next one's replace them, each semester gets its own graph, and a link is offered to
+// before the next one's replace them, each semester gets its own graph, Q
+// having no classes between semesters is no problem, and a link is offered to
 // the class's next part, never moved by itself. Made-up classes only.
 process.env.CLASSDASH_GRADES_STORE = 'file';
 const T = require('./helpers');
@@ -47,6 +48,14 @@ const eng = (g, p) => cls('Made-up English 1', '1', g, p, S1), bio = (g, p) => c
   ok('no classes before the semester\'s end: still a problem', !r.ok && /found no classes/.test(r.why));
   ok('...with the last grades kept', grades.readGrades().classes.length === 2);
 
+  // ── between semesters ──
+  r = await readAt([], '2026-12-29T18:00:00Z');
+  ok('no classes after its end: fine', r.ok && r.noClasses && grades.readDetail(r) === 'no classes in Q right now, showing your last grades');
+  const view = grades.gradesView();
+  ok('...the last grades stay, as old as they are', view.ok && view.noClasses && view.classes.length === 2 && view.checkedAt === '2026-12-18T18:00:00.000Z', JSON.stringify(view));
+  let doc = page();
+  ok('...and the Grades list says so', !!doc.querySelector('.grades-between') && !doc.querySelector('.gc-past'));
+
   // ── the next semester ──
   const real = fs.readFileSync(path.join(proj, 'grades.json'), 'utf8');
   fs.writeFileSync(past.FILE, '{ broken');
@@ -68,14 +77,14 @@ const eng = (g, p) => cls('Made-up English 1', '1', g, p, S1), bio = (g, p) => c
   ok('a report that can\'t be read once isn\'t a new semester', history.readHistory().series['q:Made-up Biology'].points.length === 2 && past.terms().length === 1);
   await readAt([next[0], cls('Made-up Biology', '2', 'D', 65, S2)], '2027-01-22T19:00:00Z');
 
-  const doc = page();
+  doc = page();
   const blocks = [...doc.querySelectorAll('.gc-past .gc-class')];
   ok('Past semesters in the Grades center: the term with its dates, its classes and work',
     /1st Semester/.test(doc.querySelector('.gc-past-term summary').textContent) && /2026/.test(doc.querySelector('.gc-past-term summary').textContent) &&
     blocks.length === 2 && /91%/.test(blocks[0].textContent) && /Made-up Final 1st/.test(blocks[0].textContent), doc.querySelector('.gc-past') && doc.querySelector('.gc-past').textContent);
   ok('...with a graph, and no weights to type in', blocks.every(b => b.querySelector('.gc-history-chart') && !b.querySelector('.gc-weights')));
   ok('...folded', !doc.querySelector('.gc-past details[open]'));
-  ok('the Grades list has only this semester\'s', doc.querySelectorAll('.grades-list .grade-row').length === 2);
+  ok('the Grades list has only this semester\'s', doc.querySelectorAll('.grades-list .grade-row').length === 2 && !doc.querySelector('.grades-between'));
 
   // ── the link ──
   const move = doc.querySelector('.link-move');

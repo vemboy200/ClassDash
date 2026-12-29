@@ -1542,6 +1542,7 @@ function gradesSection() {
           <button type="button" class="mini-btn grades-toggle" aria-pressed="${hidden}" onclick="toggleGradesHidden(this)">${escapeHtml(t(hidden ? 'gradesShow' : 'gradesHide'))}</button>
         </span></h2>
 ${note ? `      <p class="hint">${escapeHtml(note)}</p>` : ''}
+${view.noClasses && shown.some(c => c.source === 'q') ? `      <p class="hint grades-between">${escapeHtml(t('gradesBetween'))}</p>` : ''}
 ${require('./86-past-grades.js').suggestions(s).map(x => `      <div class="tip link-move" data-to="${escapeHtml(x.to)}"><span class="link-move-text">${escapeHtml(t('linkMoveAsk', x.to, x.from, x.link))}</span>
         <button type="button" class="mini-btn" onclick="moveClassLink(this, true)">${escapeHtml(t('linkMoveYes'))}</button> <button type="button" class="mini-btn" onclick="moveClassLink(this, false)">${escapeHtml(t('linkMoveNo'))}</button></div>`).join('\n')}
 ${rows ? `      <ul class="grades-list">\n${rows}\n      </ul>` : ''}

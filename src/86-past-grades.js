@@ -65,6 +65,13 @@ function isNewTerm(a, b, today) {
   return !!termOf(a) && !!termOf(b) && termOf(a) !== termOf(b);
 }
 
+/** Whether every class with known dates is from a term that's over: what an
+ *  empty list in Q means then is a break, not something wrong. */
+function betweenTerms(classes, now = new Date()) {
+  const dated = (classes || []).filter(endOf);
+  return dated.length > 0 && dated.every(c => over(c, dayOf(now)));
+}
+
 const hasGrade = c => !!c.grade || (c.percent !== null && c.percent !== undefined);
 
 /**
@@ -195,4 +202,4 @@ function answer({ to, yes } = {}) {
   return { ok: true };
 }
 
-module.exports = { FILE, keep, startGraphs, classes, terms, isNewTerm, termOf, stem, suggestions, answer };
+module.exports = { FILE, keep, startGraphs, classes, terms, betweenTerms, isNewTerm, termOf, stem, suggestions, answer };
