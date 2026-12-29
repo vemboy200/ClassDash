@@ -361,6 +361,15 @@ function shell({ from, title, description, main, side, right = '', wide = false 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ClassDash">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="https://class.clottie.com/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="ClassDash on a Mac and an iPhone, next to its logo and the words: Every class. Every assignment. One page.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${up}img/icons/app-icon.png">
 <link rel="stylesheet" href="${up}frames.css?v=${ver('frames.css')}">
 <link rel="stylesheet" href="${up}style.css?v=${ver('style.css')}">
