@@ -10,10 +10,14 @@
 // phone at its last sync. One started from the app carries the names itself
 // until the first bell's push.
 
+#if os(iOS)
 import ActivityKit
+#endif
 import Foundation
 import Security
 
+// The watch has no Live Activities of its own.
+#if os(iOS)
 struct ClassDayAttributes: ActivityAttributes {
     /// The school day, "YYYY-MM-DD".
     var date: String
@@ -92,6 +96,7 @@ struct ClassDayAttributes: ActivityAttributes {
         }
     }
 }
+#endif
 
 /// What this phone knows about today's and the next school day's classes,
 /// saved where the Live Activity can read it.
@@ -129,6 +134,7 @@ struct DayPlan: Codable, Equatable {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
+    #if os(iOS)
     /// Where the day is at `now`: in a class, or waiting for the next one.
     /// Nil once the last class is over, or on a day without bell times.
     func state(on date: String, at now: Date, names: Bool) -> ClassDayAttributes.ContentState? {
@@ -142,6 +148,7 @@ struct DayPlan: Codable, Equatable {
         return .init(period: e.period, start: s, end: f, inClass: now >= s, nextPeriod: next?.0.period, nextStart: next?.1,
                      name: names ? e.name : nil, nextName: names ? next?.0.name : nil, due: names ? e.due : nil)
     }
+    #endif
 }
 
 extension DayPlan {

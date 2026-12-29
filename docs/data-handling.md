@@ -69,6 +69,7 @@ The [phone app](iphone.md) (ClassDash Companion) shows what ClassDash on your co
 | Your computer's name, home and away addresses, and its certificate's fingerprint | The app's settings | The fingerprint is how the phone knows it's talking to your computer and nothing else. |
 | The last copy of your schoolwork (what's due, reminders, grades, schedule, calendar) | The app's own storage | So it opens offline. **Forget this computer** deletes it. |
 | Changes you made while your computer couldn't be reached | The app's own storage | Each is removed once it's sent or you cancel it. **Forget this computer** deletes them. |
+| With the Apple Watch app: a smaller copy (what's due, grades, today's and the next school day's classes) | The watch app's own storage | Sent from the phone by Apple's WatchConnectivity, not through ClassDash's push relay. The watch never connects to your computer. **Forget this computer** on the phone deletes it, the next time the two connect. |
 | With notifications on: the key they're sealed with | The phone's keychain (item "ClassDash notifications"), shared with the app's notification extension | Made by the phone, kept to this phone. **Forget this computer** deletes it. |
 
 It connects only to your computer: over your Wi-Fi at home (finding it with Bonjour, which is why iOS asks to find devices on your local network), and through the away-from-home address if you add one. There's no analytics, tracking or advertising in the app.

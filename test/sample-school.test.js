@@ -33,7 +33,7 @@ ok('no address in it can be a real one', addresses.every(h => h === 'example.com
 // ── The phone has no second copy ──
 const swift = name => fs.readFileSync(path.join(IOS, name), 'utf8');
 const titles = [...names.filter(n => n !== 'PE'), ...work.map(a => a.title), ...school.reminders.map(r => r.title)];
-for (const f of ['ClassDash/Demo.swift', 'ClassDash/Screens.swift', 'ClassDash/WidgetFeed.swift', 'ClassLive/Widgets.swift', 'Shared/ClassDay.swift', 'Shared/SampleSchool.swift']) {
+for (const f of ['ClassDash/Demo.swift', 'ClassDash/Screens.swift', 'ClassDash/WidgetFeed.swift', 'ClassLive/Widgets.swift', 'Watch/Pages.swift', 'WatchFaces/Faces.swift', 'Shared/SchoolTimeline.swift', 'Shared/ClassDay.swift', 'Shared/SampleSchool.swift']) {
   eq(titles.filter(t => swift(f).includes(`"${t}`)), [], `${f} takes the school from the file, nothing typed in`);
 }
 // The sample round of Guess my grade answers "did I beat the average?" itself.

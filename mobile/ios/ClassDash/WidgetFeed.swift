@@ -1,10 +1,12 @@
 // Hands the widgets (ClassLive/Widgets.swift) what they show: after every
 // sync, on picking sample data, and cleared on unpairing. Then asks iOS to
-// redraw them, which it does on its own schedule.
+// redraw them, which it does on its own schedule. An Apple Watch gets the same
+// copy (WatchLink.swift).
 
 import Foundation
 import WidgetKit
 
+@MainActor
 enum WidgetFeed {
     /// After a sync with the computer.
     static func synced(_ s: Snapshot) {
@@ -35,11 +37,12 @@ enum WidgetFeed {
         data.dayLabel = s.schedule.today?.schoolDay == true ? s.schedule.today?.label?.description : nil
         look(&data)
         WidgetStore.save(data)
+        WatchLink.shared.send()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// On picking sample data: the same made-up school as the app's.
-    @MainActor static func demo(_ store: Store) {
+    static func demo(_ store: Store) {
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
         let work = { (a: APIAssignment, missing: Bool) -> WidgetData.Work in
@@ -48,12 +51,15 @@ enum WidgetFeed {
         }
         var data = WidgetData(at: .now, demo: true)
         data.due = sorted(store.demoMissing.map { work($0, true) } + store.demoDueSoon.map { work($0, false) })
-        data.grades = Demo.grades.map { .init(className: $0.name, letter: $0.letter, percent: $0.percent) }
+        // The class with a test to guess keeps its grade to itself, as a real one does.
+        let hidden = Set(SampleSchool.shared.classes.filter { $0.work.contains { $0.toGuess == true } }.map(\.name))
+        data.grades = Demo.grades.map { hidden.contains($0.name) ? .init(className: $0.name, letter: "", percent: nil) : .init(className: $0.name, letter: $0.letter, percent: $0.percent) }
         data.posts = posts(Demo.announcements)
         data.plan = LiveDay.samplePlan()
         data.dayLabel = SampleSchool.shared.firstDay
         look(&data)
         WidgetStore.save(data)
+        WatchLink.shared.send()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -72,12 +78,14 @@ enum WidgetFeed {
         guard var data = WidgetStore.load() else { return }
         look(&data)
         WidgetStore.save(data)
+        WatchLink.shared.send()
         WidgetCenter.shared.reloadTimelines(ofKind: "grades")
     }
 
     /// On unpairing: the widgets say to open the app.
     static func clear() {
         WidgetStore.remove()
+        WatchLink.shared.send()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

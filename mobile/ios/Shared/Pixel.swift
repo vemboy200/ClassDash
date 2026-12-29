@@ -12,7 +12,12 @@ import UIKit
 extension Color {
     /// A colour with a light and a dark value, following the phone's appearance.
     init(light: UInt32, dark: UInt32) {
+        #if os(watchOS)
+        // A watch is always dark.
+        self.init(uiColor: UIColor(hex: dark))
+        #else
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+        #endif
     }
 }
 
@@ -193,7 +198,9 @@ struct PixelSpinner: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1.0 / 16)) { context in
-            let i = Int(context.date.timeIntervalSinceReferenceDate * 16) % Self.frames
+            // Cut down before it's an Int: that's 32 bits on watches before the
+            // Series 9, too small for the seconds since 2001 times 16.
+            let i = Int((context.date.timeIntervalSinceReferenceDate * 16).truncatingRemainder(dividingBy: Double(Self.frames)))
             let (start, length) = Self.arc(i)
             Canvas { canvas, area in
                 let side = area.width / CGFloat(Self.grid)

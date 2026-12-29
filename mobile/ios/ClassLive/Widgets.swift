@@ -15,64 +15,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// MARK: - The timeline
-
-struct SchoolEntry: TimelineEntry {
-    let date: Date
-    let data: WidgetData?
-    let plan: DayPlan?
-}
-
-struct SchoolProvider: TimelineProvider {
-    func placeholder(in context: Context) -> SchoolEntry { .sample(.now) }
-
-    func getSnapshot(in context: Context, completion: @escaping (SchoolEntry) -> Void) {
-        completion(context.isPreview ? .sample(.now) : Self.entry(at: .now))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SchoolEntry>) -> Void) {
-        let now = Date.now
-        let first = Self.entry(at: now)
-        let cal = Calendar.current
-        var times: Set<Date> = [cal.startOfDay(for: now.addingTimeInterval(86400))]
-        for (date, classes) in first.plan?.days ?? [:] {
-            for c in classes {
-                for hm in [c.start, c.end] {
-                    if let at = DayPlan.moment(date, hm), at > now, at < now.addingTimeInterval(2 * 86400) { times.insert(at) }
-                }
-            }
-        }
-        let later = times.sorted().prefix(40).map { SchoolEntry(date: $0, data: first.data, plan: first.plan) }
-        completion(Timeline(entries: [first] + later, policy: .atEnd))
-    }
-
-    static func entry(at date: Date) -> SchoolEntry {
-        let data = WidgetStore.load()
-        // No copy means not paired (or unpaired since): no old classes either.
-        return SchoolEntry(date: date, data: data, plan: data.flatMap { $0.plan ?? PlanStore.load() })
-    }
-}
-
-extension SchoolEntry {
-    /// The widget gallery's preview: the app's made-up school.
-    static func sample(_ now: Date) -> SchoolEntry {
-        let school = SampleSchool.shared
-        let work = { (w: SampleSchool.Dated, missing: Bool) in
-            WidgetData.Work(title: w.work.title, className: w.work.class, day: Calendar.current.startOfDay(for: w.due), missing: missing, noDueDate: w.undated)
-        }
-        var d = WidgetData(at: now, demo: true)
-        d.due = school.overdue(now: now).reversed().map { work($0, true) } + school.dueSoon(now: now).map { work($0, false) }
-        d.grades = school.classes.map { .init(className: $0.name, letter: $0.letter, percent: $0.percent) }
-        d.posts = school.announcements.map {
-            .init(className: $0.class, text: $0.text.split(whereSeparator: \.isWhitespace).joined(separator: " "),
-                  date: SampleSchool.postDate($0.daysAgo, now: now), fresh: $0.fresh == true)
-        }
-        d.plan = DayPlan.sample(now: now)
-        d.dayLabel = school.firstDay
-        return SchoolEntry(date: now, data: d, plan: d.plan)
-    }
-}
-
 // MARK: - Pieces
 
 /// The icon and name along the top, in the accent, like the app's headings.
@@ -96,19 +38,6 @@ struct WidgetHeader: View {
     }
 }
 
-/// A small badge in a stepped frame: a period number, a letter grade, "NEW".
-struct PixelBadge: View {
-    let text: String
-    var fill = Theme.new
-    var ink = Theme.onnew
-
-    var body: some View {
-        Text(text).font(.system(size: 11, weight: .heavy)).foregroundStyle(ink).lineLimit(1).fixedSize()
-            .padding(.horizontal, 6).padding(.vertical, 1)
-            .pixelFrame(Corner.pill, edge: fill, fill: fill)
-    }
-}
-
 /// Shown until the phone is paired (or after it's unpaired).
 struct NotPaired: View {
     let icon: String
@@ -122,25 +51,6 @@ struct NotPaired: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
-
-/// "today", "tomorrow", "Fri", or "2 days late", from the day it's due.
-func dueText(_ w: WidgetData.Work, at now: Date) -> String {
-    if w.noDueDate { return "no date" }
-    guard let days = w.days(from: now) else { return w.missing ? "missing" : "" }
-    switch days {
-    case ..<(-1): return "\(-days) days late"
-    case -1: return w.missing ? "1 day late" : "yesterday"
-    case 0:
-        if let t = w.time, t > now { return t.formatted(date: .omitted, time: .shortened) }
-        return "today"
-    case 1: return "tomorrow"
-    case 2...6: return w.day.map { $0.formatted(.dateTime.weekday(.abbreviated)) } ?? "in \(days) days"
-    default: return w.day.map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "in \(days) days"
-    }
-}
-
-/// Late work: marked missing, or a due day that has passed since the sync.
-func isLate(_ w: WidgetData.Work, at now: Date) -> Bool { w.missing || (w.days(from: now) ?? 0) < 0 }
 
 extension WidgetFamily {
     /// The Lock Screen's: drawn by the system in its own colours, no background.
@@ -366,45 +276,6 @@ struct ClassesWidget: Widget {
     }
 }
 
-/// Where the day is at the entry's time: the date shown, its classes, and
-/// which one is on (or next).
-struct DayNow {
-    var date: String
-    var classes: [(entry: DayPlan.Entry, start: Date, end: Date)]
-    var current: Int?
-    /// Today, or the next day with classes once today's are over.
-    var isToday: Bool
-
-    init?(_ plan: DayPlan?, at now: Date) {
-        guard let plan else { return nil }
-        let today = DayPlan.key(now)
-        let timed = { (date: String) in
-            (plan.days[date] ?? []).compactMap { e -> (entry: DayPlan.Entry, start: Date, end: Date)? in
-                guard let s = DayPlan.moment(date, e.start), let f = DayPlan.moment(date, e.end), s < f else { return nil }
-                return (e, s, f)
-            }.sorted { $0.start < $1.start }
-        }
-        if let i = timed(today).firstIndex(where: { now < $0.end }) {
-            date = today; classes = timed(today); current = i; isToday = true
-        } else if let next = plan.days.keys.filter({ $0 > today }).sorted().first(where: { !timed($0).isEmpty }) {
-            date = next; classes = timed(next); current = 0; isToday = false
-        } else if !timed(today).isEmpty {
-            date = today; classes = timed(today); current = nil; isToday = true
-        } else {
-            return nil
-        }
-    }
-
-    var dayName: String {
-        if isToday { return "Today" }
-        guard let d = DayPlan.moment(date, "12:00") else { return "Next" }
-        return Calendar.current.isDateInTomorrow(d) ? "Tomorrow" : d.formatted(.dateTime.weekday(.wide))
-    }
-}
-
-func clock(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
-func periodName(_ e: DayPlan.Entry) -> String { e.period.map { "P\($0)" } ?? "·" }
-
 struct ClassesView: View {
     let entry: SchoolEntry
     @Environment(\.widgetFamily) private var family
@@ -562,16 +433,6 @@ struct ClassRow: View {
 
 // MARK: - Grades
 
-/// What each class's grade shows as, picked per widget (Edit Widget).
-enum GradeShow: String, AppEnum {
-    case letter, number, both
-
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Grade"
-    static let caseDisplayRepresentations: [GradeShow: DisplayRepresentation] = [
-        .letter: "Letter", .number: "Number", .both: "Letter and number",
-    ]
-}
-
 struct GradesIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Grades"
     static let description = IntentDescription("Your grade in each class.")
@@ -679,89 +540,6 @@ struct GradesWidgetView: View {
             column(grades.prefix(half))
             column(grades.dropFirst(half))
         }
-    }
-}
-
-struct GradeRow: View {
-    let grade: WidgetData.Grade
-    var show = GradeShow.letter
-    /// A bar under it for the percent (when the school gives one).
-    var bar = false
-    var big = false
-    /// Settings → Grades in the app (WidgetData.guessLetters, letterColors).
-    var guess = true
-    var colors: [String: String]? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: big ? 5 : 3) {
-            line
-            if bar, let p = grade.percent {
-                // Square ends and whole points, like the app's pixel bars.
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.line)
-                        Rectangle().fill(barColor).frame(width: (g.size.width * min(max(p, 0), 100) / 100).rounded())
-                    }
-                }
-                .frame(height: big ? 6 : 4)
-                .privacySensitive()
-            } else if bar {
-                // A letter only: the bar's room kept, so the rows line up.
-                Color.clear.frame(height: big ? 6 : 4)
-            }
-        }
-    }
-
-    @ViewBuilder private var line: some View {
-        // The school's letter, or one guessed from the percent with a *,
-        // like the Grades tab (GradeLetter).
-        let letter = grade.letter.isEmpty ? (guess ? guessed.map { $0 + "*" } : nil) : grade.letter
-        let number = grade.percent.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }
-        // As the school gives it (79.5%, not rounded to 80% next to a C+).
-        // What the setting asks for, or whatever there is: a teacher who
-        // only gives letters (or only numbers) still shows a grade.
-        let main = show == .number ? (number ?? letter) : (letter ?? number)
-        let extra = show == .both && letter != nil ? number : nil
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(grade.className).font(.system(size: big ? 16 : 13, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 4)
-            Group {
-                if let extra {
-                    Text(extra).font(.system(size: big ? 14 : 12, weight: .semibold)).foregroundStyle(Theme.dim).monospacedDigit().lineLimit(1).fixedSize()
-                }
-                Text(main ?? "–").font(.system(size: big ? 16 : 13, weight: .heavy)).foregroundStyle(letterColor).monospacedDigit()
-                    .lineLimit(1).fixedSize().frame(minWidth: 22, alignment: .trailing)
-            }
-            .privacySensitive()
-        }
-    }
-
-    /// A letter for a percent alone, on the plain scale, as GradeLook.guess.
-    private var guessed: String? {
-        grade.percent.map { $0 >= 90 ? "A" : $0 >= 80 ? "B" : $0 >= 70 ? "C" : $0 >= 60 ? "D" : "F" }
-    }
-
-    /// As the Grades tab colors letters (GradeLetter): each letter's own
-    /// color when Color letter grades is on (A+ and A− take A's), otherwise
-    /// red for a C, D or F. A percent alone goes by its guessed letter.
-    private var letterColor: Color {
-        let l = (grade.letter.isEmpty ? guessed ?? "" : grade.letter).trimmingCharacters(in: .whitespaces).uppercased()
-        if let colors, let base = l.first.map(String.init), let hex = colors[base], let c = Self.color(hex) { return c }
-        return l.hasPrefix("C") || l.hasPrefix("D") || l.hasPrefix("F") ? Theme.hot : Theme.text
-    }
-
-    /// The bar: the letter's color, but the accent rather than black for
-    /// an A or B while letters aren't colored.
-    private var barColor: Color {
-        let c = letterColor
-        return colors == nil && c == Theme.text ? Theme.new : c
-    }
-
-    /// "#rrggbb", the way the app keeps the letter colors.
-    private static func color(_ hex: String) -> Color? {
-        let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
-        guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
-        return Color(red: Double((n >> 16) & 255) / 255, green: Double((n >> 8) & 255) / 255, blue: Double(n & 255) / 255)
     }
 }
 

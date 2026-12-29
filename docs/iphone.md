@@ -112,9 +112,20 @@ ClassDash changes only what it added. If you rename one of its reminders or chan
 
 Calendar needs **Full Access**: with iOS's "add only" permission an app can't find the events it added, so it couldn't move a class when your bell times change. On a second device with the same iCloud and paired with the same computer, turning the switches on uses the same list and calendar.
 
+## Apple Watch
+
+From version 3.5, ClassDash Companion comes with an app for Apple Watch (watchOS 11 or newer). If your watch installs iPhone apps by itself, it turns up there; otherwise install it from the Watch app on your iPhone.
+
+It has four pages, turned with the Digital Crown: **Now** (the class you're in, how long until the bell, the work due in it and what's next), **Due**, your classes for the day, and **Grades**. It's for looking: marking things done, hiding work and starting checks stay on the phone and computer.
+
+Two complications can go on a watch face or in the Smart Stack: **Class** and **Due soon**. Neither shows grades, since a watch face is in view of everyone around you.
+
+The watch gets everything from your iPhone, never from the computer itself. Opening the watch app asks the iPhone to sync first (its app can be closed), and the iPhone also passes on each sync of its own. Away from the iPhone the watch shows its last copy, with when it's from. The copy has today's classes and the next school day's, so after a few days without opening ClassDash on either, open it once to get the next ones.
+
+Classes need bell times on your computer (**Settings → Schedule → Bell times**).
+
 ## Not built yet
 
-- Widgets.
 - Changing your computer's settings from the phone.
 - The workspace.
 

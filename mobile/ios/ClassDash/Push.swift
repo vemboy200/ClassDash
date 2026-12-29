@@ -221,6 +221,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Also on a launch in the background: iOS wakes the app when the
         // computer starts the Live Activity, for its token.
         Task { @MainActor in LiveDay.shared.watch() }
+        // And when the Apple Watch asks for a fresh copy (WatchLink.swift).
+        WatchLink.shared.start()
         return true
     }
 

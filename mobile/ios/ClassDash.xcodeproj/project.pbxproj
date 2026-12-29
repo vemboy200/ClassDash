@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000045 /* NotifyService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* NotifyService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000000000000000000065 /* ClassLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000060 /* ClassLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000181 /* ClassDashWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A10000000000000000000180 /* ClassDashWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000201 /* WatchFaces.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000200 /* WatchFaces.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +28,20 @@
 			remoteGlobalIDString = A10000000000000000000070;
 			remoteInfo = ClassLive;
 		};
+		A10000000000000000000182 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000190;
+			remoteInfo = ClassDashWatch;
+		};
+		A10000000000000000000202 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000210;
+			remoteInfo = WatchFaces;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -37,6 +53,28 @@
 			files = (
 				A10000000000000000000045 /* NotifyService.appex in Embed Foundation Extensions */,
 				A10000000000000000000065 /* ClassLive.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000183 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A10000000000000000000181 /* ClassDashWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000203 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000201 /* WatchFaces.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -54,6 +92,10 @@
 		A10000000000000000000060 /* ClassLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClassLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000061 /* ClassLive-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ClassLive-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000000062 /* ClassLive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ClassLive.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000180 /* ClassDashWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClassDashWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000184 /* Watch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Watch.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000200 /* WatchFaces.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchFaces.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000204 /* WatchFaces-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "WatchFaces-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -61,6 +103,8 @@
 		A10000000000000000000044 /* NotifyService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotifyService; sourceTree = "<group>"; };
 		A10000000000000000000063 /* ClassLive */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ClassLive; sourceTree = "<group>"; };
 		A10000000000000000000064 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		A10000000000000000000185 /* Watch */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Watch; sourceTree = "<group>"; };
+		A10000000000000000000205 /* WatchFaces */ = {isa = PBXFileSystemSynchronizedRootGroup; path = WatchFaces; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -85,6 +129,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000193 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000213 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -101,6 +159,10 @@
 				A10000000000000000000062 /* ClassLive.entitlements */,
 				A10000000000000000000044 /* NotifyService */,
 				A10000000000000000000063 /* ClassLive */,
+				A10000000000000000000184 /* Watch.entitlements */,
+				A10000000000000000000204 /* WatchFaces-Info.plist */,
+				A10000000000000000000185 /* Watch */,
+				A10000000000000000000205 /* WatchFaces */,
 				A10000000000000000000064 /* Shared */,
 				A10000000000000000000006 /* Products */,
 			);
@@ -112,6 +174,8 @@
 				A10000000000000000000002 /* ClassDash.app */,
 				A10000000000000000000040 /* NotifyService.appex */,
 				A10000000000000000000060 /* ClassLive.appex */,
+				A10000000000000000000180 /* ClassDashWatch.app */,
+				A10000000000000000000200 /* WatchFaces.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,12 +191,14 @@
 				A10000000000000000000004 /* Frameworks */,
 				A10000000000000000000008 /* Resources */,
 				A10000000000000000000046 /* Embed Foundation Extensions */,
+				A10000000000000000000183 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A10000000000000000000048 /* PBXTargetDependency */,
 				A10000000000000000000067 /* PBXTargetDependency */,
+				A10000000000000000000187 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000003 /* ClassDash */,
@@ -184,6 +250,50 @@
 			productReference = A10000000000000000000060 /* ClassLive.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000000000000000000190 /* ClassDashWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000191 /* Build configuration list for PBXNativeTarget "ClassDashWatch" */;
+			buildPhases = (
+				A10000000000000000000192 /* Sources */,
+				A10000000000000000000193 /* Frameworks */,
+				A10000000000000000000194 /* Resources */,
+				A10000000000000000000203 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000207 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000185 /* Watch */,
+				A10000000000000000000064 /* Shared */,
+			);
+			name = ClassDashWatch;
+			productName = ClassDashWatch;
+			productReference = A10000000000000000000180 /* ClassDashWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000210 /* WatchFaces */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000211 /* Build configuration list for PBXNativeTarget "WatchFaces" */;
+			buildPhases = (
+				A10000000000000000000212 /* Sources */,
+				A10000000000000000000213 /* Frameworks */,
+				A10000000000000000000214 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000205 /* WatchFaces */,
+				A10000000000000000000064 /* Shared */,
+			);
+			name = WatchFaces;
+			productName = WatchFaces;
+			productReference = A10000000000000000000200 /* WatchFaces.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -211,6 +321,8 @@
 				A10000000000000000000001 /* ClassDash */,
 				A10000000000000000000050 /* NotifyService */,
 				A10000000000000000000070 /* ClassLive */,
+				A10000000000000000000190 /* ClassDashWatch */,
+				A10000000000000000000210 /* WatchFaces */,
 			);
 		};
 /* End PBXProject section */
@@ -231,6 +343,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000074 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000194 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000214 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -261,6 +387,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000192 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000212 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -273,6 +413,16 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000070 /* ClassLive */;
 			targetProxy = A10000000000000000000066 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000187 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000190 /* ClassDashWatch */;
+			targetProxy = A10000000000000000000182 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000207 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000210 /* WatchFaces */;
+			targetProxy = A10000000000000000000202 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -457,6 +607,108 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000195 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.clottie.classdash;
+				MARKETING_VERSION = 3.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000196 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.clottie.classdash;
+				MARKETING_VERSION = 3.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000215 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "WatchFaces-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 3.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.watchkitapp.faces;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000216 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000011 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "WatchFaces-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = ClassDash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 3.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clottie.classdash.watchkitapp.faces;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -492,6 +744,24 @@
 			buildConfigurations = (
 				A10000000000000000000075 /* Debug */,
 				A10000000000000000000076 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000191 /* Build configuration list for PBXNativeTarget "ClassDashWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000195 /* Debug */,
+				A10000000000000000000196 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000211 /* Build configuration list for PBXNativeTarget "WatchFaces" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000215 /* Debug */,
+				A10000000000000000000216 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
