@@ -335,6 +335,13 @@ function qStatusLine(s = readSettings()) {
 }
 
 /** Each service card's status line: how it went, and when. Changes with every check. */
+/** Sign In…, or on a server with no app the command that does it: the button
+ *  needs the app (data-native-only). */
+function signInButton(id, then = '') {
+  if (headlessServer()) return `<span class="api-commands"><code>npm run login -- ${escapeHtml(id)}</code></span>`;
+  return `<span data-native-only><button type="button" class="mini-btn" onclick="setupSignIn(this, '${escapeHtml(id)}')${then}">${escapeHtml(t('settingsSetupSignInButton'))}</button></span>`;
+}
+
 /** Settings → Sign-ins' rows: one per sign-in done in ClassDash's browser. */
 function signInsBody(settings, field) {
   const signIns = require('./64-sign-ins.js');
@@ -347,7 +354,8 @@ function signInsBody(settings, field) {
   const account = rows.some(r => r.id === 'google') && field ? `
 ${field('account', t('settingsAccount'), String(settings.account), t('settingsAccountHint'))}` : '';
   return `
-      <p class="hint">${escapeHtml(t('signInsHint'))}</p>${masterOnly(`
+      <p class="hint">${escapeHtml(t('signInsHint'))}</p>${headlessServer() ? `
+      <p class="hint">${escapeHtml(t('signInsServer'))}</p>` : ''}${masterOnly(`
       <div class="setting-row">
         <span class="field-name">${escapeHtml(t('signInsLookAgain'))}</span>
         <span class="field-with-value"><button type="button" class="mini-btn" onclick="lookAgain(this)">${escapeHtml(t('signInsLookAgainButton'))}</button></span>
@@ -356,8 +364,8 @@ ${field('account', t('settingsAccount'), String(settings.account), t('settingsAc
 ${rows.map(r => {
     return `      <div class="setting-row" data-sign-in="${escapeHtml(r.id)}">
         <span class="field-name">${brandIcon(logoOf(r.id), r.id)}${escapeHtml(r.name)}</span>
-        <span class="field-with-value" data-native-only>
-          <button type="button" class="mini-btn" onclick="setupSignIn(this, '${escapeHtml(r.id)}')">${escapeHtml(t('settingsSetupSignInButton'))}</button>
+        <span class="field-with-value">
+          ${signInButton(r.id)}
         </span>
         <span class="field-hint">${liveSpan(`signin-${r.id}`, signInStateWords(signIns.state(r.id, status)))} · ${escapeHtml(r.usedBy.length ? t('signInUsedBy', r.usedBy.join(', ')) : t('signInUsedByNone'))}</span>
       </div>`;
@@ -442,7 +450,7 @@ function signInStep(domain) {
 ${steps.map(st => `        <div class="setting-row" data-sign-in-step="${escapeHtml(st.id)}">
           <span class="field-name">${escapeHtml(t('svcSignInRow', st.name))}</span>
           <span class="field-with-value">
-            <span data-native-only><button type="button" class="mini-btn" onclick="setupSignIn(this, '${escapeHtml(st.id)}'); continueSetup(this)">${escapeHtml(t('settingsSetupSignInButton'))}</button></span>
+            ${signInButton(st.id, '; continueSetup(this)')}
             <button type="button" class="mini-btn svc-continue" onclick="continueSetup(this)">${escapeHtml(t('svcSignInContinue'))}</button>
           </span>
           <span class="field-hint">${liveSpan(`signin-${st.id}`, signInStateWords(signIns.state(st.id, status)))}</span>
@@ -603,7 +611,7 @@ function repairBody(r, icon, title, sub) {
   let text = '', buttons = '';
   if (r.kind === 'signedOut') {
     text = t('repairSignedOutBody', r.name);
-    buttons = (masterName() ? '' : `<span data-native-only><button type="button" class="mini-btn" onclick="setupSignIn(this, '${escapeHtml(r.domain)}')">${escapeHtml(t('settingsSetupSignInButton'))}</button></span>`) +
+    buttons = (masterName() ? '' : signInButton(r.domain)) +
       go(t('repairOpen', t('settingsSectionSignIns')), "showSettingsSection('sign-ins')");
   } else if (r.kind === 'qRejected' || r.kind === 'qNewPassword') {
     const grades = require('./services/q/40-grades.js');

@@ -33,3 +33,4 @@ const src = fs.readFileSync(path.join(proj, '05-playwright-draft.js'), 'utf8');
 const launches = src.split('chromium.launchPersistentContext(PROFILE_DIR').length - 1;
 const guarded = (src.match(/forgetOpenTabs\(PROFILE_DIR\);[^\n]*\n\s*(const ctx = |ctx = )?await chromium\.launchPersistentContext\(PROFILE_DIR/g) || []).length;
 ok(launches > 0 && guarded === launches, `every launch forgets them first (sign-in, discovery, checks): ${guarded} of ${launches}`);
+ok(/forgetOpenTabs\(PROFILE_DIR\);[^\n]*\n\s*await plainWindow\(PROFILE_DIR/.test(src), '...and so does the sign-in window on Linux');

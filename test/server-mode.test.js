@@ -62,12 +62,17 @@ async function start(args) {
     return { hidden: /id="api-pair-button"[^>]* hidden>/.test(html), says: /<code>npm run pair<\/code>/.test(html), lan: /data-bool-key="apiLan"[^>]* checked/.test(html) };
   };
   ok('Settings → API: the terminal instead of a button that can\'t work', JSON.stringify(api()) === '{"hidden":true,"says":true,"lan":false}', JSON.stringify(api()));
+  const signIns = () => { const html = fs.readFileSync(path.join(proj, 'summary.html'), 'utf8'); return [/<code>npm run login -- google<\/code>/.test(html), /setupSignIn\(this, 'google'\)/.test(html)].join(); };
+  ok('Settings → Sign-ins: the command, not a button only the app has', signIns() === 'true,false', signIns());
   await s.stop();
 
   s = await start([]);
   page = (await s.request('GET', '/login')).body;
   ok('with the app, everything says what it did', security() === null && /Pair a Device/.test(page) && !/npm run pair/.test(page) && JSON.stringify(api()) === '{"hidden":false,"says":false,"lan":false}', JSON.stringify(api()));
   await s.stop();
+
+  T.redraw(proj);
+  ok('...and the button with the app', signIns() === 'false,true', signIns());
 
   // ---- a browser on Linux ----
   const B = require(path.join(proj, '20-browser.js'));
@@ -77,4 +82,20 @@ async function start(args) {
   const why = (set, files, env) => B.cantOpenWindow(set, 'linux', has(...files), env);
   ok('no browser, a wrong path and no screen are each said', /No browser found/.test(why({}, [], screen)) && /no browser at \/x/.test(why({ browserPath: '/x' }, [brave], screen)) && /no screen/.test(why({}, [brave], {})));
   ok('nothing missing, nothing said', why({}, [brave], screen) === null && why({}, [chrome], { WAYLAND_DISPLAY: 'w' }) === null && B.cantOpenWindow({}, 'darwin', has(), {}) === null);
+
+  // ---- the sign-in window on Linux: an ordinary browser, not a controlled one ----
+  const dir = T.tmpDir('classdash-window-');
+  const fake = path.join(dir, 'browser'), profile = path.join(dir, 'profile'), saw = path.join(dir, 'args');
+  fs.mkdirSync(profile);
+  const browser = body => fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > "${saw}"\n${body}\n`, { mode: 0o755 });
+  const open = (options = {}) => B.plainWindow(profile, ['https://a.test/'], { browserPath: fake }, options).then(() => 'closed', e => e.message);
+  browser('sleep 0.5');
+  ok('waits for the window to be closed', await open({ quickly: 200 }) === 'closed');
+  const args = fs.readFileSync(saw, 'utf8');
+  ok('...on ClassDash\'s profile, with the cookie store checks use, and nothing that controls it', args.includes(`--user-data-dir=${profile}`) && args.includes('--password-store=basic') && args.includes('https://a.test/') && !/automation|remote-debugging|no-sandbox/.test(args), args);
+  browser('echo "[1:1:FATAL:zygote] made-up reason" >&2; exit 1');
+  ok('one that never opened says why', /closed right away: .*made-up reason/.test(await open()));
+  browser(`ln -s "host-$$" "${profile}/SingletonLock"; trap 'rm -f "${profile}/SingletonLock"; exit 0' TERM; while :; do sleep 0.1; done`);
+  const from = Date.now();
+  ok('Done closes it, however soon', await open({ finished: () => Date.now() - from > 900 }) === 'closed' && !fs.existsSync(path.join(profile, 'SingletonLock')));
 })().catch(e => { console.log('FAIL', e.stack); process.exitCode = 1; });

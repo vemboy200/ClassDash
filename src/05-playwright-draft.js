@@ -211,7 +211,7 @@ require('./27-diagnostics-forward.js').install();
 //      (npm run setup-browser) — the safe default, used for nothing else;
 //   3. channel: 'chrome' — if neither of those exist.
 // Details, and why this matters at all, are in 20-browser.js.
-const { launchOptions: browserOptions, forgetOpenTabs, waitUntilClosed, cantOpenWindow } = require('./20-browser.js');
+const { launchOptions: browserOptions, forgetOpenTabs, waitUntilClosed, cantOpenWindow, plainWindow } = require('./20-browser.js');
 // Ends a sign-in copy for Classroom push that has the profile open: a check never waits for it.
 const { askForProfile } = require('./services/classroom/17-classroom-push.js');
 const lightChecks = require('./80-light-checks.js');
@@ -418,8 +418,23 @@ async function login(which = '') {
   // Said plainly, before Playwright's own error and its stack.
   const missing = cantOpenWindow(SETTINGS);
   if (missing) { console.error(missing); process.exitCode = 1; return; }
-  const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
   await askForProfile();
+  if (process.platform === 'linux') {
+    const flag = path.join(PROJECT_ROOT, 'login-finish-request.txt');
+    fs.rmSync(flag, { force: true });
+    require('./63-browser-health.js').note(`the sign-in window opened${which ? ` (${which})` : ''}`);
+    console.log(`\nA browser window is opening: sign in${pages.length === 1 ? '' : ' in each tab'}, then close the window.\n`);
+    try {
+      forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
+      await plainWindow(PROFILE_DIR, pages, SETTINGS, { finished: () => { const yes = fs.existsSync(flag); if (yes) fs.rmSync(flag, { force: true }); return yes; } });
+    } catch (e) {
+      console.error(`Couldn't open the sign-in window: ${e.message}`);
+      process.exitCode = 1;
+      return;
+    }
+    return afterLogin(which);
+  }
+  const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
   forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
   const ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
     ...BROWSER,               // a real browser, not a stripped-down chromium:
@@ -460,6 +475,11 @@ async function login(which = '') {
   // themselves, or by the poll above closing it on the wrapper's behalf.
   await new Promise(resolve => ctx.on('close', resolve));
   clearInterval(finishPoll);
+  afterLogin(which);
+}
+
+/** Once the sign-in window is closed. */
+function afterLogin(which) {
   console.log('Profile saved to', PROFILE_DIR);
 
   // Then look for services this sign-in works with (65-discovery.js), in a
@@ -2084,6 +2104,10 @@ if (require.main !== module) return;
     const failed = classroomResults.find(r => !r.ok);
     // No browser is the whole of Classroom's problem, not one class's.
     recordCheckStatus('classroom', !failed, !failed ? null : failed.noBrowser ? failed.error : `${failed.cls.name}: ${failed.error}`);
+  } else if (CLASSROOM_ENABLED && COOKIES_EXPIRED) {
+    // Signed out before any class was ever read (nobody has signed in yet):
+    // no class to say it for, and Settings kept saying "Not checked yet".
+    recordCheckStatus('classroom', false, 'cookies expired, need to sign in again');
   }
   const canvasResult = taskResults.find(r => r.cls.id === 'canvas');
   // Canvas says which way it was read. When the access token failed and the

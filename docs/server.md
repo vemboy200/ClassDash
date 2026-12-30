@@ -5,7 +5,7 @@ ClassDash can run on a computer without the Mac or Windows app: a Linux computer
 This takes some comfort with a terminal. On a Mac or Windows computer, the [app](getting-started.md) does all of this for you.
 
 > [!NOTE]
-> This is new. It's been tested on Debian 13 (ARM) with made-up schoolwork, not yet with a real school sign-in or on an Intel or AMD computer. If something doesn't work, please [open an issue](https://github.com/vemboy200/ClassDash/issues).
+> This is new. It's been tested on Debian 13 (ARM), with a real Google Classroom sign-in from a personal account. A school account and an Intel or AMD computer haven't been tried yet. If something doesn't work, please [open an issue](https://github.com/vemboy200/ClassDash/issues).
 
 ## What you need
 
@@ -34,7 +34,7 @@ Then sign in, from the computer's own desktop and not over SSH:
 npm run login
 ```
 
-Sign in in each tab that opens, then close the window.
+Sign in in each tab that opens, then close the window: ClassDash can't use the browser while it's open. To sign in to just one, add its name: `npm run login -- google` or `npm run login -- edpuzzle`.
 
 ## Starting it
 

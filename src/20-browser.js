@@ -102,6 +102,41 @@ function cantOpenWindow(settings, platform = process.platform, exists = fs.exist
   return null;
 }
 
+/**
+ * The sign-in window on Linux: the browser started the ordinary way on
+ * ClassDash's profile, not through Playwright. Google turned a sign-in away
+ * there in a window Playwright had opened ("This browser or app may not be
+ * secure") and accepted the same person in the same Brave opened plainly
+ * (2026-12-29, Debian in a container). Checks then use what it saved.
+ *
+ * Resolves once the window is closed; `finished()` turning true closes it.
+ * --password-store=basic is what checks run with (see launchOptions): cookies
+ * saved with another one couldn't be read by them.
+ */
+async function plainWindow(profileDir, pages, settings, { finished = () => false, spawn = require('child_process').spawn, quickly = 3000 } = {}) {
+  await waitUntilClosed(profileDir).catch(() => { throw new Error('ClassDash\'s browser is in use, probably by a check. Try again in a minute.'); });
+  const child = spawn(launchOptions(settings).executablePath || LINUX_CHROME, [
+    `--user-data-dir=${profileDir}`, '--password-store=basic', '--no-first-run', '--no-default-browser-check', ...pages,
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '';
+  child.stderr.on('data', d => { said = (said + d).slice(-20000); });
+  const started = Date.now();
+  // The browser itself, not the script Linux packages start it with.
+  const close = () => {
+    try { process.kill(Number(/-(\d+)$/.exec(fs.readlinkSync(path.join(profileDir, 'SingletonLock')))[1]), 'SIGTERM'); } catch { child.kill('SIGTERM'); }
+  };
+  let asked = false;
+  const poll = setInterval(() => { if (finished()) { asked = true; close(); } }, 500);
+  try {
+    await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve); });
+  } finally { clearInterval(poll); }
+  // Nobody signs in and closes the window that fast: it never opened.
+  if (!asked && Date.now() - started < quickly) {
+    const why = said.split('\n').find(l => /FATAL|Missing X server|cannot open display/i.test(l));
+    throw new Error(`the browser closed right away${why ? `: ${why.trim().slice(0, 300)}` : ''}`);
+  }
+}
+
 function install() {
   if (process.platform === 'linux') {
     const brave = linuxBrave();
@@ -247,7 +282,7 @@ function launchOptions(settings) {
   };
 }
 
-module.exports = { linuxBrave, cantOpenWindow, isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, lockHeld, launchOptions, APP, BINARY };
+module.exports = { plainWindow, linuxBrave, cantOpenWindow, isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, lockHeld, launchOptions, APP, BINARY };
 
 if (require.main === module) {
   install();
