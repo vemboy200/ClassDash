@@ -794,7 +794,7 @@ function gradesViewAll(s) {
             ...(assignments ? { assignments: (c.assignments || []).map(a => ({ ...a, category: groupName.get(a.group) || null })) } : {}) };
         }),
       ...classroom.map(c => ({ source: 'classroom', period: period(c.class), class: links.linkedName(c.class, map), ...(map.has(c.class) ? { sourceClass: c.class } : {}), grade: null, percent: c.percent, term: null,
-        estimate: null, ...(assignments ? { assignments: c.assignments } : {}) })),
+        ...(c.overall ? { overall: true } : {}), estimate: null, ...(assignments ? { assignments: c.assignments } : {}) })),
     ])),
   };
 }
@@ -802,8 +802,8 @@ function gradesViewAll(s) {
 /**
  * Which grade a class goes by when more than one place has one (a link of
  * its Q, Canvas and Classroom classes): Q's, where grades are really kept,
- * then Canvas's (the teacher's own total), then Classroom's (points added
- * up). The others stay in the list, marked `superseded`: the Grades center
+ * then Canvas's (the teacher's own total), then Classroom's (its overall
+ * grade, or points added up). The others stay in the list, marked `superseded`: the Grades center
  * still shows their assignments, the Grades list and /api/classes don't.
  */
 const RANK = { q: 0, canvas: 1, classroom: 2 };

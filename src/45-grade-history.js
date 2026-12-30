@@ -44,10 +44,10 @@ function pointOf(c, at) {
   const percent = typeof c.percent === 'number' ? c.percent : est ? c.estimate.percent : null;
   const grade = c.grade || null;
   if (percent === null && !grade) return null;
-  return { at, percent: percent === null ? null : Math.round(percent * 100) / 100, grade, ...(est ? { est: true } : {}) };
+  return { at, percent: percent === null ? null : Math.round(percent * 100) / 100, grade, ...(est ? { est: true } : {}), ...(c.overall ? { overall: true } : {}) };
 }
 
-const same = (a, b) => a.grade === b.grade && !!a.est === !!b.est &&
+const same = (a, b) => a.grade === b.grade && !!a.est === !!b.est && !!a.overall === !!b.overall &&
   (a.percent === null ? b.percent === null : b.percent !== null && Math.abs(a.percent - b.percent) < 0.01);
 
 /**
@@ -72,7 +72,9 @@ function record(view, now = new Date()) {
     series.points.push(point);
     series.points = series.points.filter(p => p.at >= cutoff).slice(-KEEP_POINTS);
     wrote = true;
-    if (last && !c.superseded) changes.push({ class: c.class, source: c.source, from: last, to: point });
+    // Classroom's own overall grade in place of points added up here, or the
+    // other way: counted differently, not a grade that changed.
+    if (last && !c.superseded && !!last.overall === !!point.overall) changes.push({ class: c.class, source: c.source, from: last, to: point });
   }
   if (wrote) {
     try { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); } catch { /* history just misses this change */ }
@@ -88,14 +90,18 @@ function startOver(keys) {
   fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
 }
 
-/** The points of the grade each shown class goes by, by class name. */
+/** The points of the grade each shown class goes by, by class name. Only those
+ *  counted like the newest: Classroom's own overall grade and points added up
+ *  here aren't one line, and going from one to the other isn't a drop. */
 function historyByClass(view) {
   const data = readHistory();
   const out = {};
   for (const c of (view && view.classes) || []) {
     if (c.superseded) continue;
     const series = data.series[keyOf(c)];
-    if (series && series.points.length) out[c.class] = series.points;
+    if (!series || !series.points.length) continue;
+    const own = !!series.points[series.points.length - 1].overall;
+    out[c.class] = series.points.filter(p => !!p.overall === own);
   }
   return out;
 }

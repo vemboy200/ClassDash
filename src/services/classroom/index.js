@@ -204,7 +204,7 @@ async function read(bridge) {
       }
       if (gradesDue.has(cls.id)) {
         try {
-          gradesFound.set(cls.id, { name: cls.name, entries: await grades.readClassroomWork(await tab(), cls, { U: cr.U, timeout: TIMEOUT }) });
+          gradesFound.set(cls.id, { name: cls.name, ...await grades.readClassroomWork(await tab(), cls, { U: cr.U, timeout: TIMEOUT }) });
         } catch (e) {
           console.warn(`  grades for ${cls.name}: ${e.message}`);
         }

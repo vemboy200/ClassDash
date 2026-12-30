@@ -184,7 +184,8 @@ function news(seen, now, at = new Date()) {
     if (c.superseded) continue;
     const key = history.keyOf(c), from = seen.grades[key], to = now.grades[key];
     // One point is where a graph starts: a new semester's (86-past-grades.js).
-    if (from && to && points(key) > 1 && !history.same(from, to)) changes.push({ class: c.class, source: c.source, from, to });
+    // Nor is Classroom's own overall grade taking over from points added up a change.
+    if (from && to && points(key) > 1 && !!from.overall === !!to.overall && !history.same(from, to)) changes.push({ class: c.class, source: c.source, from, to });
   }
   // Hidden on the master, or in a game of this computer's own.
   const hidden = guessing && new Set([...guessing, ...grades.gradesView(s).classes.filter(c => c.guessing).map(c => c.class)]);

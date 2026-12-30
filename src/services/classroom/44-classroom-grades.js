@@ -17,9 +17,10 @@
 //
 // Read at most once an hour per class (REFRESH_MS), from the collection
 // pass's own tab for that class, and kept in classroom-grades.json by
-// class id. A class's grade is its points added up (Classroom shows
-// students no overall grade here); Q's, where a class has one, comes
-// first everywhere (40-grades.js gradesView).
+// class id. A class's grade is Classroom's own "Overall grade" when the
+// teacher has students see it (it's at the top of the same page, and can
+// weigh some work more), and otherwise its points added up; Q's, where a
+// class has one, comes first everywhere (40-grades.js gradesView).
 const fs = require('fs');
 const path = require('path');
 const { PROJECT_ROOT } = require('../../00-project-root.js');
@@ -73,7 +74,30 @@ function workEntriesFromPage() {
   return out;
 }
 
-/** Opens a class's "View your work" from its to-do list and reads it. */
+/**
+ * Runs in the page. Classroom's own overall grade as a percent, or null when
+ * the page has none: the "Overall grade" label, then the first line after it
+ * in the smallest box holding both. As Classroom gives it, whatever it is.
+ */
+function overallFromPage() {
+  const visible = el => typeof el.checkVisibility !== 'function' || el.checkVisibility();
+  for (const label of document.querySelectorAll('span, div, h2, h3')) {
+    if (label.children.length || !/^overall grade$/i.test(label.textContent.trim()) || !visible(label)) continue;
+    for (let box = label.parentElement; box && !box.querySelector('[data-stream-item-id]'); box = box.parentElement) {
+      const lines = [];
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) { const t = n.textContent.trim(); if (t && visible(n.parentElement)) lines.push(t); }
+      const next = lines[lines.findIndex(l => /^overall grade$/i.test(l)) + 1];
+      if (next === undefined) continue;
+      const m = next.match(/^([-\u2212]?)(\d+(?:[.,]\d+)?)\s*%$/);
+      return m ? (m[1] ? -1 : 1) * parseFloat(m[2].replace(',', '.')) : null;
+    }
+  }
+  return null;
+}
+
+/** Opens a class's "View your work" from its to-do list and reads it:
+ *  { entries, overall }. */
 async function readClassroomWork(page, cls, { U, timeout }) {
   await page.goto(`https://classroom.google.com/u/${U}/w/${cls.id}/t/all`, { waitUntil: 'domcontentloaded', timeout });
   if (page.url().includes('accounts.google.com')) throw new Error('cookies expired');
@@ -82,15 +106,16 @@ async function readClassroomWork(page, cls, { U, timeout }) {
   await page.waitForURL(/\/sp\//, { timeout: 20000 });
   // Entries arrive bit by bit, like the to-do list: read until the same
   // answer comes back three times running (an empty class settles too).
-  let previous = null, steady = 0, entries = [];
+  let previous = null, steady = 0, entries = [], overall = null;
   for (let i = 0; i < 40 && steady < 3; i++) {
     await page.waitForTimeout(500);
     entries = await page.evaluate(workEntriesFromPage);
-    const now = JSON.stringify(entries);
+    overall = await page.evaluate(overallFromPage);
+    const now = JSON.stringify([entries, overall]);
     steady = now === previous && (entries.length || i >= 10) ? steady + 1 : 0;
     previous = now;
   }
-  return entries;
+  return { entries, overall };
 }
 
 function readAll() {
@@ -107,11 +132,11 @@ function classesDue(classes, now = Date.now(), saved = readAll()) {
     .slice(0, PER_PASS);
 }
 
-/** Saves this pass's reads (class id -> { name, entries }). */
+/** Saves this pass's reads (class id -> { name, entries, overall }). */
 function save(found, now = new Date()) {
   if (!found.size) return;
   const all = readAll();
-  for (const [id, { name, entries }] of found) all.classes[id] = { name, checkedAt: now.toISOString(), assignments: entries };
+  for (const [id, { name, entries, overall }] of found) all.classes[id] = { name, checkedAt: now.toISOString(), assignments: entries, ...(typeof overall === 'number' ? { overall } : {}) };
   fs.writeFileSync(FILE, JSON.stringify(all, null, 2));
 }
 
@@ -134,11 +159,12 @@ function gradeClasses(known = readClassList()) {
   for (const c of known) {
     const s = saved.classes[c.id];
     if (!s) continue;
-    const points = pointsOf(s.assignments);
+    const overall = typeof s.overall === 'number';
     out.push({
       class: c.name,
       checkedAt: s.checkedAt,
-      percent: points.percent,
+      percent: overall ? s.overall : pointsOf(s.assignments).percent,
+      overall, // Classroom's own, not points added up here
       assignments: (s.assignments || []).map(a => ({
         title: a.title,
         due: dueDate(a.due, new Date(s.checkedAt || Date.now())), // the year it was read in, not today's
@@ -172,4 +198,4 @@ function dueDate(text, now = new Date()) {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(Number(m[2])).padStart(2, '0')}`;
 }
 
-module.exports = { FILE, REFRESH_MS, workEntriesFromPage, readClassroomWork, readAll, classesDue, save, pointsOf, gradeClasses, dueDate };
+module.exports = { FILE, REFRESH_MS, workEntriesFromPage, overallFromPage, readClassroomWork, readAll, classesDue, save, pointsOf, gradeClasses, dueDate };

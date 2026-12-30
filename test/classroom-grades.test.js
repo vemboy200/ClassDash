@@ -48,6 +48,21 @@ const WORK_PAGE = `<main>
   ok('a date in the title isn\'t a score', by('204').score === null && by('204').status === 'Missing');
   ok('the nested id isn\'t read twice', entries.filter(e => e.id === '201').length === 1);
 
+  // ── Classroom's own overall grade ──
+  {
+    // Shaped like the real one: the label and the number in boxes of their own, a line after it, a button.
+    const overall = (value, before = '') => {
+      const win = new JSDOM(`<main><div><div>Made-up Student (made-up)</div>${before}<div data-user-id="1"><div><div><span>Overall grade</span></div></div>${value}<div>View details</div></div></div>
+        <li data-stream-item-id="201"><div>Made-up Quiz</div><div>50%</div></li></main>`, { runScripts: 'outside-only', virtualConsole: new VirtualConsole() }).window;
+      win.Element.prototype.checkVisibility = function () { return !this.closest('[hidden]'); };
+      return win.eval(`(${cg.overallFromPage.toString()})()`);
+    };
+    ok('the overall grade is read', overall('<div><div>92.35%</div></div><div>Made-up line</div>') === 92.35 && overall('<div>9,5 %</div>') === 9.5 && overall('<div>104%</div>') === 104);
+    ok('...as Classroom gives it, even below zero', overall('<div>-0.01%</div>') === -0.01 && overall('<div>\u22120.01%</div>') === -0.01);
+    ok('...past a hidden copy', overall('<div>81%</div>', '<div hidden><span>Overall grade</span><div>12%</div></div>') === 81);
+    ok('none there, or not a percent: null, never an assignment\'s', overall('<div>No grade yet</div>') === null && overall('') === null && w.eval(`(${cg.overallFromPage.toString()})()`) === null);
+  }
+
   // ── opening it from the to-do list ──
   {
     const calls = [];
@@ -55,11 +70,11 @@ const WORK_PAGE = `<main>
       goto: async u => calls.push('goto ' + u.replace(/^https:\/\/classroom\.google\.com/, '')), url: () => 'https://classroom.google.com/u/0/w/c1/t/all',
       waitForSelector: async sel => calls.push('wait ' + sel), waitForTimeout: async () => {}, waitForURL: async re => calls.push('url ' + re),
       locator: sel => ({ first: () => ({ click: async () => calls.push('click ' + sel) }) }),
-      evaluate: async fn => { if (fn === cg.workEntriesFromPage) { calls.push('read'); return entries; } },
+      evaluate: async fn => { if (fn === cg.workEntriesFromPage) { calls.push('read'); return entries; } if (fn === cg.overallFromPage) return calls.length < 6 ? null : 88.5; },
     };
     const got = await cg.readClassroomWork(page, { id: 'c1', name: 'x' }, { U: 0, timeout: 1000 });
     ok('goes to the class\'s to-do list and clicks "View your work"', calls[0] === 'goto /u/0/w/c1/t/all' && calls.includes('click a[href*="/sp/"]'), JSON.stringify(calls));
-    ok('...waits for the work page, and reads until it settles', calls.indexOf('url /\\/sp\\//') > calls.indexOf('click a[href*="/sp/"]') && calls.filter(c => c === 'read').length >= 3 && got === entries, JSON.stringify(calls));
+    ok('...waits for the work page, and reads until it settles', calls.indexOf('url /\\/sp\\//') > calls.indexOf('click a[href*="/sp/"]') && calls.filter(c => c === 'read').length >= 3 && got.entries === entries && got.overall === 88.5, JSON.stringify(calls));
   }
 
   // ── when, and what's kept ──
@@ -77,6 +92,25 @@ const WORK_PAGE = `<main>
   const a = classes[0].assignments;
   ok('assignments shaped like the others: due date, percent, missing, late', a[0].due === `${now.getFullYear()}-09-12` &&
     a[0].percent === 90 && a.find(x => x.title === 'Made-up 10/7: Warm-up').missing && a.find(x => x.title === 'Made-up Quiz').late);
+
+  {
+    const history = require(path.join(proj, '45-grade-history.js'));
+    const spanish = overall => {
+      cg.save(new Map([['c2', { name: 'Made-up Spanish', entries, overall }]]));
+      const c = grades.gradesView().classes.find(x => x.class === 'Made-up Spanish');
+      return { c, changes: history.record({ classes: [c] }).length };
+    };
+    const drawn = () => { const p = history.historyByClass(grades.gradesView())['Made-up Spanish']; T.redraw(proj); return [p.map(x => x.percent).join(), /class="grade-trend/.test(fs.readFileSync(path.join(proj, 'summary.html'), 'utf8'))].join(' '); };
+    const added = spanish(null), own = spanish(84.2), before = drawn(), moved = spanish(86);
+    ok('...with no arrow or line from one to the other, only between its own', before === '84.2 false' && drawn() === '84.2,86 true', before + ' / ' + drawn());
+    ok('Classroom\'s own overall grade goes before points added up', added.c.percent === 91.67 && !added.c.overall && own.c.percent === 84.2 && own.c.overall === true, JSON.stringify([added, own]));
+    ok('...switching to it is no grade change, but its own changes are', own.changes === 0 && moved.changes === 1, JSON.stringify([own.changes, moved.changes]));
+    const gc = require(path.join(proj, '41-grades-center.js'));
+    ok('...and the AI is told whose it is', /86% \(Classroom's own overall grade/.test(gc.gradesText(gc.centerData())));
+    ok('no longer shown: points again', spanish(null).c.percent === 91.67);
+    fs.writeFileSync(cg.FILE, JSON.stringify({ classes: { c1: cg.readAll().classes.c1 } }));
+    fs.rmSync(history.FILE || path.join(proj, 'grade-history.json'), { force: true });
+  }
 
   // ── Q first, then Canvas, then Classroom ──
   {

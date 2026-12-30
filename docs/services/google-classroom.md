@@ -27,7 +27,7 @@ Which classes get read is in Settings → **Classes**.
 - **Assignments and materials** from each class's Classwork list, with their due dates and whether you've turned them in.
 - **Instructions**, with every check, along with the assignments. They show under each card's **Instructions** drop-down (see [Using the dashboard](../dashboard.md#assignments)). When a class has to be read from its page instead, they're read by opening each assignment in place, a dozen a check, and kept between checks.
 - **Announcements**, with their attachments: photos, files, forms and links. Photos are saved for each class's newest announcements (10 by default; Settings → Display → **Photos on announcements**).
-- **Grades**: once an hour per class, ClassDash reads that class's "View your work" page and adds up the points you've been graded on. A class with nothing graded yet isn't listed. See [Grades](../grades.md).
+- **Grades**: once an hour per class, ClassDash reads that class's "View your work" page. If your teacher lets students see an overall grade there, that's the one ClassDash shows. If not, it adds up the points you've been graded on, which can't know that some work counts more. A class with nothing graded yet isn't listed. See [Grades](../grades.md).
 
 ## How often it checks
 

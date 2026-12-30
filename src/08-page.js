@@ -1761,7 +1761,7 @@ ${c.guessing ? '' : `          <p class="hint gc-totals">${escapeHtml(t('gcTotal
           <ul class="gc-categories">${c.estimate.groups.map(g => `<li>${escapeHtml(t('gcCategory', g.name || '?', num(g.weight), c.estimate.weighted, g.percent === null ? null : num(g.percent)))}</li>`).join('')}</ul>
 ` : ''}${!past && c.source === 'q' && c.categories && c.categories.length ? weightsForm(c) : ''}${c.assignments.length ? workTable(c.assignments) : `          <p class="hint">${escapeHtml(t('gcNoAssignments'))}</p>`}
 ${also.map(x => `          <details class="gc-also">
-            <summary>${escapeHtml(t('gcAlsoFrom', SOURCE_LABEL[x.source], x.assignments.length, x.percent === null ? null : num(x.percent)))}</summary>
+            <summary>${escapeHtml(t('gcAlsoFrom', SOURCE_LABEL[x.source], x.assignments.length, x.percent === null ? null : num(x.percent), x.overall))}</summary>
 ${x.assignments.length ? workTable(x.assignments) : ''}
           </details>`).join('\n')}
         </details>`;
