@@ -82,8 +82,20 @@ What's known about reading each one is a starting point, not checked against the
 - **Practice sites**
   - **Khan Academy**, **IXL** and **Quizlet**: assignments teachers give there. None has an API for students, so they'd be read from their pages.
 
-## Why it reads pages instead of an API
+## Why it doesn't always use an official API
 
-Where a service has an official API that students can use, like Canvas, ClassDash uses it. Many school services don't offer one to students, so ClassDash reads their pages the way you'd see them, in a browser signed in as you. That keeps working whatever a school has locked down, but it can break when the service changes its pages, which is why those services' pages say so under Known limitations. (Classroom assignments do technically also show up through the Google Calendar API, but only if your school's Google Workspace admin turned that API on for students, which most schools don't.)
+Where a service has an official API that students can really use, ClassDash uses it. That's Canvas. The others either don't have one for students, or have one a school can block, so ClassDash gets your work the way the service's own website does, signed in as you:
 
-Every request goes through your own signed-in browser session (or your own access token) and sees exactly what your own account can already see.
+| Service | How ClassDash reads it | Official |
+|---|---|---|
+| [Canvas](services/canvas.md) | Canvas's API, with your access token or your school's Google sign-in | Yes |
+| [Google Classroom](services/google-classroom.md#how-its-read) | The same data calls the Classroom website makes. Teachers and grades are read from the pages, and so is any class the calls don't work for | No |
+| [Edpuzzle](services/edpuzzle.md#how-its-read) | The same data calls the Edpuzzle website makes, from a browser window you can see | No |
+| [Aequitas Q](services/aequitas-q.md) | The pages of its student portal | No |
+| [Calendar feed](services/calendar-feed.md) | The calendar link your school gives out | Yes |
+
+Google does have an official Classroom API, but schools can block it, and Google blocks it by default for students under 18 (see [The official Classroom API](services/google-classroom.md#the-official-classroom-api)).
+
+The unofficial ways need nothing from your school, but they can break when a service changes its website. That's why those services' pages say so under Known limitations. How Classroom's data calls work, and what ClassDash does when one changes, is in [Google Classroom's data calls](classroom-data-calls.md).
+
+Whichever way it is, ClassDash sees only what your own account can already see.

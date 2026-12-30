@@ -55,7 +55,7 @@ Google has an official [Classroom API](https://developers.google.com/workspace/c
 - **Schools can block it.** Using it means signing in to an app with your school Google account, and a school's Google Workspace admin decides which apps students may sign in to. Locked-down schools block apps they haven't approved, and Google's default for students under 18 is to block them too. If your school blocks apps like Apple's Mail app, it will block this as well.
 - **Nobody could test it yet.** The developer's own school blocks it, and code for Classroom shouldn't ship untested.
 
-Reading the pages keeps working either way, so it stays the default. If your school does allow it, the API would be faster and lighter: no browser, and nothing to break when Google changes its pages.
+The way ClassDash reads Classroom now works either way, so it stays the default. If your school does allow it, the API would be faster and lighter: no browser, and nothing to break when Google changes its website.
 
 ### Help wanted
 
@@ -63,11 +63,11 @@ If your school allows apps to use Classroom and you'd like to help, [open an iss
 
 What a first version would need:
 
-- **A second way to read Classroom**, picked on Classroom's page in Settings → Services, the way Canvas has an access token or a school sign-in. Reading the pages stays the default and the fallback.
+- **A second way to read Classroom**, picked on Classroom's page in Settings → Services, the way Canvas has an access token or a school sign-in. Today's way stays the default and the fallback.
 - **A Google sign-in for installed apps** (OAuth with a loopback redirect and PKCE), asking only for read-only student scopes: `classroom.courses.readonly`, `classroom.coursework.me.readonly`, `classroom.announcements.readonly` and `classroom.courseworkmaterials.readonly`. Its tokens are kept in the secrets store, never in `settings.json`.
 - **The calls:** `courses.list` for your active classes, then `courseWork.list`, `courseWorkMaterials.list`, `announcements.list`, and `studentSubmissions.list` with `userId=me` for whether you turned each one in and its grade once it's returned.
-- **The same item shape** the page reader reports, so the dashboard, reminders, the iPhone app and Home Assistant don't notice which way was used.
-- **Falling back** to reading the pages when Google says the school blocked the app, with a repair in Settings that says so.
+- **The same item shape** today's readers report, so the dashboard, reminders, the iPhone app and Home Assistant don't notice which way was used.
+- **Falling back** to today's way when Google says the school blocked the app, with a repair in Settings that says so.
 
 ## Known limitations
 
