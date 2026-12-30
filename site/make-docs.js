@@ -23,6 +23,7 @@ const BRANCH = 'main';
 const SECTIONS = [
   { name: 'Getting started', icon: 'app', pages: [
     ['getting-started.md', 'Installing, the first run, keeping it running, updates'],
+    ['server.md', 'Linux and always-on computers: setup, pairing from the terminal, starting by itself'],
     ['dashboard.md', 'The page, keyboard shortcuts, assignments, reminders'],
   ] },
   { name: 'Services', icon: 'dashboard', pages: [

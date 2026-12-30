@@ -49,7 +49,7 @@ Rather than copying the long access key to every phone and laptop, each device c
 - **Remove** a device in Settings → API, and it's signed out on its next request, without touching anything else. Signing out on a paired browser removes its key too.
 - A paired device **never sees the access key**: it's taken out of the page it gets, so a removed device can't keep access with a copy.
 - Rolling the access key doesn't sign paired devices out. The access key itself keeps working as before, so Home Assistant needs no changes.
-- Pairing a device and removing one only work in the app on the computer running the server, like LAN access and rolling the key.
+- Pairing a device and removing one only work in the app on the computer running the server, like LAN access and rolling the key. A [server without the app](server.md) does both from its terminal: `npm run pair` and `npm run devices`.
 
 A program can pair too: `POST /api/pair` with `{"code": "K7M-4QX", "name": "My script"}`, no key needed, answers `{"key", "id", "name", "fingerprint"}`. Use the key as the bearer token from then on, and check that the fingerprint matches the certificate you were just shown before trusting it.
 

@@ -4,6 +4,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 
 ## Unreleased
 
+- **Linux and always-on servers:** ClassDash can run as a server without the Mac or Windows app, and you open it in a browser or the iPhone app. `npm run pair` in its terminal makes a pairing code, `npm run devices` lists and removes devices, and the sign-in page and Settings → API say so there. It finds Chrome or Brave on Linux by itself, and says in plain words when there's no browser or no screen to sign in on. See [Running it as a server](docs/server.md).
 - **Past semesters:** when Aequitas Q moves on to a new semester, your old classes used to be replaced, assignments and final grades included. ClassDash now keeps them, with their graphs, under **Past semesters** at the bottom of the Grades center. Each semester gets its own graph, and a final grade turning into your first new one no longer counts as a change.
 - **A new semester keeps your links:** when a linked Q class comes back under its next name ("English 1", then "English 2"), ClassDash asks whether to link the new one the same way.
 - **Q between semesters isn't a problem anymore:** when the semester is over and Q has no classes listed, ClassDash says so and keeps showing your last grades, instead of a red Problem.

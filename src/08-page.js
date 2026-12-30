@@ -24,7 +24,7 @@ const trends = require('./85-trends.js');
 // them, 23-api-security.js is the only writer — just values this page
 // reads at redraw time to show in the panel. See that file's own
 // comment on why it exists separately from 17-api.js.
-const { hasToken, certFingerprint, isServerRunning } = require('./23-api-security.js');
+const { hasToken, certFingerprint, isServerRunning, headlessServer } = require('./23-api-security.js');
 const virtualAssignments = require('./24-virtual-assignments.js');
 const { isClassStale, classLastActivity } = require('./22-class-activity.js');
 const { checkStatus } = require('./25-check-status.js');
@@ -1295,7 +1295,8 @@ function ownBraveInstalled() {
 // Which browser ClassDash will actually use, in words.
 function browserLabelFor(browserPath) {
   if (browserPath) return browserNameFromPath(browserPath);
-  return ownBraveInstalled() ? t('browserOwnBrave') : t('browserSystemChrome');
+  if (ownBraveInstalled()) return t('browserOwnBrave');
+  return require('./20-browser.js').linuxBrave() ? 'Brave' : t('browserSystemChrome');
 }
 
 /**
@@ -1956,6 +1957,8 @@ ${block('mcp-config-opencode', t('aiMcpConfigOpencode'), c.opencode)}
 
 function settingsPanel() {
   const s = readSettings();
+  // A server with no app (17-api.js --headless): pairing is done in its terminal.
+  const noApp = headlessServer();
   const apiToken = hasToken();
   const apiFingerprint = certFingerprint();
   const field = (key, label, value, hint, sensitive) => {
@@ -2206,10 +2209,10 @@ ${classLinksField(s.classLinks)}
           : `<span class="api-status">${escapeHtml(t('settingsApiNotRunning'))}</span>`}</p>
       <label class="setting-row">
         <span class="field-name">${escapeHtml(t('settingsApiLan'))}</span>
-        <input type="checkbox" class="toggle" data-bool-key="apiLan" data-app-only data-followers="${require('./23-api-security.js').listDevices().filter(d => d.follower).length}"${s.apiLan ? ' checked' : ''}>
+        <input type="checkbox" class="toggle" data-bool-key="apiLan" data-app-only data-followers="${require('./23-api-security.js').listDevices().filter(d => d.follower).length}"${(noApp ? noApp.network : s.apiLan) ? ' checked' : ''}>
         <span class="field-hint">${escapeHtml(t('settingsApiLanHint'))}</span>
       </label>
-      <p class="hint" data-app-only-note hidden>${escapeHtml(t('settingsApiAppOnly'))}</p>
+      <p class="hint" data-app-only-note hidden>${escapeHtml(t(noApp ? 'settingsApiServerMode' : 'settingsApiAppOnly'))}</p>
       <div class="api-key-row">
         <label class="setting-row">
           <span class="field-name">${escapeHtml(t('settingsApiToken'))}</span>
@@ -2239,9 +2242,10 @@ ${classLinksField(s.classLinks)}
       <div class="setting-row api-devices">
         <span class="field-name">${escapeHtml(t('settingsApiDevices'))}</span>
         <span class="field-with-value">
-          <button type="button" class="mini-btn" id="api-pair-button" data-app-only onclick="pairDevice()">${escapeHtml(t('settingsApiPair'))}</button>
+          <button type="button" class="mini-btn" id="api-pair-button" data-app-only onclick="pairDevice()"${noApp ? ' hidden' : ''}>${escapeHtml(t('settingsApiPair'))}</button>${noApp ? `
+          <span class="api-commands"><code>npm run pair</code><code>npm run devices</code></span>` : ''}
         </span>
-        <span class="field-hint">${escapeHtml(t('settingsApiDevicesHint'))}</span>
+        <span class="field-hint">${escapeHtml(t(noApp ? 'settingsApiDevicesHintServer' : 'settingsApiDevicesHint'))}</span>
       </div>
       <div class="api-pair-code" id="api-pair-code" hidden>
         <span class="api-pair-value" id="api-pair-value"></span>
@@ -2262,7 +2266,7 @@ ${classLinksField(s.classLinks)}
       <ul class="api-device-list" id="api-connected"></ul>` },
     { id: 'sync', label: t('settingsSectionSync'), desc: t('settingsDescSync'), body: `
       <p class="hint">${escapeHtml(t('syncIntro'))}</p>
-      <p class="hint" data-app-only-note hidden>${escapeHtml(t('settingsApiAppOnly'))}</p>
+      <p class="hint" data-app-only-note hidden>${escapeHtml(t(noApp ? 'settingsApiServerMode' : 'settingsApiAppOnly'))}</p>
       <div id="sync-body"></div>` },
     { id: 'fetching', label: t('settingsSectionFetching'), desc: t('settingsDescFetching'), body: `
       <label class="setting-row" data-native-only>
@@ -4239,6 +4243,8 @@ ${cardHtml[id]}
   .sync-error { color: var(--hot); margin: 6px 0; }
   .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
   .api-pair-code[hidden] { display: none; }
+  .api-commands { display: flex; flex-direction: column; gap: 4px; }
+  .api-commands code { font: 600 14px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; user-select: all; }
   .api-pair-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 10px; }
   .api-pair-value { font-size: 28px; letter-spacing: 4px; color: var(--accent, var(--text)); font-variant-numeric: tabular-nums; }
   .api-device-list { list-style: none; margin: 0 0 8px; padding: 0; }

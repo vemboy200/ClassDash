@@ -504,10 +504,19 @@ function isServerRunning() {
   }
 }
 
-/** Called by 17-api.js itself, once listening: its pid, and when this
- *  computer started (see readPid). */
-function writePid() {
-  fs.writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, boot: Math.round(bootTime()) }));
+/** Called by 17-api.js itself, once listening: its pid, when this computer
+ *  started (see readPid), and how it was started. */
+function writePid({ headless = false, network = false } = {}) {
+  fs.writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, boot: Math.round(bootTime()), ...(headless ? { headless, network } : {}) }));
+}
+
+/** {network} when the running server has no app in front of it (--headless),
+ *  or null. What the page says about pairing goes by this, and so does whether
+ *  ClassDash may restart the server itself. */
+function headlessServer() {
+  if (!isServerRunning()) return null;
+  const saved = readJson(PID_FILE, null);
+  return saved && saved.headless === true ? { network: saved.network === true } : null;
 }
 
 function clearPid() {
@@ -518,7 +527,7 @@ module.exports = {
   CERT_FILE, KEY_FILE, TOKEN_FILE, PID_FILE, tlsKey,
   ensureCert, certFingerprint, ensureToken, currentToken, hasToken, rollToken,
   APP_KEY_FILE, ensureAppKey, currentAppKey, APP_COOKIE_NAME, clientKind,
-  COOKIE_NAME, isToken, isAuthorized, isServerRunning, readPid, writePid, clearPid, givenToken,
+  COOKIE_NAME, isToken, isAuthorized, isServerRunning, headlessServer, readPid, writePid, clearPid, givenToken,
   DEVICES_FILE, PAIRING_FILE, PAIR_MINUTES, PAIR_TRIES, listDevices, makePairingCode, cancelPairingCode,
   pairingStatus, redeemPairingCode, revokeDevice, deviceFor, looksLikePairingCode, cleanName,
   setDevicePush, pushDevices, setDeviceLive, liveDevices,

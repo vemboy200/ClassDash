@@ -118,6 +118,9 @@ const FRESH_FILE = path.join(PROJECT_ROOT, 'new.json');
 const CERT_FILE = path.join(PROJECT_ROOT, 'api-cert.pem');
 const DIAGNOSTICS_LOG_FILE = path.join(PROJECT_ROOT, 'diagnostics-received.txt');
 
+// No app in front of this server (a NAS, a Linux computer), so a pairing code
+// comes from the terminal (87-devices.js) and the sign-in page says so.
+const NO_APP = require.main === module && process.argv.includes('--headless');
 const DEFAULT_PORT = require('./19-settings.js').read().apiPort;
 
 /** Reads a json file. Missing or broken — an empty list, not a crash. */
@@ -1436,7 +1439,7 @@ const APP_ICON_B64 = (() => {
   try { return fs.readFileSync(path.join(__dirname, 'icons', 'app-icon.png')).toString('base64'); } catch { return ''; }
 })();
 
-function loginPage(wrong, next, wrongWord = 'loginWrong') {
+function loginPage(wrong, next, wrongWord = NO_APP ? 'loginWrongServer' : 'loginWrong') {
   const { PIXEL_THEME, pixelSprite } = require('./08-page.js');
   const theme = (th, shadow, text) => `
     --bg: ${th.bg}; --card: ${th.card}; --text: ${text}; --dim: ${th.dim}; --hot: ${th.hot}; --new: ${th.new}; --shadow: ${shadow};
@@ -1491,6 +1494,10 @@ ${icon ? `<link rel="icon" type="image/png" href="${icon}">` : ''}
   button:hover { transform: translateY(-1px); filter: drop-shadow(2px 3px 0 var(--shadow)); }
   button:active { transform: translateY(2px); filter: drop-shadow(2px 0 0 var(--shadow)); }
   .wrong { color: var(--hot); }
+  code {
+    display: block; margin: 0 0 16px; padding: 4px 8px; font: 600 15px/1.5 ui-monospace, Menlo, Consolas, monospace; user-select: all;
+    border-width: 8px; border-image: var(--frame-field) 8 fill / 8px stretch;
+  }
 </style>
 </head>
 <body>
@@ -1499,7 +1506,8 @@ ${icon ? `<link rel="icon" type="image/png" href="${icon}">` : ''}
     ${icon ? `<img src="${icon}" alt="" width="64" height="64">` : ''}
     <div><h1>ClassDash</h1><span>${t('loginButton')}</span></div>
   </div>
-  <p>${t('loginExplain')}</p>
+  <p>${t(NO_APP ? 'loginExplainServer' : 'loginExplain')}</p>${NO_APP ? `
+  <code class="frame">npm run pair</code>` : ''}
   ${wrong ? `<p class="wrong">${t(wrongWord)}</p>` : ''}
   <form method="post" action="/login${next ? `?next=${encodeURIComponent(next)}` : ''}">
     <label for="token">${t('loginToken')}</label>
@@ -1554,7 +1562,7 @@ function handlePair(req, res, respond) {
       const paired = redeemPairingCode(typeof body.code === 'string' ? body.code : '', typeof body.name === 'string' ? body.name : '', { follower: body.follower === true });
       if (!paired.key) {
         signInLimit.noteWrong(req);
-        return respond(paired.error === 'wrong' ? 401 : 410, { error: paired.error === 'wrong' ? 'wrong pairing code' : 'no pairing code is waiting, or it expired — make a new one in Settings → API' });
+        return respond(paired.error === 'wrong' ? 401 : 410, { error: paired.error === 'wrong' ? 'wrong pairing code' : 'no pairing code is waiting, or it expired — make a new one ' + (NO_APP ? 'with npm run pair on the server' : 'in Settings → API') });
       }
       signInLimit.noteRight(req);
       respond(200, {
@@ -2067,13 +2075,13 @@ function start() {
     // process that then immediately died on EADDRINUSE (see the error
     // handler above) would tell 21-notifier-actions.js this server is
     // running when the real one never even started.
-    writePid();
+    writePid({ headless, network: onNetwork });
     console.log(`Home API listening on https://${host}:${port}`);
     // Printed only to a real terminal: started from the settings panel the
     // output goes to api-log.txt, and the access key has no business in a log.
     console.log(process.stdout.isTTY
       ? `Bearer token (needed on every request): ${currentToken()}`
-      : 'Bearer token: Settings → Home API → Copy');
+      : headless ? 'To pair a device: npm run pair, in ClassDash\'s folder' : 'Bearer token: Settings → Home API → Copy');
     console.log(`Certificate fingerprint (pin this, don't trust it blind): ${certFingerprint()}`);
     if (onNetwork) {
       const addresses = Object.values(os.networkInterfaces()).flat()

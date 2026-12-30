@@ -348,7 +348,8 @@ function newPasswordMessage() {
 function browserOptions(s) {
   if (s.browserPath) return { executablePath: path.resolve(PROJECT_ROOT, s.browserPath) };
   const own = require('../../20-browser.js');
-  return own.isInstalled() ? { executablePath: own.BINARY } : { channel: 'chrome' };
+  if (own.isInstalled()) return { executablePath: own.BINARY };
+  return own.linuxBrave() ? { executablePath: own.linuxBrave() } : { channel: 'chrome' };
 }
 
 /** Signs in, reads the grades, signs out. Throws Rejected when Q turns the

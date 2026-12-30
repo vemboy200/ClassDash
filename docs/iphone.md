@@ -23,7 +23,7 @@ TestFlight updates the app when a new build comes out. Each build lasts 90 days,
 
 1. On your computer, in ClassDash: **Settings → API**, turn on **Allow LAN access**. The phone can only find and reach your computer with it on.
 2. Open the app on your phone with it on the same Wi-Fi. It looks for ClassDash on the network and lists your computer. Tap it. (If it doesn't show up, type the computer's address under **Or type its address** instead, like `192.168.1.20:8734`, or a tunnel's address.)
-3. On your computer: **Settings → API → Pair a Device**. Type the code it shows (like `K7M-4QX`) into the phone and tap **Connect**.
+3. On your computer: **Settings → API → Pair a Device**. Type the code it shows (like `K7M-4QX`) into the phone and tap **Connect**. (On a [server without the app](server.md), run `npm run pair` in ClassDash's folder instead.)
 
 The phone gets a key of its own, listed under **Devices** in Settings → API on your computer, where you can remove it. It trusts only your computer's own certificate, checked when you pair, so nothing else on the network can pass as your computer.
 

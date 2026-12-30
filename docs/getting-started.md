@@ -19,7 +19,7 @@ The Mac app is signed and notarized by Apple (from v3), so it opens like any oth
 
 **Building either one yourself** is the other option, if you'd rather not run a downloaded binary or want to modify the code — see [CONTRIBUTING.md](../CONTRIBUTING.md#building-from-source).
 
-**On Linux**, or if you'd simply rather not install an app at all: the collector, the summary page, and the API are plain Node and run fine without either native wrapper — open `summary.html` in any browser to view it. Be aware this is view-only, though: buttons like "hide" and saving settings from the page depend on a bridge only the real Mac or Windows app provides, so without one those clicks won't actually do anything. Setting up the project folder by hand this way still needs Terminal — see [Doing it by hand](#doing-it-by-hand) below.
+**On Linux**, or on a computer that should just run ClassDash for your other devices, there's no app: ClassDash runs as a server you set up from the terminal, and you open it in a browser. See [Running it as a server](server.md).
 
 ## 2. Launch it — first run sets everything up
 
@@ -66,7 +66,7 @@ Three more switches in Settings → Checking, all off unless you change them:
 
 ## Doing it by hand
 
-Prefer Terminal, want to modify the code, or you're on Linux where the app-based setup above isn't available at all? The manual path still works exactly like it always has:
+Prefer Terminal, or want to modify the code? The manual path still works (on Linux, [Running it as a server](server.md) has the whole setup):
 
 **Requirements:** [Node.js](https://nodejs.org) 18 or newer.
 
@@ -75,13 +75,13 @@ git clone https://github.com/vemboy200/ClassDash.git
 cd ClassDash
 npm install
 npm run setup-browser
-cp settings.example.json settings.json    # then edit it
+cp src/settings.example.json settings.json    # then edit it
 npm run login
 ```
 
 (No `git`? Download the ZIP from the green "Code" button on [the GitHub page](https://github.com/vemboy200/ClassDash) instead, unzip it, and `cd` into that folder.)
 
-`setup-browser` only works on macOS — checks whether Google Chrome is already installed (if so, nothing else happens, since Chrome already works safely for this), and only downloads its own isolated copy of Brave if Chrome's missing. On Windows or Linux, install Chrome yourself first, or fill in `browserPath` in `settings.json` by hand.
+`setup-browser` only works on macOS — checks whether Google Chrome is already installed (if so, nothing else happens, since Chrome already works safely for this), and only downloads its own isolated copy of Brave if Chrome's missing. On Windows, install Chrome yourself first, or fill in `browserPath` in `settings.json` by hand. On Linux, install Chrome or Brave yourself: ClassDash finds either one.
 
 
 ## Staying up to date

@@ -77,7 +77,42 @@ function extractVolumeFromOutput(output) {
   return line.split('\t').pop().trim();
 }
 
+// Linux: where Google Chrome's own package puts it (the only place
+// channel: 'chrome' looks), then Brave's. Not Chromium (see the top: Google
+// refused Playwright's), and not a snap or Flatpak, which is shut out of most folders.
+const LINUX_CHROME = '/opt/google/chrome/chrome';
+const LINUX_BRAVE = ['/usr/bin/brave-browser', '/usr/bin/brave-browser-stable', '/opt/brave.com/brave/brave'];
+
+/** Brave's path on a Linux computer that has it and not Chrome, or null. */
+function linuxBrave(platform = process.platform, exists = fs.existsSync) {
+  if (platform !== 'linux' || exists(LINUX_CHROME)) return null;
+  return LINUX_BRAVE.find(p => exists(p)) || null;
+}
+
+/** Why a browser window can't open on this Linux computer, in words for the
+ *  person at its terminal, or null when nothing's known to be missing. */
+function cantOpenWindow(settings, platform = process.platform, exists = fs.existsSync, env = process.env) {
+  if (platform !== 'linux') return null;
+  if (settings.browserPath) {
+    if (!exists(path.resolve(PROJECT_ROOT, settings.browserPath))) return `There's no browser at ${settings.browserPath} (browserPath in settings.json).`;
+  } else if (!exists(LINUX_CHROME) && !linuxBrave(platform, exists)) {
+    return 'No browser found. Install Google Chrome or Brave from its own website (not a snap or Flatpak), or put the path of one in browserPath in settings.json.';
+  }
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return 'Signing in opens a browser window, and there\'s no screen here to show it on. Run this from the computer\'s own desktop, not over SSH.';
+  return null;
+}
+
 function install() {
+  if (process.platform === 'linux') {
+    const brave = linuxBrave();
+    if (fs.existsSync(LINUX_CHROME) || brave) {
+      console.log(`Found ${brave ? 'Brave' : 'Google Chrome'}, nothing to download. ClassDash uses it with a profile folder of its own.`);
+    } else {
+      console.error(cantOpenWindow({}));
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (process.platform !== 'darwin') {
     console.error('Automatic browser install only works on macOS so far.');
     process.exitCode = 1;
@@ -197,6 +232,8 @@ function launchOptions(settings) {
       ? { executablePath: path.resolve(PROJECT_ROOT, settings.browserPath) }
       : isInstalled()
       ? { executablePath: BINARY }
+      : linuxBrave()
+      ? { executablePath: linuxBrave() }
       : { channel: 'chrome' }),
     // The sign-ins encrypted with the real keychain, like a normal browser's.
     // Playwright starts browsers with --use-mock-keychain, which on a Mac
@@ -210,7 +247,7 @@ function launchOptions(settings) {
   };
 }
 
-module.exports = { isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, lockHeld, launchOptions, APP, BINARY };
+module.exports = { linuxBrave, cantOpenWindow, isInstalled, hasSystemChrome, forgetOpenTabs, waitUntilClosed, lockHeld, launchOptions, APP, BINARY };
 
 if (require.main === module) {
   install();

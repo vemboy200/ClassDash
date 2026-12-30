@@ -211,7 +211,7 @@ require('./27-diagnostics-forward.js').install();
 //      (npm run setup-browser) — the safe default, used for nothing else;
 //   3. channel: 'chrome' — if neither of those exist.
 // Details, and why this matters at all, are in 20-browser.js.
-const { launchOptions: browserOptions, forgetOpenTabs, waitUntilClosed } = require('./20-browser.js');
+const { launchOptions: browserOptions, forgetOpenTabs, waitUntilClosed, cantOpenWindow } = require('./20-browser.js');
 // Ends a sign-in copy for Classroom push that has the profile open: a check never waits for it.
 const { askForProfile } = require('./services/classroom/17-classroom-push.js');
 const lightChecks = require('./80-light-checks.js');
@@ -221,6 +221,14 @@ const live = require('./28-live-state.js');
 const schoolCalendar = require('./33-school-calendar.js');
 const { placeholderDue } = schoolCalendar;
 const BROWSER = browserOptions(SETTINGS);
+
+// Restarting the server for a browser that won't start (63-browser-health.js)
+// is for the app's own: one started with --headless would come back without
+// it, so with no automatic checks, and whatever started it looks after it.
+const canRestartServer = () => {
+  const security = require('./23-api-security.js');
+  return security.isServerRunning() && !security.headlessServer();
+};
 
 // Announcement memory is separate from assignment memory: they have a
 // different nature — no due dates, never "due soon", but freshness matters.
@@ -407,6 +415,9 @@ async function login(which = '') {
       : 'Nothing to sign into: no service that\'s on signs in through the browser (Canvas on an access token doesn\'t).');
     return;
   }
+  // Said plainly, before Playwright's own error and its stack.
+  const missing = cantOpenWindow(SETTINGS);
+  if (missing) { console.error(missing); process.exitCode = 1; return; }
   const { chromium } = require('playwright'); // here, not at the top: 7 MB of code most runs never need
   await askForProfile();
   forgetOpenTabs(PROFILE_DIR); // not last time's tabs again (20-browser.js)
@@ -607,7 +618,7 @@ async function launchForCollection(withEdpuzzle, options, { windowOnly = false }
     // A restart only when a server is running for this project: the checks
     // are its children. With none (a check run by hand), restartApi would
     // start one.
-    const step = health.failed(e.message, new Date(), { canRestart: require('./23-api-security.js').isServerRunning() });
+    const step = health.failed(e.message, new Date(), { canRestart: canRestartServer() });
     const reason = String(e.message).split('\n')[0];
     const message = `couldn't start a browser (${reason}) — ` + (health.restarted()
       ? 'restarting ClassDash\'s server didn\'t help: sign in again in Settings → Sign-ins, or choose a browser in Settings → Services → Setup'

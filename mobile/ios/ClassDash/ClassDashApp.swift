@@ -169,7 +169,7 @@ struct ConnectView: View {
                     .pixelField(focused: focus == .address)
 
                 PixelHeading("Pairing code").frame(maxWidth: .infinity, alignment: .leading)
-                Text("On your computer: ClassDash → Settings → API → Pair a Device.")
+                Text("On your computer: ClassDash → Settings → API → Pair a Device. On a server without the app, run npm run pair in ClassDash's folder.")
                     .font(.system(size: 12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading)
                 TextField("K7M-4QX", text: $code)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
