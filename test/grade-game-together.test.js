@@ -73,7 +73,7 @@ ok('...the same one with an id from Q\'s page', hidden(c).join() === 'Unit 5 Tes
 {
   const list = [item('Unit 4 Test', 60, { id: '2580001' }), ...report(old, item('Midterm', 77)), item('Unit 5 Test', 71, { id: '2590001' })];
   const k = a => game.keyOf({ source: 'q', class: 'Made-up History' }, a);
-  fs.writeFileSync(game.FILE, JSON.stringify({ known: list.map(k), pending: { [k(list[3])]: { at: 'x', questions: [{ ask: 'drink', answer: 'yes' }] } }, done: { [k(list[2])]: { guess: 70, off: 7, questions: 1, at: 'x' } } }));
+  fs.writeFileSync(game.FILE, JSON.stringify({ known: list.map(k), pending: { [k(list[3])]: { at: 'x', questions: [{ ask: 'president', answer: 'yes' }] } }, done: { [k(list[2])]: { guess: 70, off: 7, questions: 1, at: 'x' } } }));
   c = see(...list, item('Final exam', 64, { id: '2590002' }));
   const by = t => c.assignments.find(a => a.title === t);
   ok('from before: what was seen stays shown, new work is hidden', hidden(c).join() === 'Unit 5 Test,Final exam' && by('Unit 4 Test').percent === 60, hidden(c).join());

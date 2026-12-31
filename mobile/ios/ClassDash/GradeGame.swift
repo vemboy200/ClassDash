@@ -257,11 +257,11 @@ struct GradeGameSheet: View {
 
     static let info = GradeGameInfo(
         ai: false,
-        ages: [("vote", "Can I vote at this age?"), ("drink", "Can I drink at this age?"), ("seventies", "Am I in my 70s?"), ("retired", "Am I retired?"), ("dead", "Would I be dead at this age?")].map { .init(id: $0.0, label: $0.1) },
+        ages: [("vote", "Can I vote at this age?"), ("president", "Could I be president at this age?"), ("seventies", "Am I in my 70s?"), ("retired", "Am I retired?"), ("dead", "Would I be dead at this age?")].map { .init(id: $0.0, label: $0.1) },
         temps: [("shorts", "At this °F, could I wear shorts?"), ("jacket", "At this °F, would I need a jacket?"), ("coat", "At this °F, would I need a winter coat?"), ("freeze", "At this °F, would water freeze?")].map { .init(id: $0.0, label: $0.1) },
         mean: .init(id: "mean", label: "Did I beat the class average?"),
         words: ["masked": "Guess first", "hidden": "Hidden until you guess it",
-                "agesUs": "The age questions go by US ages: 18 to vote, 21 to drink, 65 to retire, and about 80 for the last one. Where you live they might be different."])
+                "agesUs": "The age questions go by US ages: 18 to vote, 35 to be president, 65 to retire, and about 80 for the last one. Where you live they might be different."])
 
     func play(_ move: [String: Any]) -> GradeGameReply {
         let friend = move["friend"] as? Bool == true
@@ -276,7 +276,7 @@ struct GradeGameSheet: View {
                 yes = ask == "above" ? p > n : p < n
                 label = "\(ask == "above" ? "Above" : "Below") \(num(n))%?"
             case "vote": yes = p >= 18
-            case "drink": yes = p >= 21
+            case "president": yes = p >= 35
             case "seventies": yes = p >= 70 && p < 80
             case "retired": yes = p >= 65
             case "dead": yes = p >= 80

@@ -3,8 +3,8 @@
  * assignment (a name or category with one of the words in gradeGameWords:
  * final, exam, midterm, test) is kept hidden until the student guesses it.
  * Like the "guessing my midterm grade" videos: they ask yes/no questions
- * about the percent ("is it above 70?", or the age jokes, "can I drink at
- * this age?" meaning 21 or more, or as a temperature in °F, "would I need
+ * about the percent ("is it above 70?", or the age jokes, "could I be
+ * president at this age?" meaning 35 or more, or as a temperature in °F, "would I need
  * a jacket?"), then guess the number, then see it.
  *
  * ── What's new ──
@@ -67,7 +67,7 @@ const DEFAULT_WORDS = 'final, exam, midterm, test';
 // The age jokes, as percents: the same thresholds the videos go by.
 const PRESETS = {
   vote: { min: 18 },
-  drink: { min: 21 },
+  president: { min: 35 },
   seventies: { min: 70, below: 80 },
   retired: { min: 65 },
   dead: { min: 80 },
@@ -77,7 +77,7 @@ const PRESETS = {
   coat: { below: 40 },
   freeze: { max: 32 },
 };
-const AGES = ['vote', 'drink', 'seventies', 'retired', 'dead'];
+const AGES = ['vote', 'president', 'seventies', 'retired', 'dead'];
 const TEMPS = ['shorts', 'jacket', 'coat', 'freeze'];
 
 const hash = (c, rest) => crypto.createHash('sha1').update(`${c.source}|${c.sourceClass || c.class}|${rest}`).digest('hex').slice(0, 16);
@@ -279,7 +279,7 @@ function answer(a, ask, value) {
 
 const AI_SYSTEM = `You're the friend in a "guess my grade" game: you know the student's score on an assignment, and they ask yes/no questions to work it out. ` +
   `Answer with exactly one word: YES, NO, or UNSURE. Say UNSURE when the question can't be answered yes or no from the score, or asks you to tell the score. ` +
-  `Questions often treat the percent as an age, the joke from the videos: "can I drink at this age?" means is it 21 or more, "would I be retired?" 65 or more. ` +
+  `Questions often treat the percent as an age, the joke from the videos: "could I be president at this age?" means is it 35 or more, "would I be retired?" 65 or more. ` +
   `Or as a temperature in Fahrenheit: "would I need a jacket?" means is it cold, under about 60. ` +
   `Never write anything but that one word.`;
 

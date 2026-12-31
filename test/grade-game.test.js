@@ -37,7 +37,7 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   // ── the yes/no answers ──
   const a = { percent: 72, score: 36, possible: 50, stats: { min: 10, max: 50, mean: 30 } };
   ok('above / below', game.answer(a, 'above', 70) === 'yes' && game.answer(a, 'above', 72) === 'no' && game.answer(a, 'below', 80) === 'yes' && game.answer(a, 'above', '') === null);
-  ok('age jokes: can drink (21+), in my 70s, not retired, not dead', game.answer(a, 'drink') === 'yes' && game.answer(a, 'seventies') === 'yes' && game.answer(a, 'retired') === 'yes' && game.answer(a, 'dead') === 'no');
+  ok('age jokes: could be president (35+, not 34.9), in my 70s, not retired, not dead', game.answer(a, 'president') === 'yes' && game.answer({ percent: 35 }, 'president') === 'yes' && game.answer({ percent: 34.9 }, 'president') === 'no' && game.answer(a, 'seventies') === 'yes' && game.answer(a, 'retired') === 'yes' && game.answer(a, 'dead') === 'no');
   ok('°F: 72 is shorts weather? no (75+); jacket? no (under 60); coat? no; freezing? no', game.answer(a, 'shorts') === 'no' && game.answer(a, 'jacket') === 'no' && game.answer(a, 'coat') === 'no' && game.answer(a, 'freeze') === 'no');
   ok('...32 freezes, 31.9 needs a coat, 59 a jacket, 75 is shorts', game.answer({ percent: 32 }, 'freeze') === 'yes' && game.answer({ percent: 31.9 }, 'coat') === 'yes' && game.answer({ percent: 59 }, 'jacket') === 'yes' && game.answer({ percent: 75 }, 'shorts') === 'yes');
   ok('...beat the class average, only with stats', game.answer(a, 'mean') === 'yes' && game.answer({ ...a, stats: null }, 'mean') === null && game.answer(a, 'nonsense') === null);
@@ -70,10 +70,10 @@ const act = (proj, move) => JSON.parse(T.run(proj, '21-notifier-actions.js', ['g
   let d = w.document;
   const box = d.querySelector('.gg');
   ok('page: a Guess it box on the midterm, folded', box && box.querySelector('.gg-panel').hidden && box.closest('tr').querySelector('.gc-score').textContent.trim() === '??/100');
-  ok('...the presets, with the class average one (stats)', box.querySelectorAll('.gg-presets:not(.gg-temps) button').length === 6 && !box.querySelector('[data-ask="pass"]') && box.querySelector('[data-ask="drink"]'));
+  ok('...the presets, with the class average one (stats)', box.querySelectorAll('.gg-presets:not(.gg-temps) button').length === 6 && !box.querySelector('[data-ask="pass"]') && box.querySelector('[data-ask="president"]'));
   ok('...no AI box while that switch is off', !box.querySelector('.gg-ai'));
   ok('...the °F clothing questions, with no note giving the cutoffs away', box.querySelectorAll('.gg-temps button').length === 4 && box.querySelector('[data-ask="jacket"]') && !/Fahrenheit|under 60/.test(box.textContent));
-  ok('...and a note that the ages are US ones', /US ages: 18 to vote, 21 to drink/.test(box.querySelector('.gg-note').textContent));
+  ok('...and a note that the ages are US ones', /US ages: 18 to vote, 35 to be president/.test(box.querySelector('.gg-note').textContent));
   ok('...nowhere on the page says 81', !/\b81\b/.test(d.querySelector('#grades-center').textContent));
   ok('...the class shows Guess first', d.querySelector('.gg-masked') && /Guess first/.test(d.querySelector('.gg-masked').textContent));
   const posted = [];
