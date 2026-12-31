@@ -36,6 +36,7 @@ const SECTIONS = [
     ['calendar.md', 'Your school calendar and class schedule'],
     ['grades.md', 'Grades, their history and the Grades center'],
     ['workspace.md', 'PDFs, web pages and the AI pane'],
+    ['sync.md', 'One computer does the checking, and the others show the results'],
   ] },
   { name: 'AI', icon: 'ai', pages: [
     ['ai.md', 'A page for each AI, setting one up, picking a model'],

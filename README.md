@@ -52,6 +52,7 @@ Also on the website, with search: [class.clottie.com/docs](https://class.clottie
 - [Calendar and schedule](https://class.clottie.com/docs/calendar.html)
 - [Grades](https://class.clottie.com/docs/grades.html)
 - [Workspace](https://class.clottie.com/docs/workspace.html): PDFs, web pages and the AI pane
+- [Using multiple computers](https://class.clottie.com/docs/sync.html): one does the checking, and the others show the results
 - [AI](https://class.clottie.com/docs/ai.html): a page for each AI, setting one up, picking a model, announcements, other AI apps
 - [Your data](https://class.clottie.com/docs/data-handling.html): what's stored where, where ClassDash connects, and how it reads your school sites (it's unofficial)
 - [Using AI with ClassDash](https://class.clottie.com/docs/ai-use.html): what the AI will and won't do, and advice about AI and school
