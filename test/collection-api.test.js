@@ -45,7 +45,7 @@ fs.writeFileSync('settings.json', JSON.stringify({ language: 'en' }));
 
 // ---- a real server: the stream pushes progress, and stays quiet for a bare heartbeat ----
 (async () => {
-  const port = 18000 + Math.floor(Math.random() * 1500);
+  const port = 18000 + Math.floor(Math.random() * 400);
   runFile({ running: false, done: 0, total: 0, at: Date.now() });
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} };

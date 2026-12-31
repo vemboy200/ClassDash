@@ -16,7 +16,7 @@ for (const here of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) ok(!asked(here, 'gz
 const lan = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal);
 
 (async () => {
-  const port = 20100 + Math.floor(Math.random() * 300);
+  const port = 22500 + Math.floor(Math.random() * 300);
   const srv = cp.spawn('node', ['17-api.js', '--network', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   let token = ''; for (let i = 0; i < 60 && !token; i++) { await sleep(150); token = T.apiKey(); }

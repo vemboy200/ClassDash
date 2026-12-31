@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const action = (name, arg = '') => JSON.parse(cp.spawnSync('node', ['21-notifier-actions.js', name, arg], { cwd: proj, encoding: 'utf8' }).stdout.trim().split('\n').pop());
 
 (async () => {
-  const port = 19600 + Math.floor(Math.random() * 300);
+  const port = 19600 + Math.floor(Math.random() * 100);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   let token = ''; for (let i = 0; i < 60 && !token; i++) { await sleep(150); token = T.apiKey(); }

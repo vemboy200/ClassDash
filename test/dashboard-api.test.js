@@ -38,7 +38,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   fs.writeFileSync('last-collection.json', JSON.stringify(items));
   T.redraw(proj);
 
-  const port = 19600 + Math.floor(Math.random() * 300);
+  const port = 19500 + Math.floor(Math.random() * 100);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   let token = ''; for (let i = 0; i < 60 && !token; i++) { await sleep(150); token = T.apiKey(); }

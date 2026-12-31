@@ -11,7 +11,7 @@ fs.mkdirSync(path.join(proj, 'live'), { recursive: true });
 fs.writeFileSync(path.join(proj, 'live', 'page-version.js'), 'window.classdashPageVersion = 1;\n');
 
 (async () => {
-  const port = 18000 + Math.floor(Math.random() * 1500);
+  const port = 18400 + Math.floor(Math.random() * 400);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} };
   process.on('exit', cleanup);

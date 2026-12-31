@@ -82,7 +82,7 @@ async function until(what, test, ms = 12000) {
   ok(!sameAccount(acct('a@school.test', 'school.test'), acct('b@school.test', 'school.test')), 'a different email is a different account');
   ok(!sameAccount(acct('', 'school.test'), acct('', 'other.test')), 'with no emails, a different Canvas is');
 
-  const base = 20900 + Math.floor(Math.random() * 300);
+  const base = 23700 + Math.floor(Math.random() * 300);
   const masterPort = base, followerPort = base + 1;
   await start(masterDir, masterPort);
   await start(followerDir, followerPort);

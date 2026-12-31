@@ -14,7 +14,7 @@ process.chdir(proj);
   fs.writeFileSync('page-shell.html', fs.readFileSync('page-shell.html', 'utf8').replace('.check-summary-line', '.old-look'));
   const old = new Date(Date.now() - 3600e3);
   fs.utimesSync('page-shell.html', old, old);
-  const port = 19900 + Math.floor(Math.random() * 90);
+  const port = 19900 + Math.floor(Math.random() * 50);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   let redrawn = false;

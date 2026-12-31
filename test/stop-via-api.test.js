@@ -30,7 +30,7 @@ try { fs.unlinkSync(LOCK); } catch {}
 
 // ---- a real server: auth, method, and a genuine stop over HTTP ----
 (async () => {
-  const port = 18000 + Math.floor(Math.random() * 1500);
+  const port = 19000 + Math.floor(Math.random() * 400);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} };
   process.on('exit', cleanup);

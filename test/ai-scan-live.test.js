@@ -100,7 +100,7 @@ const gate = () => {
 
   // ── the served page and a real server ──
   mark({ running: true, ids: ['p2'], at: Date.now(), pid: sleeper.pid });   // that process is gone
-  const port = 19900 + Math.floor(Math.random() * 90);
+  const port = 19800 + Math.floor(Math.random() * 100);
   const srv = cp.spawn(process.execPath, ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   const get = urlPath => new Promise((resolve, reject) => https.get({ host: '127.0.0.1', port, path: urlPath, rejectUnauthorized: false, headers: { Authorization: `Bearer ${T.apiKey()}` } }, (res) => {

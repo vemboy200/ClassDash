@@ -25,7 +25,7 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
   ok('...so is a key that isn\'t 32 bytes', !!push.cleanRegistration({ token: goodToken, key: 'c2hvcnQ=' }).error);
 
   // ---- /api/push on a real server ----
-  const port = 19900 + Math.floor(Math.random() * 90);
+  const port = 19700 + Math.floor(Math.random() * 100);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port)], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   let token = ''; for (let i = 0; i < 60 && !token; i++) { await sleep(150); token = T.apiKey(); }
@@ -122,7 +122,7 @@ const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(
     });
   });
   const applePort = await listen(appleServer);
-  const relayPort2 = 20000 + Math.floor(Math.random() * 900);
+  const relayPort2 = 20800 + Math.floor(Math.random() * 100);
   const relayProc = cp.spawn('node', [path.join(__dirname, '..', 'relay', 'push-relay.js')], {
     stdio: 'ignore',
     env: { ...process.env, PORT: String(relayPort2), STATS_FILE: path.join(proj, 'relay-stats.json'), APNS_KEY_FILE: keyFile, APNS_KEY_ID: 'KEY123', APNS_TEAM_ID: 'TEAM456', APNS_ORIGIN: `https://127.0.0.1:${applePort}`, APNS_TIMEOUT_MS: '800', NODE_TLS_REJECT_UNAUTHORIZED: '0' },

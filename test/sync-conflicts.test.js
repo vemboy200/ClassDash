@@ -39,7 +39,7 @@ const state = () => (act(follower, 'syncStatus').status || {}).state;
 const waiting = () => (json(follower, 'sync-queue.json') || []).length;
 
 (async () => {
-  const port = 21700 + Math.floor(Math.random() * 300);
+  const port = 23300 + Math.floor(Math.random() * 300);
   await start(master, port);
   await start(follower, port + 1);
   const made = act(master, 'pairCode');

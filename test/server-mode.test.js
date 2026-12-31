@@ -10,7 +10,7 @@ const cli = (...args) => { const r = T.run(proj, '87-devices.js', args); return 
 const codeIn = out => (/Pairing code: ([A-Z2-9]{3}-[A-Z2-9]{3})/.exec(out) || [])[1];
 
 async function start(args) {
-  const port = 19950 + Math.floor(Math.random() * 300);
+  const port = 20400 + Math.floor(Math.random() * 100);
   const srv = cp.spawn('node', ['17-api.js', '--port', String(port), ...args], { cwd: proj, stdio: 'ignore' });
   process.on('exit', () => { try { srv.kill('SIGKILL'); } catch {} });
   const request = (method, urlPath, body, headers = {}) => new Promise(resolve => {
