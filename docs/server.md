@@ -5,7 +5,7 @@ ClassDash can run on a computer without the Mac or Windows app: a Linux computer
 This takes some comfort with a terminal. On a Mac or Windows computer, the [app](getting-started.md) does all of this for you.
 
 > [!NOTE]
-> This is new. It's been tested on Debian 13 (ARM), with a real Google Classroom sign-in from a personal account. A school account and an Intel or AMD computer haven't been tried yet. If something doesn't work, please [open an issue](https://github.com/vemboy200/ClassDash/issues).
+> This is new. It's been tested on Debian 13, on ARM and on an AMD Synology NAS (both in a container), with a real Google Classroom sign-in from a personal account. A school account hasn't been tried yet. If something doesn't work, please [open an issue](https://github.com/vemboy200/ClassDash/issues).
 
 ## What you need
 
