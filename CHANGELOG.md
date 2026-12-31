@@ -77,7 +77,7 @@ What's changed in each version of ClassDash. **Unreleased** is what's built and 
 - **iPhone: red X on sheets:** the X that closes or cancels a sheet (new reminder, instructions, photos) is now red instead of the accent colour.
 - **iPhone: Canvas links open in the Canvas app:** Open on a Canvas assignment now opens it in the Canvas Student app when it's installed, instead of Safari, like Classroom links already did. Without the app, it still opens in Safari.
 - **ClassDash Companion is on the App Store:** the iPhone app is now [on the App Store](https://apps.apple.com/app/id6840798140), free. TestFlight stays open for trying new versions early.
-- **Claude Max or Ultra? There's a better way than Claude Code:** those plans include API credits every month, which let Claude read announcements too. Settings → AI → Claude (through Claude Code) now has a tip about it with a link to claim them, and tips have a pixel light bulb.
+- **Claude Max or Ultra? There's a better way than Claude Code:** those plans include API credits every month, which let Claude read announcements too. Settings → AI → Claude (through Claude Code) now has a tip about it with a link to claim them, and tips have a pixel light bulb. Warnings about a cloud AI now have a title and a pixel warning sign to match. ChatGPT Pro includes API credits too, so ChatGPT (through Codex) has a tip like it.
 
 ## v3.1.2 (2026-12-23)
 

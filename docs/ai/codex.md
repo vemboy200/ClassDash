@@ -2,6 +2,9 @@
 
 Uses your own ChatGPT plan through OpenAI's Codex: the `codex` command, which you sign in to yourself. ClassDash never sees your login.
 
+> [!TIP]
+> **On ChatGPT Pro? You can use the [OpenAI API](openai-api.md#api-credits-with-chatgpt-pro) instead.** Your plan includes API credits every month, so ClassDash doesn't use up your ChatGPT limits. Free, Go and Plus don't include them, and Codex works fine there.
+
 ## Before you start
 
 - Codex installed, and signed in once with `codex login` in a terminal.

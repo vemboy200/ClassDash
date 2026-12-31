@@ -92,6 +92,8 @@ const ICON_EDIT_B64 = readIcon('edit-icon.png');
 // room around it.
 const ICON_CLOUD_FILLED_B64 = readIcon('cloud-filled-icon.png');
 const ICON_AI_B64 = readIcon('ai-icon.png');
+// The docs site's trimmed copy of warning-icon.png (site/img/icons), for a warning's title.
+const WARNING_SIGN_B64 = readIcon('warning-sign.png');
 const ICON_API_B64 = readIcon('api-icon.png');
 const ICON_CLASSES_B64 = readIcon('classes-icon.png');
 const ICON_FETCHING_B64 = readIcon('fetching-icon.png');
@@ -1771,7 +1773,7 @@ ${x.assignments.length ? workTable(x.assignments) : ''}
   const cloud = asking && ai.PROVIDERS[asking] && !ai.PROVIDERS[asking].local ? ai.PROVIDERS[asking] : null;
   const notice = can.ok ? `<p class="hint gc-ai-who">${escapeHtml(t(can.local ? 'gcAiLocal' : 'gcAiCloud', can.label, can.company))}</p>`
     : can.why === 'off' ? `<p class="hint gc-ai-who">${escapeHtml(t('gcAiOff'))}</p>`
-    : `<div class="warn gc-agree">
+    : `<div class="warn gc-agree"><span class="warn-title">${escapeHtml(t('repairWarning'))}</span>
           <p>${escapeHtml(t('gcAgreeText', cloud.company))}</p>
           <label class="check-row"><input type="checkbox" id="gc-agree-box" data-provider="${escapeHtml(asking)}" data-agreed="${escapeHtml(JSON.stringify(s.gradesAiAgreed || []))}" onchange="agreeGradesAi(this)"><span class="label-text">${escapeHtml(t('gcAgreeBox', cloud.company))}</span></label>
         </div>`;
@@ -1833,7 +1835,7 @@ function aiSettings(s, field) {
     const p = P[id];
     const age = p.minAge === 13 ? t('aiAge13', p.company) : id === 'claudecode' ? t('aiAgeClaudeCode') : p.company === 'Anthropic' ? t('aiAgeAnthropic') : t('aiAgeGemini');
     const agree = (p.minAge === 13 ? t('aiAgree13', p.company) : t('aiAgree18', p.company)) + (p.grayZone ? ' ' + t('aiAgreeGrayZone') : '');
-    return `          <div class="warn ai-notice">
+    return `          <div class="warn ai-notice"><span class="warn-title">${escapeHtml(t('repairWarning'))}</span>
 ${p.grayZone ? `            <p class="ai-gray">${escapeHtml(t('aiGrayZone'))}</p>\n` : ''}${p.chatOnly ? `            <p>${escapeHtml(t('aiChatOnly'))}</p>\n` : ''}            <p>${escapeHtml(t('aiCloudPrivacy', p.company))}</p>
 ${p.freeTierTraining ? `            <p>${escapeHtml(t('aiGeminiFreeTier'))}</p>\n` : ''}            <p>${escapeHtml(age)} ${link(p.terms, t('aiTerms'))} · ${link(p.privacy, t('aiPrivacy'))}</p>
             <p>${escapeHtml(t('aiForSomeoneElse'))}</p>
@@ -1857,6 +1859,7 @@ ${p.freeTierTraining ? `            <p>${escapeHtml(t('aiGeminiFreeTier'))}</p>\
     id === 'lmstudio' ? note(escapeHtml(t('aiLmstudioHint'))) : '',
     id === 'foundry' ? note(escapeHtml(t('aiFoundryHint'))) : '',
     id === 'codex' ? [note(escapeHtml(t('aiCodexHint'))), note(escapeHtml(t('aiCodexPlan'))),
+      tip(`${escapeHtml(t('aiCodexCredits'))} ${link('https://chatgpt.com/settings/billing', t('aiCodexCreditsLink'))}`),
       tip(`${escapeHtml(t('aiCodexTraining'))} ${link('https://chatgpt.com/#settings/DataControls', t('aiCodexTrainingLink'))}`)].join('\n') : '',
     id === 'claudecode' ? [note(escapeHtml(t('aiClaudeCodeHint'))), note(escapeHtml(t('aiClaudeCodePlan'))),
       tip(`${escapeHtml(t('aiClaudeCodeCredits'))} ${link('https://claude.ai/settings/billing', t('aiClaudeCodeCreditsLink'))}`),
@@ -4325,6 +4328,12 @@ ${cardHtml[id]}
   .setting-row.stacked { grid-template-columns: minmax(0, 1fr); }
   /* Settings → AI: what a cloud provider gets, and its age rule. */
   .warn.ai-notice { margin: 4px 0 12px; font-size: 13px; line-height: 1.45; }
+  /* The title of a box that warns (status banners share .warn's color, but have no title). */
+  .warn-title { display: block; font-weight: 600; margin-bottom: 2px; }
+  .warn-title::before {
+    content: ""; display: inline-block; width: 18px; height: 19px; margin-right: 6px; vertical-align: -4px;
+    background: url("data:image/png;base64,${WARNING_SIGN_B64}") 0 0 / 18px 19px no-repeat;
+  }
   /* A tip, in GitHub's Tip colors (green), framed like a warning. */
   .tip { background: var(--tipbg); color: var(--tip); padding: 10px 14px; margin: 4px 0 12px; font-size: 13px; line-height: 1.45; }
   .tip a { color: inherit; text-decoration: underline; }
