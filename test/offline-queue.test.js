@@ -25,7 +25,7 @@ const bin = path.join(dir, 'driver');
 fs.writeFileSync(path.join(dir, 'models.swift'), cut(source('Live.swift'), 'import Foundation', '// MARK: - Keychain'));
 fs.writeFileSync(path.join(dir, 'iso.swift'), 'import Foundation\n' + cut(source('Screens.swift'), 'enum ISO {', '/// "Synced from'));
 const build = cp.spawnSync('swiftc', ['-swift-version', '6', '-parse-as-library', '-o', bin, path.join(dir, 'models.swift'), path.join(dir, 'iso.swift'),
-  path.join(APP, 'OfflineQueue.swift'), path.join(__dirname, 'offline-queue-driver.swift')], { encoding: 'utf8' });
+  path.join(APP, 'CheckResults.swift'), path.join(APP, 'OfflineQueue.swift'), path.join(__dirname, 'offline-queue-driver.swift')], { encoding: 'utf8' });
 if (build.status !== 0) { console.log('FAIL the queue compiles outside the app\n' + build.stderr); process.exit(1); }
 
 const days = n => new Date(Date.now() + n * 864e5).toISOString();

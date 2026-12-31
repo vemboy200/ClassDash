@@ -239,6 +239,8 @@ struct Snapshot: Codable {
     var notUrgent: [APIAssignment]? = nil
     /// Teachers' announcements, newest first; nil when the computer didn't send them.
     var announcements: [APIAnnouncement]? = nil
+    /// How each service's last check went (CheckResults.swift).
+    var checks: [String: APICheck]? = nil
 
     /// What the actions change (OfflineQueue.swift).
     var lists: WorkLists {
@@ -569,6 +571,8 @@ final class Store {
     /// turns from the tap, like the page's Quick check button.
     private var starting = false
     private var startingTask: Task<Void, Never>?
+    /// How the checks before it went.
+    @ObservationIgnored private var checksAtStart: [String: APICheck]?
     /// Sample data's pretend check.
     private var demoChecking = false
     private var demoCheckTask: Task<Void, Never>?
@@ -578,6 +582,12 @@ final class Store {
     var checking: Bool {
         if isDemo { return demoChecking }
         return starting || (lastError == nil && snapshot?.status.collecting == true)
+    }
+
+    /// What went wrong at the computer's last checks, a line each. Not while
+    /// one runs, or when the computer can't be asked (lastError says that).
+    var checkProblems: [String] {
+        isDemo || checking || lastError != nil ? [] : CheckResults.problems(snapshot?.checks)
     }
 
     /// Whether Full check reads more than Quick check: not with Edpuzzle off,
@@ -597,6 +607,7 @@ final class Store {
             }
             return
         }
+        checksAtStart = copy?.checks
         starting = true
         startingTask?.cancel()
         // Long enough for the computer to say it's running; after that its own
@@ -1087,13 +1098,20 @@ final class Store {
             async let reminders = c.get("/api/virtual", as: [APIAssignment].self)
             async let notUrgent = try? c.get("/api/not-urgent", as: [APIAssignment].self)
             async let announcements = try? c.get("/api/announcements", as: [APIAnnouncement].self)
-            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent, announcements: announcements)
+            async let checks = try? c.get("/api/check-status", as: [String: APICheck].self)
+            let s = try await Snapshot(at: .now, status: status, dueSoon: due, overdue: overdue, ahead: ahead, grades: grades, schedule: schedule, calendar: calendar, gradeDetail: detail, reminders: reminders, notUrgent: notUrgent, announcements: announcements, checks: checks)
             // Forgotten meanwhile, or paired with another computer.
             guard pairing?.fingerprint == p.fingerprint else { return }
             lastError = nil
             guard queue.received(s.lists, asked: asked) else { return }
             copy = s
             publish()
+            // A check can be over before the computer ever said it was running
+            // (no internet, say): the wheel stops then too.
+            if starting, s.status.collecting != true, CheckResults.ended(since: checksAtStart, now: s.checks) {
+                starting = false
+                startingTask?.cancel()
+            }
         }
     }
 

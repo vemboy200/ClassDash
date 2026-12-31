@@ -83,6 +83,14 @@ struct SyncLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             line
+            ForEach(store.checkProblems, id: \.self) { problem in
+                HStack(alignment: .top, spacing: 6) {
+                    PixelIcon("warning", size: 16)
+                    Text(problem).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Theme.hot)
+                .accessibilityElement(children: .combine)
+            }
             WaitingLine()
         }
         .font(.system(size: 12))
