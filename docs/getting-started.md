@@ -2,6 +2,24 @@
 
 One thing goes on your computer: the **ClassDash app**. The first time you open it, it sets up its own **project folder** (does the actual work — reading your assignments, writing the summary page) for you — picking a browser, signing you in, all of it — no Terminal required.
 
+## Will it work for me?
+
+ClassDash needs a computer of your own. The rest depends on what you have (or [take the quiz](https://class.clottie.com/#quiz)):
+
+| You have | What you get |
+|---|---|
+| Only a phone | Nothing real yet. The iPhone app has a sample mode with made-up schoolwork. |
+| Only a school computer, with or without a phone | The same. School computers usually don't let you install apps. |
+| Your own computer that's on when you use it | Everything on that computer. It checks while it's awake. |
+| That, and an iPhone or iPad | The same in the [companion app](iphone.md), which shows what was found last while the computer is asleep or off. |
+| Your own computer that stays on | It checks all day by itself, so everything stays up to date while you're at school. |
+
+- **Android:** there's no app yet, but ClassDash opens in the phone's browser on your home Wi-Fi.
+- **Linux:** there's no app, but it runs as a [server](server.md) you set up from the terminal.
+- **Phones banned during the day:** you'd check it before and after school.
+- **Away from home:** your computer needs an address that works from anywhere. See [Away from home](iphone.md#away-from-home).
+- **Your school's sites:** it reads Google Classroom, Canvas, Edpuzzle and Aequitas Q. See [Services](services.md).
+
 ## 1. Download and install
 
 Go to the [Releases page](https://github.com/vemboy200/ClassDash/releases) and grab the build for your platform:

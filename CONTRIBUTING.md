@@ -6,6 +6,20 @@ Using an AI coding tool? Its rules are in [AGENTS.md](AGENTS.md) (Claude Code re
 
 ---
 
+## How you can help
+
+You don't need a Mac, or to code. (There's a [quiz](https://class.clottie.com/#quiz) for this too.)
+
+| You have | What you can do |
+|---|---|
+| Only a phone or a school computer | Report problems, suggest ideas, fix the docs on GitHub's website |
+| A Windows or Linux computer | All of that, plus the main code and the Windows app, and testing at your own school |
+| A Mac | Everything, including the Mac, iPhone, iPad and Apple Watch apps |
+
+**A school that uses a site ClassDash doesn't read** is worth as much as any computer: a new service can't be built or tested without someone who can sign in to it. Look through the [open requests](https://github.com/vemboy200/ClassDash/issues) first, and [tell us how it works](https://github.com/vemboy200/ClassDash/issues/new?template=idea.yml) if nobody has asked yet, but never share your password, or anything with real names or grades on it.
+
+---
+
 ## Sending a change: sign-off and license
 
 ClassDash is released under the GNU AGPL v3.0 or later (see [LICENSE](LICENSE)). Two things apply to every pull request:

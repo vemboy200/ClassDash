@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="frames.css?v=8">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script>
 // Phones and tablets get their own "Get it" section: ClassDash itself runs
 // on a Mac or Windows computer, so a download there would go nowhere.
@@ -132,6 +132,21 @@
     </div>
   </section>
 
+  <section id="quiz">
+    <div class="wrap">
+      <!-- quiz.js swaps what's in this card for the questions. -->
+      <div class="tile quiz" id="quiz-box">
+        <h2>Not sure if ClassDash works for you?</h2>
+        <p class="sub">Answer a few quick questions and find out what you'd get, or how you could help. Your answers stay on this page.</p>
+        <div class="cta">
+          <button type="button" class="btn primary big" data-quiz="use">Can I use it?</button>
+          <button type="button" class="btn primary big" data-quiz="help">Can I help?</button>
+        </div>
+        <p class="also"><a href="docs/getting-started.html#will-it-work-for-me">Or see it all in one table</a></p>
+      </div>
+    </div>
+  </section>
+
   <section id="get" class="get">
     <div class="wrap">
       <div class="eyebrow">Get it</div>
@@ -230,6 +245,7 @@
   show(0);
 })();
 </script>
+<script src="quiz.js?v=1"></script>
 <script>
 // Font test (fonts.html): ?font=Name&w=700 tries that headline font here.
 (function () {

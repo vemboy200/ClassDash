@@ -111,6 +111,22 @@ section .sub { color: var(--dim); margin: 0 0 32px; max-width: 680px; }
 .tile.warn h3 { margin: 0 0 8px; color: var(--warn); }
 .tile.warn p { margin: 0 0 10px; font-size: 15px; }
 
+/* The quiz card. A fixed least height, so it doesn't jump between questions. */
+.quiz { max-width: 820px; min-height: 340px; margin: 0 auto; padding: 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; scroll-margin-top: 80px; }
+.quiz h2 { font-size: 26px; outline: none; }
+.quiz .eyebrow { margin-top: 0; }
+.quiz .sub { margin-bottom: 24px; max-width: 520px; }
+.quiz .also { margin: 20px 0 0; color: var(--dim); font-size: 15px; }
+.quiz-hint { color: var(--dim); margin: 0; }
+.quiz-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 24px 0; }
+.quiz-nav { display: flex; gap: 12px; justify-content: center; margin-top: 12px; }
+.quiz .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+.quiz-title.yes { color: var(--tip); }
+.quiz-title.not-yet { color: var(--warn); }
+.quiz-points { max-width: 600px; margin: 12px 0 20px; padding-left: 22px; text-align: left; }
+.quiz-points li { margin-bottom: 8px; }
+
 .get { text-align: center; }
 .get .cta { margin-top: 8px; justify-content: center; }
 .get .sub { margin-left: auto; margin-right: auto; }
@@ -137,6 +153,9 @@ footer .made-by { color: var(--text); font-weight: 700; }
 }
 @media (max-width: 520px) {
   .wrap { padding-left: 16px; padding-right: 16px; }
+  .quiz { padding: 12px 6px; }
+  .quiz-options { flex-direction: column; align-self: stretch; }
+  .quiz-options .btn { justify-content: center; }
   header.top .wrap { gap: 12px; }
   .brand img { width: 120px; height: 24px; }
   nav.links { gap: 14px; font-size: 14px; }
