@@ -120,5 +120,12 @@ const pushes = w => { let n = 0; const real = w.history.pushState.bind(w.history
   ok(away.status === 303 && away.headers.location === '/', 'signing in never sends you to another site');
   const away2 = await request('POST', '/login?next=%2F%2Fexample.test', form, 'token=' + token);
   ok(away2.headers.location === '/', 'not by a // address either');
+  // A page that answers a form can't be reloaded, so a wrong try gets one of its own.
+  const wrong = await request('POST', '/login?next=%2Fsettings%2Fapi', { ...form, Accept: 'text/html,*/*' }, 'token=nope');
+  ok(wrong.status === 303 && wrong.headers.location === '/login?wrong=1&next=%2Fsettings%2Fapi' && !wrong.headers['set-cookie'], 'a wrong try in a browser goes back to the form, still remembering where');
+  const again = await request('GET', wrong.headers.location);
+  ok(again.status === 200 && /class="wrong"/.test(again.text) && /action="\/login\?next=%2Fsettings%2Fapi"/.test(again.text), '...which says it was wrong');
+  ok(!/class="wrong"/.test(signIn.text), '...and the form alone does not');
+  ok((await request('POST', '/login', form, 'token=nope')).status === 401, 'a program still gets a 401');
   process.exit(process.exitCode || 0);
 })().catch(e => { console.log('FAIL', e.stack); process.exit(1); });

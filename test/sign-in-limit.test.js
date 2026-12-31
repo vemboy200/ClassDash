@@ -58,6 +58,9 @@ ok(limit.waitSeconds(here, 1000) === 0, 'this computer is not counted');
   let r = await request('POST', '/login', stranger('203.0.113.20'), 'token=' + token);
   ok(r.status === 429 && Number(r.headers['retry-after']) > 0 && /Too many wrong tries/.test(r.body), 'past the limit, even the right key has to wait', JSON.stringify(r.headers));
   ok(!r.headers['set-cookie'], '...and gets no cookie');
+  r = await request('POST', '/login', { ...stranger('203.0.113.20'), Accept: 'text/html' }, 'token=' + token);
+  ok(r.status === 303 && !r.headers['set-cookie'], '...in a browser too, sent to a page it can reload');
+  ok(/Too many wrong tries/.test((await request('GET', r.headers.location, { 'CF-Connecting-IP': '203.0.113.20' })).body), '...which says to wait');
 
   const made = action('pairCode');
   r = await request('POST', '/login', stranger('203.0.113.20'), 'token=' + encodeURIComponent(made.code));

@@ -1604,6 +1604,19 @@ function loginNext(req) {
   return isPageRoute(next) ? next : '';
 }
 
+/** Shows the form again after a wrong try. A browser is sent to an address of
+ *  its own for that: a page that answers a form can't be reloaded or gone back
+ *  to ("Confirm Form Resubmission"). A program gets the status it asked for. */
+function loginAgain(req, res, status, word) {
+  const next = loginNext(req);
+  if (/\btext\/html\b/.test(req.headers.accept || '')) {
+    res.setHeader('Location', `/login?wrong=1${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+    return res.writeHead(303).end();
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.writeHead(status).end(loginPage(true, next, word));
+}
+
 function handleLogin(req, res) {
   // Refused before looking at what was typed, so the tries a pairing code has
   // left aren't used up by someone who's already been told to wait.
@@ -1611,8 +1624,7 @@ function handleLogin(req, res) {
   if (wait) {
     req.resume();
     res.setHeader('Retry-After', String(wait));
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.writeHead(429).end(loginPage(true, loginNext(req), 'loginTooMany'));
+    return loginAgain(req, res, 429, 'loginTooMany');
   }
   readLoginToken(req).then((token) => {
     token = token.trim();
@@ -1624,8 +1636,7 @@ function handleLogin(req, res) {
     }
     if (!isToken(token) && !deviceFor(token)) {
       signInLimit.noteWrong(req);
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.writeHead(401).end(loginPage(true, loginNext(req)));
+      return loginAgain(req, res, 401);
     }
     signInLimit.noteRight(req);
     res.setHeader('Set-Cookie', `${COOKIE_NAME}=${token}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict`);
@@ -1792,7 +1803,8 @@ function start() {
     }
     if (urlPath === '/login' && req.method === 'GET') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.writeHead(200).end(loginPage(false, loginNext(req)));
+      const wrong = new URL(req.url, 'https://classdash.invalid').searchParams.has('wrong');
+      return res.writeHead(200).end(loginPage(wrong, loginNext(req), wrong && signInLimit.waitSeconds(req) ? 'loginTooMany' : undefined));
     }
 
     if (!isAuthorized(req)) {
