@@ -119,6 +119,8 @@ nav.links { align-items: center; }
 .doc .alert-icon { height: 19px; width: auto; vertical-align: -4px; margin-right: 5px; }
 @media (min-resolution: 2.5dppx) { .doc .alert-icon { height: calc(38px / 3); vertical-align: -2px; } }
 .doc .alert.warn .alert-title { color: var(--warn); }
+.doc .alert.tip .alert-title { color: var(--tip); }
+.doc .alert-title .pxi { width: 18px; margin-right: 6px; }
 
 .doc .table-wrap { overflow-x: auto; margin: 16px 0; }
 .doc table { border-collapse: collapse; font-size: 14px; min-width: 100%; }

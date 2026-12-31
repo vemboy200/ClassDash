@@ -3,6 +3,9 @@
 > [!WARNING]
 > **This one is a gray area.** Anthropic's docs say apps other than its own may not offer Claude plan logins or plan rate limits without its approval. ClassDash never signs in or sees your login (it runs your own Claude Code), but what it asks still uses your plan and its rate limits, through Claude Code. That's why it's gray rather than clearly against the rules, and why you tick a box saying you know first. The [Anthropic API](anthropic-api.md) with a key is the sure way.
 
+> [!TIP]
+> **On Max or Ultra? Use the [Anthropic API](anthropic-api.md#api-credits-with-max-and-ultra) instead.** Your plan includes API credits every month ($100 on Max, $200 on Ultra). With them Claude can read announcements too, it isn't a gray area, and it doesn't use up your plan's limits. Pro doesn't include them.
+
 Uses your own Claude plan through Anthropic's Claude Code: the `claude` command, which you sign in to yourself. ClassDash never sees your login.
 
 ## Before you start

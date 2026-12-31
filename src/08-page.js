@@ -1859,6 +1859,7 @@ ${p.freeTierTraining ? `            <p>${escapeHtml(t('aiGeminiFreeTier'))}</p>\
     id === 'codex' ? [note(escapeHtml(t('aiCodexHint'))), note(escapeHtml(t('aiCodexPlan'))),
       tip(`${escapeHtml(t('aiCodexTraining'))} ${link('https://chatgpt.com/#settings/DataControls', t('aiCodexTrainingLink'))}`)].join('\n') : '',
     id === 'claudecode' ? [note(escapeHtml(t('aiClaudeCodeHint'))), note(escapeHtml(t('aiClaudeCodePlan'))),
+      tip(`${escapeHtml(t('aiClaudeCodeCredits'))} ${link('https://claude.ai/settings/billing', t('aiClaudeCodeCreditsLink'))}`),
       tip(`${escapeHtml(t('aiClaudeCodeTraining'))} ${link('https://claude.ai/settings/data-privacy-controls', t('aiClaudeCodeTrainingLink'))}`)].join('\n') : '',
     P[id].local ? '' : notice(id),
     P[id].urlKey ? address(id) : '',
@@ -4328,6 +4329,12 @@ ${cardHtml[id]}
   .tip { background: var(--tipbg); color: var(--tip); padding: 10px 14px; margin: 4px 0 12px; font-size: 13px; line-height: 1.45; }
   .tip a { color: inherit; text-decoration: underline; }
   .tip-title { display: block; font-weight: 600; margin-bottom: 2px; }
+  /* A pixel light bulb, the same one the docs site draws (PX_ICONS.bulb in site/make-docs.js). */
+  .tip-title::before {
+    content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; background: currentColor;
+    --icon-bulb: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%209%209'%20shape-rendering='crispEdges'%3E%3Cpath%20d='M2%200h5v1h-5zM1%201h1v1h-1zM7%201h1v1h-1zM0%202h1v1h-1zM8%202h1v1h-1zM0%203h1v1h-1zM8%203h1v1h-1zM1%204h1v1h-1zM7%204h1v1h-1zM2%205h1v1h-1zM6%205h1v1h-1zM2%206h5v1h-5zM2%207h5v1h-5zM3%208h3v1h-3z'/%3E%3C/svg%3E");
+    -webkit-mask: var(--icon-bulb) 0 0 / 18px 18px no-repeat; mask: var(--icon-bulb) 0 0 / 18px 18px no-repeat;
+  }
   .ai-notice p { margin: 0 0 8px; }
   .ai-notice .ai-gray { font-weight: 600; }
   .ai-notice a { color: inherit; text-decoration: underline; }

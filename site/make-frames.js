@@ -5,8 +5,8 @@ const fs = require('fs'), path = require('path');
 const CORNERS = { large: [4, 2, 1, 1, 0], medium: [3, 1, 1, 0], pill: [2, 1, 0] };
 const CELL = 2;
 const THEME = {
-  light: { bg: '#f6f7f9', card: '#ffffff', ink: '#101018', new: '#0004ff', warnbg: '#fffaeb', line: '#e5e7eb' },
-  dark:  { bg: '#16181c', card: '#1f2226', ink: '#66718a', new: '#00ffff', warnbg: '#2a2314', line: '#2f3338' },
+  light: { bg: '#f6f7f9', card: '#ffffff', ink: '#101018', new: '#0004ff', warnbg: '#fffaeb', tipbg: '#dafbe1', line: '#e5e7eb' },
+  dark:  { bg: '#16181c', card: '#1f2226', ink: '#66718a', new: '#00ffff', warnbg: '#2a2314', tipbg: '#12261a', line: '#2f3338' },
 };
 function sprite(size, edge, fill) {
   const ins = CORNERS[size], R = ins.length, N = 2 * R + 1;
@@ -26,6 +26,7 @@ const geo = s => { const n = CORNERS[s].length * CELL; return `border-style:soli
 const themed = t => `
 .tile{border-image-source:${sprite('large', t.ink, t.card)}}
 .tile.warn{border-image-source:${sprite('large', t.ink, t.warnbg)}}
+.tile.tip{border-image-source:${sprite('large', t.ink, t.tipbg)}}
 .btn{border-image-source:${sprite('medium', t.ink, t.card)}}
 .btn.primary{border-image-source:${sprite('medium', t.ink, t.new)}}
 @media (hover: hover){
