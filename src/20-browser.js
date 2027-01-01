@@ -78,10 +78,11 @@ function extractVolumeFromOutput(output) {
 }
 
 // Linux: where Google Chrome's own package puts it (the only place
-// channel: 'chrome' looks), then Brave's. Not Chromium (see the top: Google
-// refused Playwright's), and not a snap or Flatpak, which is shut out of most folders.
+// channel: 'chrome' looks), then Brave's (the last one is Arch's brave-bin).
+// Not Chromium (see the top: Google refused Playwright's), and not a snap or
+// Flatpak, which is shut out of most folders.
 const LINUX_CHROME = '/opt/google/chrome/chrome';
-const LINUX_BRAVE = ['/usr/bin/brave-browser', '/usr/bin/brave-browser-stable', '/opt/brave.com/brave/brave'];
+const LINUX_BRAVE = ['/usr/bin/brave-browser', '/usr/bin/brave-browser-stable', '/opt/brave.com/brave/brave', '/opt/brave-bin/brave'];
 
 /** Brave's path on a Linux computer that has it and not Chrome, or null. */
 function linuxBrave(platform = process.platform, exists = fs.existsSync) {

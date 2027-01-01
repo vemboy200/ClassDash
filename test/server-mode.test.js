@@ -79,6 +79,7 @@ async function start(args) {
   const has = (...files) => p => files.includes(p);
   const chrome = '/opt/google/chrome/chrome', brave = '/usr/bin/brave-browser', screen = { DISPLAY: ':0' };
   ok('Brave is found, but Chrome goes first, and only on Linux', B.linuxBrave('linux', has(brave)) === brave && B.linuxBrave('linux', has(brave, chrome)) === null && B.linuxBrave('linux', has()) === null && B.linuxBrave('darwin', has(brave)) === null);
+  ok('Brave is found where Arch\'s package puts it', B.linuxBrave('linux', has('/opt/brave-bin/brave')) === '/opt/brave-bin/brave');
   const why = (set, files, env) => B.cantOpenWindow(set, 'linux', has(...files), env);
   ok('no browser, a wrong path and no screen are each said', /No browser found/.test(why({}, [], screen)) && /no browser at \/x/.test(why({ browserPath: '/x' }, [brave], screen)) && /no screen/.test(why({}, [brave], {})));
   ok('nothing missing, nothing said', why({}, [brave], screen) === null && why({}, [chrome], { WAYLAND_DISPLAY: 'w' }) === null && B.cantOpenWindow({}, 'darwin', has(), {}) === null);
